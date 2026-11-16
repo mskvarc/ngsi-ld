@@ -112,11 +112,24 @@ fn a_fragment_body_reads_back_as_written_and_may_leave_out_its_type_and_name_its
         .build()
         .unwrap();
     assert_eq!(SnapshotFragment::parse(&fragment.render().to_string()).unwrap(), fragment);
-    let typeless = r#"{"snapshotLifetime":"PT2H","snapshotPriority":4,"endpoint":"urn:ngsi-ld:null","receiverInfo":"urn:ngsi-ld:null"}"#;
+    let typeless = r#"{"snapshotLifetime":"PT2H","snapshotPriority":4,"endpoint":"urn:ngsi-ld:null","receiverInfo":["urn:ngsi-ld:null"]}"#;
     assert_eq!(SnapshotFragment::parse(typeless).unwrap(), fragment);
-    let named = r#"{"id":"urn:ngsi-ld:Snapshot:1","type":"Snapshot","@context":"https://example.org/context.jsonld","snapshotLifetime":"PT2H","snapshotPriority":4,"endpoint":"urn:ngsi-ld:null","receiverInfo":"urn:ngsi-ld:null"}"#;
+    let named = r#"{"id":"urn:ngsi-ld:Snapshot:1","type":"Snapshot","@context":"https://example.org/context.jsonld","snapshotLifetime":"PT2H","snapshotPriority":4,"endpoint":"urn:ngsi-ld:null","receiverInfo":["urn:ngsi-ld:null"]}"#;
     assert_eq!(SnapshotFragment::parse(named).unwrap(), fragment);
     assert_eq!(SnapshotFragment::parse("{}").unwrap(), SnapshotFragment::builder().build().unwrap());
+}
+
+/// Clause 4.5.0: where an array is required, the NGSI-LD Null is an array holding the single URI. Table 5.2.41-1
+/// types `receiverInfo` as an array alone.
+#[test]
+fn a_fragment_deletes_the_receiver_info_with_the_array_null_only() {
+    let fragment = SnapshotFragment::builder().delete(SnapshotMember::ReceiverInfo).build().unwrap();
+    assert_eq!(fragment.render().to_string(), r#"{"type":"Snapshot","receiverInfo":["urn:ngsi-ld:null"]}"#);
+    assert!(matches!(
+        refused(SnapshotFragment::parse(r#"{"receiverInfo":"urn:ngsi-ld:null"}"#)).kind,
+        ReadErrorKind::Member(MemberError::NotAnArray)
+    ));
+    assert!(SnapshotFragment::parse(r#"{"endpoint":["urn:ngsi-ld:null"]}"#).is_err());
 }
 
 #[test]

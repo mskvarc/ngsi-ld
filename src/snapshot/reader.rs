@@ -8,7 +8,7 @@ use crate::{
         MemberChange,
         keyword::CONTEXT,
         keyword_alias::unalias_members,
-        member_change::read_change,
+        member_change::{NullShaped, read_change},
         reader::{context, duplicate, identifier, object, once, required, unexpected, within},
     },
     seal::Seal,
@@ -84,7 +84,7 @@ pub(crate) fn read_snapshot_fragment(json: Json) -> Result<SnapshotFragment, Doc
                     return Err(duplicate(other));
                 }
                 // The member is one of the settings, so reading it leaves no value unread.
-                match within(other, read_change(value, |value| settings.read(other, value).map(|_| ())))? {
+                match within(other, read_change(value, member.null_shape(), |value| settings.read(other, value).map(|_| ())))? {
                     MemberChange::Delete => deletions.push(member),
                     MemberChange::Set(()) => set.push(member),
                 }

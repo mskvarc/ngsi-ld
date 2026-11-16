@@ -13,6 +13,7 @@ use crate::model::{
     Output,
     Patch,
     evolution::TemporalInstanceMembers,
+    member_change::NullShape,
     representation::{
         kind_output::KindOutputRepresentation,
         write::{Placement, deletion::write_deletion, push_display, write_attribute, write_attribute_object},
@@ -79,8 +80,10 @@ impl WriteDirection for Output {
 }
 
 impl WriteDirection for Patch {
+    /// Every member an attribute fragment changes (`unitCode`, `valueType`, `objectType`, `observedAt`, `expiresAt`)
+    /// takes a string, so the URI on its own deletes it (clause 4.5.0).
     fn write_member<T: Debug + Clone + PartialEq + Eq>(member: &Option<MemberChange<T>>, write: impl FnOnce(&T) -> Json) -> Option<Json> {
-        member.as_ref().and_then(|change| change.write(|value| Some(write(value))))
+        member.as_ref().and_then(|change| change.write(NullShape::Bare, |value| Some(write(value))))
     }
 
     fn write_slot(slot: &Self::Slot, form: Lossless, placement: Placement) -> Json {

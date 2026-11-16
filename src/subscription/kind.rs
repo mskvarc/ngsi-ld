@@ -4,7 +4,7 @@ use crate::{
     model::{
         DocumentError,
         MemberChange,
-        member_change::{delete_member, read_change},
+        member_change::{NullShaped, delete_member, read_change},
         reader::{once, within},
     },
     query::temporal_query::TemporalQuery,
@@ -233,13 +233,11 @@ impl sealed::KindChanges for RegistrationSubscriptionChanges {
             return Ok(Some(json));
         }
         let key = member.into();
-        once(&mut self.temporal_q, key, within(key, read_change(json, temporal_query))?)?;
+        once(&mut self.temporal_q, key, within(key, read_change(json, member.null_shape(), temporal_query))?)?;
         Ok(None)
     }
 
     fn write(&self, _: Seal, object: &mut Object) {
-        push_change(object, SubscriptionMember::TemporalQ.into(), self.temporal_q.as_ref(), |query| {
-            Some(query.to_json())
-        });
+        push_change(object, SubscriptionMember::TemporalQ, self.temporal_q.as_ref(), |query| Some(query.to_json()));
     }
 }

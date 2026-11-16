@@ -2,7 +2,7 @@
 //! its notification parameters and endpoint, and the members a subscription fragment shares with them.
 
 use crate::{
-    model::{AttributeName, DatasetId, MemberChange, PositiveNumber, Representation, SimplifiedSpelling},
+    model::{AttributeName, DatasetId, MemberChange, PositiveNumber, Representation, SimplifiedSpelling, member_change::NullShaped},
     query::{EntitySelector, geoquery::GeoQuery, projection::Projection},
     seal::Seal,
     subscription::{
@@ -32,9 +32,9 @@ pub(crate) fn push(object: &mut Object, member: &str, value: Option<Json>) {
 }
 
 /// Appends `member` with the change `change` makes to it, when there is one: the value `value` writes for a set
-/// member, the NGSI-LD Null for a deleted one.
-pub(crate) fn push_change<T>(object: &mut Object, member: &str, change: Option<&MemberChange<T>>, value: impl FnOnce(&T) -> Option<Json>) {
-    push(object, member, change.and_then(|change| change.write(value)));
+/// member, the NGSI-LD Null in the member's shape for a deleted one.
+pub(crate) fn push_change<T>(object: &mut Object, member: impl NullShaped, change: Option<&MemberChange<T>>, value: impl FnOnce(&T) -> Option<Json>) {
+    push(object, member.into(), change.and_then(|change| change.write(member.null_shape(), value)));
 }
 
 /// The printed value of a query-language tree, a timestamp or a token.
@@ -211,87 +211,72 @@ pub(crate) fn fragment_object<K: SubscriptionKind>(fragment: &SubscriptionFragme
         <&str>::from(SubscriptionMandatoryMember::Type).into(),
         Json::from(<&str>::from(DocumentType::Subscription)),
     );
-    push_change(&mut object, SubscriptionMember::SubscriptionName.into(), fragment.name.as_ref(), |name| {
+    push_change(&mut object, SubscriptionMember::SubscriptionName, fragment.name.as_ref(), |name| {
         Some(Json::from(name.as_str()))
     });
-    push_change(&mut object, SubscriptionMember::Description.into(), fragment.description.as_ref(), |text| {
+    push_change(&mut object, SubscriptionMember::Description, fragment.description.as_ref(), |text| {
         Some(Json::from(text.as_str()))
     });
-    push_change(&mut object, SubscriptionMember::Entities.into(), fragment.entities.as_ref(), |entities| {
+    push_change(&mut object, SubscriptionMember::Entities, fragment.entities.as_ref(), |entities| {
         selectors(entities)
     });
     push_change(
         &mut object,
-        SubscriptionMember::WatchedAttributes.into(),
+        SubscriptionMember::WatchedAttributes,
         fragment.watched_attributes.as_ref(),
         |names| name_array(names),
     );
     push_change(
         &mut object,
-        SubscriptionMember::NotificationTrigger.into(),
+        SubscriptionMember::NotificationTrigger,
         fragment.notification_triggers.as_ref(),
         |chosen| Some(triggers(chosen)),
     );
-    push_change(
-        &mut object,
-        SubscriptionMember::TimeInterval.into(),
-        fragment.time_interval.as_ref(),
-        |period| Some(number(period)),
-    );
-    push_change(&mut object, SubscriptionMember::Throttling.into(), fragment.throttling.as_ref(), |period| {
+    push_change(&mut object, SubscriptionMember::TimeInterval, fragment.time_interval.as_ref(), |period| {
         Some(number(period))
     });
-    push_change(&mut object, SubscriptionMember::Q.into(), fragment.q.as_ref(), |query| Some(printed(query)));
-    push_change(&mut object, SubscriptionMember::GeoQ.into(), fragment.geo_q.as_ref(), |query| {
-        Some(geo_query(query))
+    push_change(&mut object, SubscriptionMember::Throttling, fragment.throttling.as_ref(), |period| {
+        Some(number(period))
     });
-    push_change(&mut object, SubscriptionMember::ScopeQ.into(), fragment.scope_q.as_ref(), |query| {
-        Some(printed(query))
-    });
+    push_change(&mut object, SubscriptionMember::Q, fragment.q.as_ref(), |query| Some(printed(query)));
+    push_change(&mut object, SubscriptionMember::GeoQ, fragment.geo_q.as_ref(), |query| Some(geo_query(query)));
+    push_change(&mut object, SubscriptionMember::ScopeQ, fragment.scope_q.as_ref(), |query| Some(printed(query)));
     fragment.kind_members.write(Seal::new(), &mut object);
-    push_change(&mut object, SubscriptionMember::Csf.into(), fragment.csf.as_ref(), |query| Some(printed(query)));
+    push_change(&mut object, SubscriptionMember::Csf, fragment.csf.as_ref(), |query| Some(printed(query)));
     // An empty `datasetId` is written, as the list of no dataset.
-    push_change(&mut object, SubscriptionMember::DatasetId.into(), fragment.dataset_ids.as_ref(), |ids| {
+    push_change(&mut object, SubscriptionMember::DatasetId, fragment.dataset_ids.as_ref(), |ids| {
         Some(dataset_id_array(ids))
     });
-    push_change(&mut object, SubscriptionMember::Lang.into(), fragment.lang.as_ref(), |filter| {
-        Some(printed(filter))
-    });
-    push_change(&mut object, SubscriptionMember::ExpandValues.into(), fragment.expand_values.as_ref(), |names| {
+    push_change(&mut object, SubscriptionMember::Lang, fragment.lang.as_ref(), |filter| Some(printed(filter)));
+    push_change(&mut object, SubscriptionMember::ExpandValues, fragment.expand_values.as_ref(), |names| {
         name_string(names)
     });
-    push_change(&mut object, SubscriptionMember::JsonKeys.into(), fragment.json_keys.as_ref(), |names| {
+    push_change(&mut object, SubscriptionMember::JsonKeys, fragment.json_keys.as_ref(), |names| {
         name_string(names)
     });
-    push_change(&mut object, SubscriptionMember::LocalOnly.into(), fragment.locality.as_ref(), |locality| {
+    push_change(&mut object, SubscriptionMember::LocalOnly, fragment.locality.as_ref(), |locality| {
         locality.flag().map(Json::from)
     });
-    push_change(
-        &mut object,
-        SubscriptionMember::SplitEntities.into(),
-        fragment.split_entities.as_ref(),
-        |splitting| splitting.flag().map(Json::from),
-    );
+    push_change(&mut object, SubscriptionMember::SplitEntities, fragment.split_entities.as_ref(), |splitting| {
+        splitting.flag().map(Json::from)
+    });
     if let Some(notification) = &fragment.notification {
         object.push(
             <&str>::from(SubscriptionMandatoryMember::Notification).into(),
             notification_params(notification),
         );
     }
-    push_change(&mut object, SubscriptionMember::IsActive.into(), fragment.activation.as_ref(), |activation| {
+    push_change(&mut object, SubscriptionMember::IsActive, fragment.activation.as_ref(), |activation| {
         activation.flag().map(Json::from)
     });
-    push_change(&mut object, SubscriptionMember::ExpiresAt.into(), fragment.expires_at.as_ref(), |time| {
+    push_change(&mut object, SubscriptionMember::ExpiresAt, fragment.expires_at.as_ref(), |time| {
         Some(printed(time))
     });
-    push_change(&mut object, SubscriptionMember::JsonldContext.into(), fragment.jsonld_context.as_ref(), |url| {
+    push_change(&mut object, SubscriptionMember::JsonldContext, fragment.jsonld_context.as_ref(), |url| {
         Some(Json::from(url.as_str()))
     });
-    push_change(
-        &mut object,
-        SubscriptionMember::NgsildConformance.into(),
-        fragment.conformance.as_ref(),
-        |version| Some(printed(version)),
-    );
+    push_change(&mut object, SubscriptionMember::NgsildConformance, fragment.conformance.as_ref(), |version| {
+        Some(printed(version))
+    });
     object
 }

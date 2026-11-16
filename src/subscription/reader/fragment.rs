@@ -8,7 +8,7 @@ use crate::{
         Input,
         keyword::CONTEXT,
         keyword_alias::unalias_members,
-        member_change::read_change,
+        member_change::{NullShaped, read_change},
         reader::{boolean, context, date_time, identifier, object, once, string, unexpected, within, written_url},
     },
     query::{EntitySplitting, Locality},
@@ -84,69 +84,90 @@ fn read_optional<K: SubscriptionKind>(
     value: Json,
 ) -> Result<(), DocumentError<ReadErrorKind<Problem>>> {
     let key = member.into();
+    let shape = member.null_shape();
     match member {
-        SubscriptionMember::SubscriptionName => once(&mut fragment.name, key, within(key, read_change(value, |value| string(value, key)))?),
-        SubscriptionMember::Description => once(&mut fragment.description, key, within(key, read_change(value, |value| string(value, key)))?),
-        SubscriptionMember::Entities => once(&mut fragment.entities, key, within(key, read_change(value, selectors))?),
+        SubscriptionMember::SubscriptionName => once(&mut fragment.name, key, within(key, read_change(value, shape, |value| string(value, key)))?),
+        SubscriptionMember::Description => once(
+            &mut fragment.description,
+            key,
+            within(key, read_change(value, shape, |value| string(value, key)))?,
+        ),
+        SubscriptionMember::Entities => once(&mut fragment.entities, key, within(key, read_change(value, shape, selectors))?),
         SubscriptionMember::WatchedAttributes => once(
             &mut fragment.watched_attributes,
             key,
-            within(key, read_change(value, |value| names(value, key, Emptiness::Refused)))?,
+            within(key, read_change(value, shape, |value| names(value, key, Emptiness::Refused)))?,
         ),
         SubscriptionMember::NotificationTrigger => once(
             &mut fragment.notification_triggers,
             key,
-            within(key, read_change(value, |value| notification_triggers(value, key)))?,
+            within(key, read_change(value, shape, |value| notification_triggers(value, key)))?,
         ),
-        SubscriptionMember::TimeInterval => once(&mut fragment.time_interval, key, within(key, read_change(value, |value| positive(value, key)))?),
-        SubscriptionMember::Throttling => once(&mut fragment.throttling, key, within(key, read_change(value, |value| positive(value, key)))?),
-        SubscriptionMember::Q => once(&mut fragment.q, key, within(key, read_change(value, |value| language(value, key)))?),
-        SubscriptionMember::GeoQ => once(&mut fragment.geo_q, key, within(key, read_change(value, geo_query))?),
-        SubscriptionMember::ScopeQ => once(&mut fragment.scope_q, key, within(key, read_change(value, |value| language(value, key)))?),
+        SubscriptionMember::TimeInterval => once(
+            &mut fragment.time_interval,
+            key,
+            within(key, read_change(value, shape, |value| positive(value, key)))?,
+        ),
+        SubscriptionMember::Throttling => once(
+            &mut fragment.throttling,
+            key,
+            within(key, read_change(value, shape, |value| positive(value, key)))?,
+        ),
+        SubscriptionMember::Q => once(&mut fragment.q, key, within(key, read_change(value, shape, |value| language(value, key)))?),
+        SubscriptionMember::GeoQ => once(&mut fragment.geo_q, key, within(key, read_change(value, shape, geo_query))?),
+        SubscriptionMember::ScopeQ => once(
+            &mut fragment.scope_q,
+            key,
+            within(key, read_change(value, shape, |value| language(value, key)))?,
+        ),
         // A member of the other kind of subscription is not defined for this one.
         SubscriptionMember::TemporalQ => refuse_unread(fragment.kind_members.read(Seal::new(), member, value)?, key),
-        SubscriptionMember::Csf => once(&mut fragment.csf, key, within(key, read_change(value, |value| language(value, key)))?),
+        SubscriptionMember::Csf => once(&mut fragment.csf, key, within(key, read_change(value, shape, |value| language(value, key)))?),
         SubscriptionMember::DatasetId => once(
             &mut fragment.dataset_ids,
             key,
-            within(key, read_change(value, |value| dataset_id_list(value, key)))?,
+            within(key, read_change(value, shape, |value| dataset_id_list(value, key)))?,
         ),
-        SubscriptionMember::Lang => once(&mut fragment.lang, key, within(key, read_change(value, |value| language(value, key)))?),
+        SubscriptionMember::Lang => once(&mut fragment.lang, key, within(key, read_change(value, shape, |value| language(value, key)))?),
         SubscriptionMember::ExpandValues => once(
             &mut fragment.expand_values,
             key,
-            within(key, read_change(value, |value| comma_separated_names(value, key)))?,
+            within(key, read_change(value, shape, |value| comma_separated_names(value, key)))?,
         ),
         SubscriptionMember::JsonKeys => once(
             &mut fragment.json_keys,
             key,
-            within(key, read_change(value, |value| comma_separated_names(value, key)))?,
+            within(key, read_change(value, shape, |value| comma_separated_names(value, key)))?,
         ),
         SubscriptionMember::LocalOnly => once(
             &mut fragment.locality,
             key,
-            within(key, read_change(value, |value| boolean(&value, key).map(Locality::from_flag)))?,
+            within(key, read_change(value, shape, |value| boolean(&value, key).map(Locality::from_flag)))?,
         ),
         SubscriptionMember::SplitEntities => once(
             &mut fragment.split_entities,
             key,
-            within(key, read_change(value, |value| boolean(&value, key).map(EntitySplitting::from_flag)))?,
+            within(key, read_change(value, shape, |value| boolean(&value, key).map(EntitySplitting::from_flag)))?,
         ),
         SubscriptionMember::IsActive => once(
             &mut fragment.activation,
             key,
-            within(key, read_change(value, |value| boolean(&value, key).map(Activation::from_flag)))?,
+            within(key, read_change(value, shape, |value| boolean(&value, key).map(Activation::from_flag)))?,
         ),
-        SubscriptionMember::ExpiresAt => once(&mut fragment.expires_at, key, within(key, read_change(value, |value| date_time(value, key)))?),
+        SubscriptionMember::ExpiresAt => once(
+            &mut fragment.expires_at,
+            key,
+            within(key, read_change(value, shape, |value| date_time(value, key)))?,
+        ),
         SubscriptionMember::JsonldContext => once(
             &mut fragment.jsonld_context,
             key,
-            within(key, read_change(value, |value| written_url(value, key)))?,
+            within(key, read_change(value, shape, |value| written_url(value, key)))?,
         ),
         SubscriptionMember::NgsildConformance => once(
             &mut fragment.conformance,
             key,
-            within(key, read_change(value, |value| conformance_version(value, key)))?,
+            within(key, read_change(value, shape, |value| conformance_version(value, key)))?,
         ),
     }
 }

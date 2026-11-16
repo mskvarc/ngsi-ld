@@ -33,10 +33,50 @@ fn a_fragment_sets_q_and_deletes_the_watched_attributes() {
         .unwrap();
     assert_eq!(
         fragment.render().to_string(),
-        r#"{"type":"Subscription","watchedAttributes":"urn:ngsi-ld:null","q":"speed>50"}"#
+        r#"{"type":"Subscription","watchedAttributes":["urn:ngsi-ld:null"],"q":"speed>50"}"#
     );
     assert!(fragment.deletes(SubscriptionMember::WatchedAttributes));
     assert!(!fragment.deletes(SubscriptionMember::Q));
+}
+
+/// Clause 4.5.0: where an array is required, the NGSI-LD Null is an array holding the single URI. Table 5.2.12-1
+/// types `entities`, `watchedAttributes`, `notificationTrigger` and `datasetId` as arrays alone.
+#[test]
+fn a_fragment_deletes_an_array_member_with_the_array_null_only() {
+    for member in [
+        SubscriptionMember::Entities,
+        SubscriptionMember::WatchedAttributes,
+        SubscriptionMember::NotificationTrigger,
+        SubscriptionMember::DatasetId,
+    ] {
+        let fragment = SubscriptionFragment::builder().delete(member).build().unwrap();
+        let body = format!(r#"{{"type":"Subscription","{member}":["urn:ngsi-ld:null"]}}"#);
+        assert_eq!(fragment.render().to_string(), body, "{member}");
+        assert_eq!(SubscriptionFragment::<EntitySubscription>::parse(&body).unwrap(), fragment, "{member}");
+        let bare = format!(r#"{{"{member}":"urn:ngsi-ld:null"}}"#);
+        assert!(
+            matches!(
+                SubscriptionFragment::<EntitySubscription>::parse(&bare).unwrap_err().kind,
+                ReadErrorKind::Member(MemberError::NotAnArray)
+            ),
+            "{member}"
+        );
+    }
+}
+
+#[test]
+fn a_fragment_deletes_a_member_typed_other_than_an_array_with_the_bare_null_only() {
+    let fragment = SubscriptionFragment::builder()
+        .delete(SubscriptionMember::Throttling)
+        .delete(SubscriptionMember::Q)
+        .build()
+        .unwrap();
+    assert_eq!(
+        SubscriptionFragment::<EntitySubscription>::parse(r#"{"throttling":"urn:ngsi-ld:null","q":"urn:ngsi-ld:null"}"#).unwrap(),
+        fragment
+    );
+    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"throttling":["urn:ngsi-ld:null"]}"#).is_err());
+    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"q":["urn:ngsi-ld:null"]}"#).is_err());
 }
 
 #[test]
@@ -189,7 +229,7 @@ fn a_fragment_body_refuses_what_a_subscription_cannot_hold() {
     assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"notification":{}}"#).is_err());
     assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"entities":[]}"#).is_err());
     assert!(
-        SubscriptionFragment::<EntitySubscription>::parse(r#"{"entities":"urn:ngsi-ld:null"}"#)
+        SubscriptionFragment::<EntitySubscription>::parse(r#"{"entities":["urn:ngsi-ld:null"]}"#)
             .is_ok_and(|fragment| fragment.deletes(SubscriptionMember::Entities))
     );
     assert!(unexpected(r#"{"temporalQ":"urn:ngsi-ld:null"}"#, "temporalQ"));

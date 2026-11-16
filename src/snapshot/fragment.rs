@@ -2,7 +2,7 @@
 //! snapshot.
 
 use crate::{
-    model::{BuildError, DocumentError, Duration, KeyValuePair, MemberProblem, RawJson, UrlDraft, null::NGSI_LD_NULL, reader::parse_json},
+    model::{BuildError, DocumentError, Duration, KeyValuePair, MemberProblem, RawJson, UrlDraft, member_change::NullShaped, reader::parse_json},
     snapshot::{Problem, SnapshotField, SnapshotMember, reader::read_snapshot_fragment, settings::Settings},
     subscription::{DocumentType, ReadErrorKind},
 };
@@ -125,8 +125,8 @@ impl SnapshotFragment {
     pub(crate) fn to_object(&self) -> Object {
         let mut changes = Object::new();
         self.settings.write(&mut changes);
-        for member in &self.deletions {
-            changes.push(<&str>::from(*member).into(), Json::from(NGSI_LD_NULL.as_str()));
+        for &member in &self.deletions {
+            changes.push(<&str>::from(member).into(), member.null_shape().to_json());
         }
         let mut entries: Vec<Entry> = changes.into_iter().collect();
         // Every member the fragment writes is a `SnapshotMember`, whose order is the canonical one.

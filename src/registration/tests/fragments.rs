@@ -47,6 +47,44 @@ fn a_fragment_writes_its_members_in_canonical_order_and_deletes_with_the_null() 
     assert_eq!(fragment.information().map(<[_]>::len), Some(1));
 }
 
+/// Clause 4.5.0: where an array is required, the NGSI-LD Null is an array holding the single URI. Table 5.2.9-1
+/// types `contextSourceInfo`, `operations` and `datasetId` as arrays alone.
+#[test]
+fn a_fragment_deletes_an_array_member_with_the_array_null_only() {
+    for member in [
+        RegistrationMember::ContextSourceInfo,
+        RegistrationMember::Operations,
+        RegistrationMember::DatasetId,
+    ] {
+        let fragment = RegistrationFragment::builder().delete(member).build().unwrap();
+        let body = format!(r#"{{"type":"ContextSourceRegistration","{member}":["urn:ngsi-ld:null"]}}"#);
+        assert_eq!(fragment.render().to_string(), body, "{member}");
+        assert_eq!(RegistrationFragment::parse(&body).unwrap(), fragment, "{member}");
+        let bare = format!(r#"{{"{member}":"urn:ngsi-ld:null"}}"#);
+        assert!(
+            matches!(
+                RegistrationFragment::parse(&bare).unwrap_err().kind,
+                ReadErrorKind::Member(MemberError::NotAnArray)
+            ),
+            "{member}"
+        );
+    }
+}
+
+#[test]
+fn a_fragment_deletes_scope_and_a_context_source_property_with_the_bare_null() {
+    // `scope` is a string or an array of strings (Table 5.2.9-1), and a property takes any value, so a string is
+    // valid for both.
+    let fragment = RegistrationFragment::builder()
+        .delete(RegistrationMember::Scope)
+        .delete_property("license")
+        .build()
+        .unwrap();
+    let body = r#"{"type":"ContextSourceRegistration","scope":"urn:ngsi-ld:null","license":"urn:ngsi-ld:null"}"#;
+    assert_eq!(fragment.render().to_string(), body);
+    assert_eq!(RegistrationFragment::parse(body).unwrap(), fragment);
+}
+
 #[test]
 fn a_fragment_can_leave_its_type_out_and_writes_it_otherwise() {
     let written = RegistrationFragment::builder().description("Vehicles").build().unwrap();
@@ -187,6 +225,13 @@ fn a_fragment_body_refuses_what_a_registration_cannot_hold() {
         broken_rules(RegistrationFragment::parse(r#"{"endpoint":"urn:ngsi-ld:null"}"#).unwrap_err()),
         [Problem::MandatoryMemberDeleted {
             member: RegistrationField::Endpoint
+        }]
+    );
+    // `information` is an array, so its Null is the array of clause 4.5.0.
+    assert_eq!(
+        broken_rules(RegistrationFragment::parse(r#"{"information":["urn:ngsi-ld:null"]}"#).unwrap_err()),
+        [Problem::MandatoryMemberDeleted {
+            member: RegistrationField::Information
         }]
     );
     assert_eq!(

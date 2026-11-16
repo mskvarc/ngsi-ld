@@ -27,7 +27,7 @@ use crate::model::{
     Property,
     Relationship,
     VocabProperty,
-    member_change::read_change,
+    member_change::{NullShape, read_change},
     null::{self, NGSI_LD_NULL},
     reader::unexpected,
     representation::{
@@ -42,12 +42,13 @@ use jstrict::Value as Json;
 use std::fmt::Debug;
 
 impl ReadDirection for Patch {
-    /// A member whose value is the NGSI-LD Null is deleted (clause 5.5.8).
+    /// A member whose value is the NGSI-LD Null is deleted (clause 5.5.8). Every member an attribute fragment changes
+    /// takes a string, so the Null is the URI on its own (clause 4.5.0).
     fn read_member<T: Debug + Clone + PartialEq + Eq>(
         json: Option<Json>,
         read: impl FnOnce(Json) -> Result<T, DocumentError>,
     ) -> Result<Option<MemberChange<T>>, DocumentError> {
-        json.map(|json| read_change(json, read)).transpose()
+        json.map(|json| read_change(json, NullShape::Bare, read)).transpose()
     }
 
     fn read_attribute_output((): &mut Self::AttributeOutput, member: OutputMember, _: Json) -> Result<(), DocumentError> {

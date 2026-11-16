@@ -2,7 +2,7 @@
 //! its information, management information and time intervals, and the members a fragment shares with them.
 
 use crate::{
-    model::{OneOrMany, Scope, geometry::Geometry},
+    model::{OneOrMany, Scope, geometry::Geometry, member_change::NullShape},
     registration::{
         CSourceRegistration,
         ContextSourceInfo,
@@ -227,10 +227,10 @@ pub(crate) fn fragment_object(fragment: &RegistrationFragment) -> Object {
         }
         RegistrationTypeMember::Omitted => {}
     }
-    push_change(&mut object, RegistrationMember::RegistrationName.into(), fragment.name.as_ref(), |name| {
+    push_change(&mut object, RegistrationMember::RegistrationName, fragment.name.as_ref(), |name| {
         Some(Json::from(name.as_str()))
     });
-    push_change(&mut object, RegistrationMember::Description.into(), fragment.description.as_ref(), |text| {
+    push_change(&mut object, RegistrationMember::Description, fragment.description.as_ref(), |text| {
         Some(Json::from(text.as_str()))
     });
     if let Some(replacement) = &fragment.information {
@@ -241,70 +241,66 @@ pub(crate) fn fragment_object(fragment: &RegistrationFragment) -> Object {
     }
     push_change(
         &mut object,
-        RegistrationMember::ContextSourceInfo.into(),
+        RegistrationMember::ContextSourceInfo,
         fragment.context_source_info.as_ref(),
         |pairs| Some(context_source_info(pairs)),
     );
     push_change(
         &mut object,
-        RegistrationMember::ContextSourceAlias.into(),
+        RegistrationMember::ContextSourceAlias,
         fragment.context_source_alias.as_ref(),
         |alias| Some(Json::from(alias.as_ref())),
     );
-    push_change(&mut object, RegistrationMember::Mode.into(), fragment.mode.as_ref(), |mode| {
+    push_change(&mut object, RegistrationMember::Mode, fragment.mode.as_ref(), |mode| {
         Some(Json::from(<&str>::from(*mode)))
     });
-    push_change(&mut object, RegistrationMember::Operations.into(), fragment.operations.as_ref(), |chosen| {
+    push_change(&mut object, RegistrationMember::Operations, fragment.operations.as_ref(), |chosen| {
         Some(operations(chosen))
     });
-    push_change(&mut object, RegistrationMember::Management.into(), fragment.management.as_ref(), |info| {
+    push_change(&mut object, RegistrationMember::Management, fragment.management.as_ref(), |info| {
         Some(management(info))
     });
-    push_change(&mut object, RegistrationMember::Tenant.into(), fragment.tenant.as_ref(), |tenant| {
+    push_change(&mut object, RegistrationMember::Tenant, fragment.tenant.as_ref(), |tenant| {
         Some(Json::from(tenant.as_ref()))
     });
-    push_change(&mut object, RegistrationMember::Scope.into(), fragment.scope.as_ref(), |scope| {
-        Some(scopes(scope))
-    });
+    push_change(&mut object, RegistrationMember::Scope, fragment.scope.as_ref(), |scope| Some(scopes(scope)));
     // An empty `datasetId` is written, as the list of no dataset.
-    push_change(&mut object, RegistrationMember::DatasetId.into(), fragment.dataset_ids.as_ref(), |ids| {
+    push_change(&mut object, RegistrationMember::DatasetId, fragment.dataset_ids.as_ref(), |ids| {
         Some(dataset_id_array(ids))
     });
-    push_change(&mut object, RegistrationMember::Location.into(), fragment.location.as_ref(), |geometry| {
+    push_change(&mut object, RegistrationMember::Location, fragment.location.as_ref(), |geometry| {
         Some(geometry.to_json())
     });
     push_change(
         &mut object,
-        RegistrationMember::ObservationSpace.into(),
+        RegistrationMember::ObservationSpace,
         fragment.observation_space.as_ref(),
         |geometry| Some(geometry.to_json()),
     );
+    push_change(&mut object, RegistrationMember::OperationSpace, fragment.operation_space.as_ref(), |geometry| {
+        Some(geometry.to_json())
+    });
     push_change(
         &mut object,
-        RegistrationMember::OperationSpace.into(),
-        fragment.operation_space.as_ref(),
-        |geometry| Some(geometry.to_json()),
-    );
-    push_change(
-        &mut object,
-        RegistrationMember::ObservationInterval.into(),
+        RegistrationMember::ObservationInterval,
         fragment.observation_interval.as_ref(),
         |interval| Some(time_interval(interval)),
     );
     push_change(
         &mut object,
-        RegistrationMember::ManagementInterval.into(),
+        RegistrationMember::ManagementInterval,
         fragment.management_interval.as_ref(),
         |interval| Some(time_interval(interval)),
     );
-    push_change(&mut object, RegistrationMember::ExpiresAt.into(), fragment.expires_at.as_ref(), |time| {
+    push_change(&mut object, RegistrationMember::ExpiresAt, fragment.expires_at.as_ref(), |time| {
         Some(printed(time))
     });
-    push_change(&mut object, RegistrationMember::RefreshRate.into(), fragment.refresh_rate.as_ref(), |rate| {
+    push_change(&mut object, RegistrationMember::RefreshRate, fragment.refresh_rate.as_ref(), |rate| {
         Some(printed(rate))
     });
     for (name, change) in &fragment.properties {
-        push(&mut object, name.as_ref(), change.write(|value| Some(value.to_json())));
+        // A Context Source Property takes any value, a string among them, so the URI on its own deletes it.
+        push(&mut object, name.as_ref(), change.write(NullShape::Bare, |value| Some(value.to_json())));
     }
     object
 }

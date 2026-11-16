@@ -48,22 +48,69 @@ impl<T> MemberChange<T> {
         }
     }
 
-    /// Writes the change: the JSON `value` writes for a set member, which may write nothing, or the NGSI-LD Null for
-    /// a deleted one.
-    pub(crate) fn write(&self, value: impl FnOnce(&T) -> Option<Json>) -> Option<Json> {
+    /// Writes the change: the JSON `value` writes for a set member, which may write nothing, or the NGSI-LD Null in
+    /// `shape` for a deleted one.
+    pub(crate) fn write(&self, shape: NullShape, value: impl FnOnce(&T) -> Option<Json>) -> Option<Json> {
         match self {
             Self::Set(set) => value(set),
-            Self::Delete => Some(Json::from(NGSI_LD_NULL.as_str())),
+            Self::Delete => Some(shape.to_json()),
         }
     }
 }
 
-/// Reads the change a fragment makes to one member: the NGSI-LD Null deletes it (clause 5.4), any other value is read
-/// with `read`.
-pub(crate) fn read_change<T, E>(json: Json, read: impl FnOnce(Json) -> Result<T, E>) -> Result<MemberChange<T>, E> {
-    match json {
-        Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str() => Ok(MemberChange::Delete),
-        other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_)) => read(other).map(MemberChange::Set),
+/// The shape of the NGSI-LD Null that deletes a member (NGSI-LD clause 4.5.0).
+///
+/// Clause 4.5.0 replaces `null` with the URI `"urn:ngsi-ld:null"` where a string is a valid value, and with an array
+/// holding that single URI where an array is required. A member whose data type is an array alone (`String[]`,
+/// `KeyValuePair[]`, ...) is deleted with the array. Every other member is deleted with the URI on its own: a string,
+/// a number, a boolean, an object, and a member that is a string or an array.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NullShape {
+    /// `"urn:ngsi-ld:null"`.
+    Bare,
+    /// `["urn:ngsi-ld:null"]`.
+    List,
+}
+
+impl NullShape {
+    /// The NGSI-LD Null in this shape.
+    pub(crate) fn to_json(self) -> Json {
+        let null = Json::from(NGSI_LD_NULL.as_str());
+        match self {
+            Self::Bare => null,
+            Self::List => Json::Array([null].into_iter().collect()),
+        }
+    }
+
+    /// Whether `json` is the NGSI-LD Null in this shape.
+    fn holds(self, json: &Json) -> bool {
+        match self {
+            Self::Bare => is_bare_null(json),
+            Self::List => matches!(json, Json::Array(items) if matches!(items.as_slice(), [only] if is_bare_null(only))),
+        }
+    }
+}
+
+/// Whether `json` is the URI of the NGSI-LD Null on its own.
+fn is_bare_null(json: &Json) -> bool {
+    matches!(json, Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str())
+}
+
+/// A member of a document a fragment changes, as its readers and writers spell it, whose NGSI-LD Null takes the shape
+/// its data type needs (clause 4.5.0).
+pub(crate) trait NullShaped: Copy + Into<&'static str> {
+    /// The shape of the NGSI-LD Null that deletes the member.
+    fn null_shape(self) -> NullShape;
+}
+
+/// Reads the change a fragment makes to one member: the NGSI-LD Null in `shape` deletes it (clause 5.4), and any other
+/// value is read with `read`. The Null in the other shape is one of those values, which `read` refuses as a value of
+/// the wrong shape.
+pub(crate) fn read_change<T, E>(json: Json, shape: NullShape, read: impl FnOnce(Json) -> Result<T, E>) -> Result<MemberChange<T>, E> {
+    if shape.holds(&json) {
+        Ok(MemberChange::Delete)
+    } else {
+        read(json).map(MemberChange::Set)
     }
 }
 

@@ -1,6 +1,8 @@
 //! The optional members of a context source registration (NGSI-LD Table 5.2.9-1), named once: a fragment sets or
 //! deletes them, and the readers and writers of registrations spell them through [`RegistrationMember`].
 
+use crate::model::member_change::{NullShape, NullShaped};
+
 /// An optional member of a registration, which a fragment may set or delete.
 ///
 /// NGSI-LD Table 5.2.9-1 defines the members; they are ordered as the canonical form writes them.
@@ -54,6 +56,30 @@ pub enum RegistrationMember {
     ExpiresAt,
     /// `refreshRate`.
     RefreshRate,
+}
+
+impl NullShaped for RegistrationMember {
+    /// The members Table 5.2.9-1 types as an array alone are deleted with the array Null of clause 4.5.0; `scope`,
+    /// a string or an array, takes the URI on its own.
+    fn null_shape(self) -> NullShape {
+        match self {
+            Self::ContextSourceInfo | Self::Operations | Self::DatasetId => NullShape::List,
+            Self::RegistrationName
+            | Self::Description
+            | Self::ContextSourceAlias
+            | Self::Mode
+            | Self::Management
+            | Self::Tenant
+            | Self::Scope
+            | Self::Location
+            | Self::ObservationSpace
+            | Self::OperationSpace
+            | Self::ObservationInterval
+            | Self::ManagementInterval
+            | Self::ExpiresAt
+            | Self::RefreshRate => NullShape::Bare,
+        }
+    }
 }
 
 /// A member of a registration only a broker writes.

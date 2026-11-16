@@ -9,7 +9,7 @@ use crate::{
         Value,
         keyword::CONTEXT,
         keyword_alias::unalias_members,
-        member_change::read_change,
+        member_change::{NullShape, NullShaped, read_change},
         reader::{
             context,
             context_source_alias,
@@ -74,15 +74,20 @@ pub(crate) fn read_registration_fragment(json: Json) -> Result<RegistrationFragm
                     }
                     fragment.type_member = RegistrationTypeMember::Written;
                 }
+                // `information`, a `RegistrationInfo[]`, would be deleted with the array Null, `endpoint` with the
+                // URI on its own (clause 4.5.0).
                 RegistrationMandatoryMember::Information => once(
                     &mut fragment.information,
                     key,
-                    within(key, replacement(value, RegistrationField::Information, information))?,
+                    within(key, replacement(value, NullShape::List, RegistrationField::Information, information))?,
                 )?,
                 RegistrationMandatoryMember::Endpoint => once(
                     &mut fragment.endpoint,
                     key,
-                    within(key, replacement(value, RegistrationField::Endpoint, |value| written_url(value, key)))?,
+                    within(
+                        key,
+                        replacement(value, NullShape::Bare, RegistrationField::Endpoint, |value| written_url(value, key)),
+                    )?,
                 )?,
             }
         } else if key == CONTEXT {
@@ -106,42 +111,73 @@ pub(crate) fn read_registration_fragment(json: Json) -> Result<RegistrationFragm
 /// Reads the change to an optional member into `fragment`.
 fn read_optional(fragment: &mut RegistrationFragment, member: RegistrationMember, value: Json) -> Result<(), DocumentError<ReadErrorKind<Problem>>> {
     let key = member.into();
+    let shape = member.null_shape();
     match member {
-        RegistrationMember::RegistrationName => once(&mut fragment.name, key, within(key, read_change(value, |value| text(value, key)))?),
-        RegistrationMember::Description => once(&mut fragment.description, key, within(key, read_change(value, |value| text(value, key)))?),
+        RegistrationMember::RegistrationName => once(&mut fragment.name, key, within(key, read_change(value, shape, |value| text(value, key)))?),
+        RegistrationMember::Description => once(
+            &mut fragment.description,
+            key,
+            within(key, read_change(value, shape, |value| text(value, key)))?,
+        ),
         RegistrationMember::ContextSourceInfo => once(
             &mut fragment.context_source_info,
             key,
-            within(key, read_change(value, |value| context_source_info(value, key)))?,
+            within(key, read_change(value, shape, |value| context_source_info(value, key)))?,
         ),
-        RegistrationMember::ContextSourceAlias => once(&mut fragment.context_source_alias, key, within(key, read_change(value, context_source_alias))?),
-        RegistrationMember::Mode => once(&mut fragment.mode, key, within(key, read_change(value, |value| token(value, key)))?),
-        RegistrationMember::Operations => once(&mut fragment.operations, key, within(key, read_change(value, |value| operations(value, key)))?),
-        RegistrationMember::Management => once(&mut fragment.management, key, within(key, read_change(value, management))?),
-        RegistrationMember::Tenant => once(&mut fragment.tenant, key, within(key, read_change(value, |value| tenant(value, key)))?),
-        RegistrationMember::Scope => once(&mut fragment.scope, key, within(key, read_change(value, scopes))?),
+        RegistrationMember::ContextSourceAlias => once(
+            &mut fragment.context_source_alias,
+            key,
+            within(key, read_change(value, shape, context_source_alias))?,
+        ),
+        RegistrationMember::Mode => once(&mut fragment.mode, key, within(key, read_change(value, shape, |value| token(value, key)))?),
+        RegistrationMember::Operations => once(
+            &mut fragment.operations,
+            key,
+            within(key, read_change(value, shape, |value| operations(value, key)))?,
+        ),
+        RegistrationMember::Management => once(&mut fragment.management, key, within(key, read_change(value, shape, management))?),
+        RegistrationMember::Tenant => once(&mut fragment.tenant, key, within(key, read_change(value, shape, |value| tenant(value, key)))?),
+        RegistrationMember::Scope => once(&mut fragment.scope, key, within(key, read_change(value, shape, scopes))?),
         RegistrationMember::DatasetId => once(
             &mut fragment.dataset_ids,
             key,
-            within(key, read_change(value, |value| dataset_id_list(value, key)))?,
+            within(key, read_change(value, shape, |value| dataset_id_list(value, key)))?,
         ),
-        RegistrationMember::Location => once(&mut fragment.location, key, within(key, read_change(value, |value| geometry(&value)))?),
-        RegistrationMember::ObservationSpace => once(&mut fragment.observation_space, key, within(key, read_change(value, |value| geometry(&value)))?),
-        RegistrationMember::OperationSpace => once(&mut fragment.operation_space, key, within(key, read_change(value, |value| geometry(&value)))?),
-        RegistrationMember::ObservationInterval => once(&mut fragment.observation_interval, key, within(key, read_change(value, time_interval))?),
-        RegistrationMember::ManagementInterval => once(&mut fragment.management_interval, key, within(key, read_change(value, time_interval))?),
-        RegistrationMember::ExpiresAt => once(&mut fragment.expires_at, key, within(key, read_change(value, |value| date_time(value, key)))?),
-        RegistrationMember::RefreshRate => once(&mut fragment.refresh_rate, key, within(key, read_change(value, |value| duration(value, key)))?),
+        RegistrationMember::Location => once(&mut fragment.location, key, within(key, read_change(value, shape, |value| geometry(&value)))?),
+        RegistrationMember::ObservationSpace => once(
+            &mut fragment.observation_space,
+            key,
+            within(key, read_change(value, shape, |value| geometry(&value)))?,
+        ),
+        RegistrationMember::OperationSpace => once(
+            &mut fragment.operation_space,
+            key,
+            within(key, read_change(value, shape, |value| geometry(&value)))?,
+        ),
+        RegistrationMember::ObservationInterval => once(&mut fragment.observation_interval, key, within(key, read_change(value, shape, time_interval))?),
+        RegistrationMember::ManagementInterval => once(&mut fragment.management_interval, key, within(key, read_change(value, shape, time_interval))?),
+        RegistrationMember::ExpiresAt => once(
+            &mut fragment.expires_at,
+            key,
+            within(key, read_change(value, shape, |value| date_time(value, key)))?,
+        ),
+        RegistrationMember::RefreshRate => once(
+            &mut fragment.refresh_rate,
+            key,
+            within(key, read_change(value, shape, |value| duration(value, key)))?,
+        ),
     }
 }
 
-/// Reads the replacement of a member a registration needs: the NGSI-LD Null would delete it, which a fragment cannot do.
+/// Reads the replacement of a member a registration needs: the NGSI-LD Null in `shape` would delete it, which a
+/// fragment cannot do.
 fn replacement<T>(
     json: Json,
+    shape: NullShape,
     member: RegistrationField,
     read: impl FnOnce(Json) -> Result<T, DocumentError<ReadErrorKind<Problem>>>,
 ) -> Result<T, DocumentError<ReadErrorKind<Problem>>> {
-    match read_change(json, read)? {
+    match read_change(json, shape, read)? {
         MemberChange::Set(value) => Ok(value),
         MemberChange::Delete => Err(error(ReadErrorKind::Invalid {
             source: BuildError::single(Problem::MandatoryMemberDeleted { member }),
@@ -165,7 +201,8 @@ fn property_change(
     json: Json,
 ) -> Result<(), DocumentError<ReadErrorKind<Problem>>> {
     let name = key.parse::<ContextSourcePropertyName>().map_err(|_| unexpected(key))?;
-    let change = within(key, read_change(json, value))?;
+    // A Context Source Property takes any value, a string among them, so the URI on its own deletes it.
+    let change = within(key, read_change(json, NullShape::Bare, value))?;
     if properties.insert(name, change).is_some() {
         return Err(duplicate(key));
     }

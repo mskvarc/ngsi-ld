@@ -1,6 +1,8 @@
 //! The optional members of a subscription (NGSI-LD Table 5.2.12-1), named once: a fragment sets or deletes them, and
 //! the readers and writers of subscriptions spell them through [`SubscriptionMember`].
 
+use crate::model::member_change::{NullShape, NullShaped};
+
 /// An optional member of a subscription, which a fragment may set or delete.
 ///
 /// NGSI-LD Table 5.2.12-1 defines the members; they are ordered as the canonical form writes them.
@@ -65,6 +67,33 @@ pub enum SubscriptionMember {
     JsonldContext,
     /// `ngsildConformance`.
     NgsildConformance,
+}
+
+impl NullShaped for SubscriptionMember {
+    /// The members Table 5.2.12-1 types as an array alone are deleted with the array Null of clause 4.5.0.
+    fn null_shape(self) -> NullShape {
+        match self {
+            Self::Entities | Self::WatchedAttributes | Self::NotificationTrigger | Self::DatasetId => NullShape::List,
+            Self::SubscriptionName
+            | Self::Description
+            | Self::TimeInterval
+            | Self::Throttling
+            | Self::Q
+            | Self::GeoQ
+            | Self::ScopeQ
+            | Self::TemporalQ
+            | Self::Csf
+            | Self::Lang
+            | Self::ExpandValues
+            | Self::JsonKeys
+            | Self::LocalOnly
+            | Self::SplitEntities
+            | Self::IsActive
+            | Self::ExpiresAt
+            | Self::JsonldContext
+            | Self::NgsildConformance => NullShape::Bare,
+        }
+    }
 }
 
 /// A mandatory member of a subscription (Table 5.2.12-1): those [`SubscriptionMember`] leaves out, as the readers

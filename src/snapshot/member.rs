@@ -1,7 +1,10 @@
 //! The members of a snapshot a fragment changes (NGSI-LD Table 5.2.41-1), named once: a fragment sets or deletes
 //! them, and the readers and writers of snapshots spell them through [`SnapshotMember`].
 
-use crate::snapshot::QueryMember;
+use crate::{
+    model::member_change::{NullShape, NullShaped},
+    snapshot::QueryMember,
+};
 
 /// A member of a snapshot a fragment may set or delete.
 ///
@@ -29,6 +32,16 @@ pub enum SnapshotMember {
     Endpoint,
     /// `receiverInfo`.
     ReceiverInfo,
+}
+
+impl NullShaped for SnapshotMember {
+    /// `receiverInfo`, which Table 5.2.41-1 types as an array alone, is deleted with the array Null of clause 4.5.0.
+    fn null_shape(self) -> NullShape {
+        match self {
+            Self::ReceiverInfo => NullShape::List,
+            Self::SnapshotLifetime | Self::SnapshotPriority | Self::Endpoint => NullShape::Bare,
+        }
+    }
 }
 
 /// A member a snapshot problem names, displayed as the member's own name.
