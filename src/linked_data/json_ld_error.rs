@@ -73,10 +73,12 @@ impl JsonLdError {
         }
     }
 
-    /// A loaded document that holds no usable `@context`.
-    pub(crate) const fn extraction(error: ExtractContextError) -> Self {
+    /// A loaded document that holds no usable `@context`: an `invalid remote context` when it has no top-level
+    /// map with an `@context` entry (context processing step 5.2.5), and the code of the entry's own failure
+    /// otherwise.
+    pub(crate) fn extraction(error: ExtractContextError) -> Self {
         Self {
-            code: ErrorCode::LoadingRemoteContextFailed,
+            code: error.code(),
             detail: Some(Detail::Extraction(error)),
         }
     }

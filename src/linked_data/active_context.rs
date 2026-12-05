@@ -12,6 +12,7 @@ use crate::{
 use iri_rs::IriBuf;
 use jsonld::{
     BlankIdBuf,
+    ContextLoadError,
     LoadError,
     Process,
     context::BindingRef,
@@ -66,12 +67,26 @@ pub enum ProcessingError<E> {
 }
 
 /// Maps an error of the context processing algorithm to the crate's, naming every variant so a new one is a
-/// decision.
+/// decision. The processor's errors are `#[non_exhaustive]`, so a variant it adds before that decision is
+/// reported by its code.
+#[expect(
+    clippy::match_same_arms,
+    reason = "the processor's errors are #[non_exhaustive]: a variant a later release adds is reported by its code, \
+              as the known ones are"
+)]
 fn processing_error<E>(error: ContextProcessingError<E>) -> ProcessingError<E> {
+    let code = error.code();
     match error {
-        ContextProcessingError::ContextLoadingFailed(LoadError { target, source }) => ProcessingError::Loading { url: target, source },
-        ContextProcessingError::ContextExtractionFailed(extraction) => ProcessingError::Processing(JsonLdError::extraction(extraction)),
-        error @ (ContextProcessingError::InvalidContextNullification
+        // The term whose definition failed is not part of the crate's error; the failure is.
+        ContextProcessingError::TermDefinition { error, .. } => processing_error(*error),
+        ContextProcessingError::ContextLoadingFailed(ContextLoadError::LoadingDocumentFailed(LoadError { target, source, .. })) => {
+            ProcessingError::Loading { url: target, source }
+        }
+        ContextProcessingError::ContextLoadingFailed(ContextLoadError::ContextExtractionFailed { error, .. }) => {
+            ProcessingError::Processing(JsonLdError::extraction(error))
+        }
+        ContextProcessingError::ContextLoadingFailed(_)
+        | ContextProcessingError::InvalidContextNullification
         | ContextProcessingError::LoadingDocumentFailed
         | ContextProcessingError::ProcessingModeConflict
         | ContextProcessingError::InvalidContextEntry
@@ -88,11 +103,12 @@ fn processing_error<E>(error: ContextProcessingError<E>) -> ProcessingError<E> {
         | ContextProcessingError::InvalidIriMapping
         | ContextProcessingError::InvalidKeywordAlias
         | ContextProcessingError::InvalidContainerMapping
-        | ContextProcessingError::InvalidScopedContext
+        | ContextProcessingError::InvalidScopedContext(_)
         | ContextProcessingError::ProtectedTermRedefinition
         | ContextProcessingError::RecursiveContextInclusion
         | ContextProcessingError::ContextOverflow
-        | ContextProcessingError::ForbiddenVocab) => ProcessingError::Processing(JsonLdError::processing(error.code())),
+        | ContextProcessingError::ForbiddenVocab => ProcessingError::Processing(JsonLdError::processing(code)),
+        _ => ProcessingError::Processing(JsonLdError::processing(code)),
     }
 }
 

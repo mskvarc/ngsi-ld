@@ -48,6 +48,17 @@ impl RemoteContextLoader for ServesA {
     }
 }
 
+/// A loader serving, at every URL, a JSON-LD document with no `@context` entry.
+struct ServesNoContext;
+
+impl RemoteContextLoader for ServesNoContext {
+    type Error = NotServed;
+
+    fn load(&self, _url: Iri<&str>) -> impl Future<Output = Result<RawJson, Self::Error>> + Send {
+        future::ready(Ok(r#"{"name":"x"}"#.parse::<RawJson>().unwrap()))
+    }
+}
+
 /// A context naming the remote document at `url`.
 fn remote(url: &str) -> Context {
     Context::from(IriRefBuf::new(url).unwrap())
@@ -131,4 +142,15 @@ async fn a_processing_error_names_its_json_ld_error_code() {
         panic!("expected a processing error, found {error:?}");
     };
     assert_eq!(detected.to_string(), "the JSON-LD processor detected `invalid keyword alias`");
+}
+
+/// JSON-LD 1.1 API, context processing step 5.2.5: a remote document with no top-level map holding an
+/// `@context` entry is an invalid remote context.
+#[tokio::test]
+async fn a_remote_document_without_a_context_is_an_invalid_remote_context() {
+    let error = processor().process(&remote(REMOTE_A), &ServesNoContext).await.unwrap_err();
+    let ProcessingError::Processing(detected) = error else {
+        panic!("expected a processing error, found {error:?}");
+    };
+    assert_eq!(detected.to_string(), "the JSON-LD processor detected `invalid remote context`");
 }
