@@ -9,7 +9,7 @@ use crate::{
         keyword::CONTEXT,
         keyword_alias::unalias_members,
         member_change::{NullShaped, read_change},
-        reader::{boolean, context, date_time, identifier, object, once, string, unexpected, within, written_url},
+        reader::{boolean, context, core_string, core_written_url, date_time, identifier, object, once, unexpected, within},
     },
     query::{EntitySplitting, Locality},
     seal::Seal,
@@ -86,11 +86,15 @@ fn read_optional<K: SubscriptionKind>(
     let key = member.into();
     let shape = member.null_shape();
     match member {
-        SubscriptionMember::SubscriptionName => once(&mut fragment.name, key, within(key, read_change(value, shape, |value| string(value, key)))?),
+        SubscriptionMember::SubscriptionName => once(
+            &mut fragment.name,
+            key,
+            within(key, read_change(value, shape, |value| core_string(value, key)))?,
+        ),
         SubscriptionMember::Description => once(
             &mut fragment.description,
             key,
-            within(key, read_change(value, shape, |value| string(value, key)))?,
+            within(key, read_change(value, shape, |value| core_string(value, key)))?,
         ),
         SubscriptionMember::Entities => once(&mut fragment.entities, key, within(key, read_change(value, shape, selectors))?),
         SubscriptionMember::WatchedAttributes => once(
@@ -162,7 +166,7 @@ fn read_optional<K: SubscriptionKind>(
         SubscriptionMember::JsonldContext => once(
             &mut fragment.jsonld_context,
             key,
-            within(key, read_change(value, shape, |value| written_url(value, key)))?,
+            within(key, read_change(value, shape, |value| core_written_url(value, key)))?,
         ),
         SubscriptionMember::NgsildConformance => once(
             &mut fragment.conformance,

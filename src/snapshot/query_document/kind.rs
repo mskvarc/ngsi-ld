@@ -11,7 +11,7 @@ use crate::{
         NameError,
         draft::Draft,
         evolution::{TemporalAttributeName, TemporalAttributeNameDraft},
-        reader::{duration, object, once, required, string, unexpected, within},
+        reader::{core_duration, core_string, object, once, required, unexpected, within},
     },
     query::temporal_query::{AggregationMethods, TemporalQuery},
     seal::Seal,
@@ -198,12 +198,12 @@ impl AggregationParams {
             let key = member.into();
             match member {
                 AggregationMember::AggrMethods => {
-                    let methods_read = string(value, key)?
+                    let methods_read = core_string(value, key)?
                         .parse()
                         .map_err(|source| error(ReadErrorKind::Aggregation { source }).within(key))?;
                     once(&mut methods, key, methods_read)?;
                 }
-                AggregationMember::AggrPeriodDuration => once(&mut period, key, within(key, duration(value, key))?)?,
+                AggregationMember::AggrPeriodDuration => once(&mut period, key, within(key, core_duration(value, key))?)?,
             }
         }
         Ok(Self {

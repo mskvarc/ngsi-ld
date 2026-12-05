@@ -17,6 +17,10 @@ use crate::{
             array,
             boolean,
             context,
+            core_parsed,
+            core_string,
+            core_token,
+            core_written_url,
             date_time,
             empty,
             identifier,
@@ -27,10 +31,8 @@ use crate::{
             parsed,
             required,
             string,
-            token,
             unexpected,
             within,
-            written_url,
         },
     },
     query::{EntitySelector, EntitySplitting, Locality, ParseError, geoquery::GeoQuery, temporal_query::TemporalQuery},
@@ -68,9 +70,9 @@ pub(crate) fn positive<P: Error>(json: Json, member: &'static str) -> Result<Pos
     PositiveNumber::try_from(number(json, member)?).map_err(|source| error(ReadErrorKind::NotPositive { source }))
 }
 
-/// Reads a member written in a query language.
+/// Reads a member written in a query language (`q`, `scopeQ`, `csf`, `lang`), whose Core term has no type mapping.
 pub(crate) fn language<T: FromStr<Err = ParseError>, P: Error>(json: Json, member: &'static str) -> Result<T, DocumentError<ReadErrorKind<P>>> {
-    string(json, member)?
+    core_string(json, member)?
         .parse()
         .map_err(|source| error(ReadErrorKind::Query { source: Box::new(source) }))
 }
@@ -93,7 +95,8 @@ pub(crate) enum Emptiness {
     Allowed,
 }
 
-/// Reads an array of attribute names, or of the names the `attrs` of a temporal query takes.
+/// Reads an array of attribute names under a term the Core `@context` maps to `@vocab` (`watchedAttributes`,
+/// `attributes`, `propertyNames`, `relationshipNames`).
 pub(crate) fn names<T: FromStr<Err = NameError>, P: Error>(
     json: Json,
     member: &'static str,
@@ -102,9 +105,19 @@ pub(crate) fn names<T: FromStr<Err = NameError>, P: Error>(
     list(json, emptiness)?.into_iter().map(|item| parsed(item, member)).collect()
 }
 
-/// Reads attribute names written as one comma-separated string (`expandValues`, `jsonKeys`).
+/// Reads the names the `attrs` of a query takes, whose Core term has no type mapping.
+pub(crate) fn core_names<T: FromStr<Err = NameError>, P: Error>(
+    json: Json,
+    member: &'static str,
+    emptiness: Emptiness,
+) -> Result<Vec<T>, DocumentError<ReadErrorKind<P>>> {
+    list(json, emptiness)?.into_iter().map(|item| core_parsed(item, member)).collect()
+}
+
+/// Reads attribute names written as one comma-separated string (`expandValues`, `jsonKeys`), whose Core terms have no
+/// type mapping.
 pub(crate) fn comma_separated_names<P: Error>(json: Json, member: &'static str) -> Result<Vec<AttributeName>, DocumentError<ReadErrorKind<P>>> {
-    let text = string(json, member)?;
+    let text = core_string(json, member)?;
     text.split(',')
         .filter(|name| !name.is_empty())
         .map(|item| item.parse().map_err(|source| error(MemberError::Name { source }.into())))
@@ -121,9 +134,11 @@ pub(crate) fn expect_type<P: Error>(json: Json, expected: DocumentType) -> Resul
     }
 }
 
-/// Reads `ngsildConformance`, written as the member `member`.
+/// Reads `ngsildConformance`, written as the member `member`, whose Core term has no type mapping.
 pub(crate) fn conformance_version<P: Error>(json: Json, member: &'static str) -> Result<ConformanceVersion, DocumentError<ReadErrorKind<P>>> {
-    string(json, member)?.parse().map_err(|source| error(ReadErrorKind::Conformance { source }))
+    core_string(json, member)?
+        .parse()
+        .map_err(|source| error(ReadErrorKind::Conformance { source }))
 }
 
 /// Reads a `geoQ` member.
@@ -203,8 +218,8 @@ fn read_subscription_object<D: SubscriptionDirection, K: SubscriptionKind>(
         };
         let key = member.into();
         match member {
-            SubscriptionMember::SubscriptionName => once(&mut name, key, within(key, string(value, key))?)?,
-            SubscriptionMember::Description => once(&mut description, key, within(key, string(value, key))?)?,
+            SubscriptionMember::SubscriptionName => once(&mut name, key, within(key, core_string(value, key))?)?,
+            SubscriptionMember::Description => once(&mut description, key, within(key, core_string(value, key))?)?,
             SubscriptionMember::Entities => once(&mut entities, key, within(key, selectors(value))?)?,
             SubscriptionMember::WatchedAttributes => once(&mut watched, key, within(key, names(value, key, Emptiness::Refused))?)?,
             SubscriptionMember::NotificationTrigger => once(&mut triggers, key, within(key, notification_triggers(value, key))?)?,
@@ -223,7 +238,7 @@ fn read_subscription_object<D: SubscriptionDirection, K: SubscriptionKind>(
             SubscriptionMember::SplitEntities => once(&mut split_entities, key, within(key, boolean(&value, key)).map(EntitySplitting::from_flag)?)?,
             SubscriptionMember::IsActive => once(&mut activation, key, within(key, boolean(&value, key)).map(Activation::from_flag)?)?,
             SubscriptionMember::ExpiresAt => once(&mut expires_at, key, within(key, date_time(value, key))?)?,
-            SubscriptionMember::JsonldContext => once(&mut jsonld_context, key, within(key, written_url(value, key))?)?,
+            SubscriptionMember::JsonldContext => once(&mut jsonld_context, key, within(key, core_written_url(value, key))?)?,
             SubscriptionMember::NgsildConformance => once(&mut conformance, key, within(key, conformance_version(value, key))?)?,
         }
     }
@@ -283,7 +298,7 @@ pub(crate) fn selectors<P: Error>(json: Json) -> Result<Vec<EntitySelector>, Doc
 pub(crate) fn notification_triggers(json: Json, member: &'static str) -> Result<NotificationTriggers, DocumentError<ReadErrorKind<Problem>>> {
     let triggers = list(json, Emptiness::Allowed)?
         .into_iter()
-        .map(|item| token(item, member))
+        .map(|item| core_token(item, member))
         .collect::<Result<Vec<_>, _>>()?;
     NotificationTriggers::try_from_iter(triggers).map_err(|source| {
         error(ReadErrorKind::Invalid {

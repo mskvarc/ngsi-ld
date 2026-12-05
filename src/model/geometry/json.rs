@@ -17,6 +17,7 @@ use crate::model::{
         Position,
         Shape,
     },
+    reader::core_text,
 };
 use jstrict::{Object, Value as Json};
 
@@ -85,9 +86,20 @@ impl Geometry {
     /// accept when the string parses into a geometry object.
     pub(crate) fn from_json(json: &Json) -> Result<Self, GeometryError> {
         match json {
-            Json::String(encoded) => Self::from_object(&encoded.as_str().parse::<Json>().map_err(|_| GeometryError::EncodedNotJson)?),
+            Json::String(encoded) => Self::from_text(encoded.as_str()),
             Json::Null | Json::Boolean(_) | Json::Number(_) | Json::Array(_) | Json::Object(_) => Self::from_object(json),
         }
+    }
+
+    /// Reads a geometry held by a member whose Core term has no type mapping, as [`Geometry::from_json`] reads it;
+    /// the string a geometry is written as may also come as a JSON-LD value object (see [`core_text`]).
+    pub(crate) fn from_core_json(json: &Json) -> Result<Self, GeometryError> {
+        core_text(json).map_or_else(|| Self::from_object(json), Self::from_text)
+    }
+
+    /// Reads a geometry object written as a string (clause 4.7.2).
+    fn from_text(encoded: &str) -> Result<Self, GeometryError> {
+        Self::from_object(&encoded.parse::<Json>().map_err(|_| GeometryError::EncodedNotJson)?)
     }
 
     /// Reads a geometry object.

@@ -7,7 +7,7 @@ use crate::{
         DocumentError,
         Input,
         Output,
-        reader::{count, date_time, once, token, within},
+        reader::{core_token, count, date_time, once, within},
         representation::write::push_display,
     },
     registration::{RegistrationId, RegistrationOutputMember},
@@ -111,7 +111,7 @@ impl OutputBlock for RegistrationOutputMembers {
         };
         let key = output.into();
         match output {
-            RegistrationOutputMember::Status => once(&mut self.status, key, within(key, token(json, key))?)?,
+            RegistrationOutputMember::Status => once(&mut self.status, key, within(key, core_token(json, key))?)?,
             RegistrationOutputMember::TimesSent => once(&mut self.times_sent, key, within(key, count(json, key))?)?,
             RegistrationOutputMember::TimesFailed => once(&mut self.times_failed, key, within(key, count(json, key))?)?,
             RegistrationOutputMember::LastSuccess => once(&mut self.last_success, key, within(key, date_time(json, key))?)?,

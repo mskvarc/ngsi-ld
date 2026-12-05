@@ -325,6 +325,28 @@ mod unchecked_query_parameters;
 #[path = "binding/ill_typed_values.rs"]
 mod ill_typed_values;
 
+/// Core strings written as JSON-LD value objects in entities in each representation, their fragments, notifications
+/// and pages.
+#[cfg(test)]
+#[path = "binding/core_strings.rs"]
+mod core_strings;
+
+/// Core strings written as JSON-LD value objects in the members of one attribute a broker writes.
+#[cfg(test)]
+#[path = "binding/core_string_members.rs"]
+mod core_string_members;
+
+/// Core strings written as JSON-LD value objects in the temporal evolution of an entity, in each representation.
+#[cfg(test)]
+#[path = "binding/core_string_evolutions.rs"]
+mod core_string_evolutions;
+
+/// Core strings written as JSON-LD value objects in subscriptions, registrations, snapshots, the queries they hold,
+/// entity maps and the identity of a context source, and in their fragments.
+#[cfg(test)]
+#[path = "binding/core_string_documents.rs"]
+mod core_string_documents;
+
 /// Retrieves the entity `id` in `format`, as complete entities, with no other parameter.
 fn retrieve_entity<F>(id: &EntityId, format: F) -> RetrieveEntity<'_, F> {
     RetrieveEntity::builder().id(id).format(format).build()

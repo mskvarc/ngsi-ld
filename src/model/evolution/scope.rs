@@ -17,8 +17,8 @@ use crate::model::{
     Scope,
     entity::member::SystemMember,
     keyword_alias::unalias_attribute,
-    null::NGSI_LD_NULL,
-    reader::{date_time, empty, object, once, required, scopes, unexpected},
+    null::{NGSI_LD_NULL, is_core_null},
+    reader::{core_scopes, date_time, empty, object, once, required, unexpected},
     representation::{
         read::direction::ReadEntityDirection,
         write::{direction::WriteEntityDirection, push_display},
@@ -48,11 +48,13 @@ impl ScopeValue {
         }
     }
 
-    /// Reads the value: the NGSI-LD Null, or one scope or a non-empty array of them.
+    /// Reads the value: the NGSI-LD Null, or one scope or a non-empty array of them. The value sits under the Core
+    /// term `value`, which has no type mapping, so each string, the Null included, may come as a value object.
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError> {
-        match json {
-            Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str() => Ok(Self::Removed),
-            other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_)) => scopes(other).map(Self::Scopes),
+        if is_core_null(&json) {
+            Ok(Self::Removed)
+        } else {
+            core_scopes(json).map(Self::Scopes)
         }
     }
 }

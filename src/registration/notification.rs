@@ -13,7 +13,7 @@ use crate::{
         DocumentError,
         Output,
         RawJson,
-        reader::{array, once, required, token, within},
+        reader::{array, core_token, once, required, within},
     },
     registration::{CSourceRegistration, Problem, writer::registration_object},
     subscription::{DocumentType, Notification, NotificationId, ReadErrorKind, SubscriptionId},
@@ -197,7 +197,7 @@ impl CSourceNotification {
             if member != "triggerReason" {
                 return Ok(Some(json));
             }
-            once(&mut trigger_reason, member, within(member, token(json, "triggerReason"))?)?;
+            once(&mut trigger_reason, member, within(member, core_token(json, "triggerReason"))?)?;
             Ok(None)
         })?;
         Ok(Self {

@@ -11,7 +11,7 @@ use crate::{
         KeyValuePair,
         MemberError,
         UrlDraft,
-        reader::{duration, number, once, within, written_url},
+        reader::{core_duration, core_written_url, number, once, within},
         written_url::WrittenUrl,
     },
     snapshot::{Problem, SnapshotField, SnapshotMember, SnapshotPriority},
@@ -61,9 +61,9 @@ impl Settings {
         };
         let key = member.into();
         match member {
-            SnapshotMember::SnapshotLifetime => once(&mut self.lifetime, key, within(key, duration(json, key))?)?,
+            SnapshotMember::SnapshotLifetime => once(&mut self.lifetime, key, within(key, core_duration(json, key))?)?,
             SnapshotMember::SnapshotPriority => once(&mut self.priority, key, within(key, read_priority(json))?)?,
-            SnapshotMember::Endpoint => once(&mut self.endpoint, key, within(key, written_url(json, key))?)?,
+            SnapshotMember::Endpoint => once(&mut self.endpoint, key, within(key, core_written_url(json, key))?)?,
             SnapshotMember::ReceiverInfo => once(&mut self.receiver_info, key, within(key, key_value_pairs(json))?)?,
         }
         Ok(None)

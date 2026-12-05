@@ -8,7 +8,7 @@ use crate::{
         MemberError,
         RawJson,
         geometry::Shape,
-        reader::{array, object, once, parse_json, required, string, unexpected, within},
+        reader::{array, core_string, object, once, parse_json, required, unexpected, within},
     },
     query::{
         ParseError,
@@ -71,12 +71,13 @@ pub enum OrderingParamsError {
 }
 
 /// Reads `orderBy`: an array whose strings, each a term or several separated by `,`, together are one ordering of
-/// the language of clause 4.23.
+/// the language of clause 4.23. The Core term `orderBy` has a list container and no type mapping, so each string may
+/// come as a value object.
 fn read_order_by(json: Json) -> Result<OrderBy, DocumentError<OrderingParamsError>> {
     array(json)?
         .into_iter()
         .enumerate()
-        .map(|(index, term)| string(term, OrderingParamsMember::OrderBy.into()).map_err(|error| error.at_index(index)))
+        .map(|(index, term)| core_string(term, OrderingParamsMember::OrderBy.into()).map_err(|error| error.at_index(index)))
         .collect::<Result<Vec<_>, _>>()?
         .join(",")
         .parse()
@@ -146,8 +147,8 @@ impl EntityOrdering {
             let key = member.into();
             match member {
                 OrderingParamsMember::OrderBy => once(&mut order_by, key, within(key, read_order_by(value))?)?,
-                OrderingParamsMember::Collation => once(&mut collation, key, within(key, string(value, key))?)?,
-                OrderingParamsMember::Geometry => once(&mut geometry_type, key, within(key, string(value, key))?)?,
+                OrderingParamsMember::Collation => once(&mut collation, key, within(key, core_string(value, key))?)?,
+                OrderingParamsMember::Geometry => once(&mut geometry_type, key, within(key, core_string(value, key))?)?,
                 OrderingParamsMember::Coordinates => once(&mut coordinates, key, value)?,
             }
         }

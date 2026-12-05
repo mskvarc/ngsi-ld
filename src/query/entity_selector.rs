@@ -13,7 +13,7 @@ use crate::{
         OneOrMany,
         RawJson,
         keyword_alias::unalias_members,
-        reader::{identifier, object, once, parse_json, required, string, unexpected, within},
+        reader::{core_string, identifier, object, once, parse_json, required, string, unexpected, within},
     },
     query::{
         IdPattern,
@@ -384,9 +384,9 @@ fn read_ids(json: Json) -> Result<OneOrMany<EntityId>, DocumentError<EntitySelec
     }
 }
 
-/// Reads `idPattern`.
+/// Reads `idPattern`, whose Core term has no type mapping.
 fn read_pattern(json: Json) -> Result<IdPattern, DocumentError<EntitySelectorError>> {
-    string(json, "idPattern")?
+    core_string(json, "idPattern")?
         .parse()
         .map_err(|source| DocumentError::top(EntitySelectorError::IdPattern { source }))
 }

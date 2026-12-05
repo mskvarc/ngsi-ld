@@ -10,7 +10,7 @@ use crate::model::{
     Duration,
     RawJson,
     keyword::CONTEXT,
-    reader::{context, context_source_alias, date_time, duration, fixed_token, identifier, object, once, parse_json, required, unexpected, within},
+    reader::{context, core_context_source_alias, core_duration, date_time, fixed_token, identifier, object, once, parse_json, required, unexpected, within},
     representation::write::write_context,
     token::is_token,
 };
@@ -185,8 +185,8 @@ impl ContextSourceIdentity {
             match key {
                 "id" => once(&mut id, key, within(key, identifier(value, "id"))?)?,
                 "type" => once(&mut typed, key, within(key, fixed_token(value, "type", IDENTITY_TYPE))?)?,
-                "contextSourceAlias" => once(&mut alias, key, within(key, context_source_alias(value))?)?,
-                "contextSourceUptime" => once(&mut uptime, key, within(key, duration(value, "contextSourceUptime"))?)?,
+                "contextSourceAlias" => once(&mut alias, key, within(key, core_context_source_alias(value))?)?,
+                "contextSourceUptime" => once(&mut uptime, key, within(key, core_duration(value, "contextSourceUptime"))?)?,
                 "contextSourceTimeAt" => once(&mut time_at, key, within(key, date_time(value, "contextSourceTimeAt"))?)?,
                 "contextSourceExtras" => once(&mut extras, key, RawJson::from_json(value))?,
                 CONTEXT => once(&mut document_context, key, within(key, context(value))?)?,

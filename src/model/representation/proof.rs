@@ -6,12 +6,12 @@ use crate::model::{
     Attribute,
     DocumentError,
     DocumentErrorKind,
+    EntityId,
     EntityTypeName,
     Lossless,
     Proof,
-    reader::{object, once, one_or_many, parsed, required},
+    reader::{core_identifier, object, once, one_or_many, parsed, required},
     representation::{
-        member::entity_id,
         read::{direction::ReadDirection, read_instance},
         write::{direction::WriteDirection, write_property_object},
     },
@@ -32,7 +32,9 @@ pub(crate) fn read_proof<D: ReadDirection>(json: Json, form: Lossless) -> Result
     let mut property = Object::new();
     for Entry { key, value } in object {
         if key.as_str() == ENTITY_ID_SEALED {
-            once(&mut entity_id_sealed, ENTITY_ID_SEALED, entity_id(value, ENTITY_ID_SEALED)?)?;
+            // The term `entityIdSealed` has no type mapping in the scoped context of `ngsildproof`.
+            let id: EntityId = core_identifier(value, ENTITY_ID_SEALED)?;
+            once(&mut entity_id_sealed, ENTITY_ID_SEALED, id)?;
         } else if key.as_str() == ENTITY_TYPE_SEALED {
             let types = one_or_many(value, |item| parsed::<EntityTypeName, _>(item, ENTITY_TYPE_SEALED))?;
             once(&mut entity_type_sealed, ENTITY_TYPE_SEALED, types)?;

@@ -8,7 +8,7 @@ use crate::{
         Number,
         Representation,
         SimplifiedSpelling,
-        reader::{boolean, count, object, once, required, string, token, unexpected, within, written_url},
+        reader::{boolean, core_string, core_text, core_token, core_written_url, count, object, once, required, unexpected, within},
     },
     query::{Join, projection::Projection},
     seal::Seal,
@@ -29,12 +29,12 @@ use crate::{
 use jstrict::{Value as Json, object::Entry};
 use std::{error::Error, num::NonZeroU32};
 
-/// Reads a projection written as an array of projection terms (`pick`, `omit`, Table 5.2.14.1-1): the terms
-/// joined by `,` are one projection of the language of clause 4.21.
+/// Reads a projection written as an array of projection terms (`pick`, `omit`, Table 5.2.14.1-1), whose Core terms
+/// have no type mapping: the terms joined by `,` are one projection of the language of clause 4.21.
 pub(crate) fn projection<P: Error>(json: Json, member: &'static str) -> Result<Projection, DocumentError<ReadErrorKind<P>>> {
     let terms = list(json, Emptiness::Refused)?
         .into_iter()
-        .map(|term| string(term, member))
+        .map(|term| core_string(term, member))
         .collect::<Result<Vec<_>, _>>()?;
     terms
         .join(",")
@@ -67,7 +67,7 @@ pub(super) fn read_notification_params<D: SubscriptionDirection>(json: Json) -> 
             NotificationMember::Format => {
                 // `keyValues` reads as the simplified representation, and its spelling is kept to write it back.
                 simplified_spelling = spelling_of(&value);
-                once(&mut format, key, within(key, token::<Representation, _>(value, key))?)?;
+                once(&mut format, key, within(key, core_token::<Representation, _>(value, key))?)?;
             }
             NotificationMember::ShowChanges => once(&mut show_changes, key, within(key, boolean(&value, key)).map(ChangeReporting::from_flag)?)?,
             NotificationMember::SysAttrs => once(
@@ -75,7 +75,7 @@ pub(super) fn read_notification_params<D: SubscriptionDirection>(json: Json) -> 
                 key,
                 within(key, boolean(&value, key)).map(SystemAttributeReporting::from_flag)?,
             )?,
-            NotificationMember::Join => once(&mut join, key, within(key, token::<Join, _>(value, key))?)?,
+            NotificationMember::Join => once(&mut join, key, within(key, core_token::<Join, _>(value, key))?)?,
             NotificationMember::JoinLevel => once(&mut join_level, key, within(key, level(value))?)?,
             NotificationMember::Endpoint => once(&mut endpoint, key, within(key, read_endpoint(value))?)?,
             NotificationMember::Status
@@ -108,10 +108,7 @@ pub(super) fn read_notification_params<D: SubscriptionDirection>(json: Json) -> 
 /// The name a `format` value spells the simplified representation with; the default for any other value, which
 /// the token reader refuses or reads as another representation.
 fn spelling_of(json: &Json) -> SimplifiedSpelling {
-    match json {
-        Json::String(text) => text.as_str().parse().unwrap_or_default(),
-        Json::Null | Json::Boolean(_) | Json::Number(_) | Json::Array(_) | Json::Object(_) => SimplifiedSpelling::default(),
-    }
+    core_text(json).and_then(|text| text.parse().ok()).unwrap_or_default()
 }
 
 /// Reads `joinLevel`: a positive integer.
@@ -138,8 +135,8 @@ fn read_endpoint<P: Error>(json: Json) -> Result<Endpoint, DocumentError<ReadErr
         };
         let key = member.into();
         match member {
-            EndpointMember::Uri => once(&mut uri, key, within(key, written_url(value, key))?)?,
-            EndpointMember::Accept => once(&mut accept, key, within(key, token(value, key))?)?,
+            EndpointMember::Uri => once(&mut uri, key, within(key, core_written_url(value, key))?)?,
+            EndpointMember::Accept => once(&mut accept, key, within(key, core_token(value, key))?)?,
             EndpointMember::Timeout => once(&mut timeout, key, within(key, positive(value, key))?)?,
             EndpointMember::Cooldown => once(&mut cooldown, key, within(key, positive(value, key))?)?,
             EndpointMember::ReceiverInfo => once(&mut receiver_info, key, within(key, key_value_pairs(value))?)?,
@@ -161,14 +158,14 @@ pub(crate) fn key_value_pairs<P: Error>(json: Json) -> Result<Vec<KeyValuePair>,
     list(json, Emptiness::Allowed)?.into_iter().map(key_value_pair).collect()
 }
 
-/// Reads one key-value pair: `key` and `value`, both strings (Table 5.2.22-1).
+/// Reads one key-value pair: `key` and `value`, both strings (Table 5.2.22-1) under Core terms with no type mapping.
 fn key_value_pair<P: Error>(json: Json) -> Result<KeyValuePair, DocumentError<ReadErrorKind<P>>> {
     let mut key = None;
     let mut value = None;
     for Entry { key: member, value: json } in object(json)? {
         match member.as_str() {
-            "key" => once(&mut key, "key", within("key", string(json, "key"))?)?,
-            "value" => once(&mut value, "value", within("value", string(json, "value"))?)?,
+            "key" => once(&mut key, "key", within("key", core_string(json, "key"))?)?,
+            "value" => once(&mut value, "value", within("value", core_string(json, "value"))?)?,
             other => return Err(unexpected(other)),
         }
     }

@@ -6,7 +6,7 @@ use crate::{
         EntityId,
         MemberError,
         keyword_alias::unalias_members,
-        reader::{boolean, duration, identifier, object, once, required, token, unexpected, within},
+        reader::{boolean, core_duration, core_identifier, core_token, object, once, required, unexpected, within},
     },
     query::{EntityMapReturn, EntitySplitting, Join, ordering::EntityOrdering},
     seal::Seal,
@@ -17,13 +17,13 @@ use crate::{
         reader::{
             Emptiness,
             comma_separated_names,
+            core_names,
             dataset_id_list,
             error,
             expect_type,
             geo_query,
             language,
             list,
-            names,
             notification_params::{level, projection},
             selectors,
         },
@@ -32,7 +32,8 @@ use crate::{
 use jstrict::{Value as Json, object::Entry};
 use std::error::Error;
 
-/// Reads `containedBy`: a non-empty array of entity ids (Table 5.2.23-1: "Empty array (0 length) is not allowed").
+/// Reads `containedBy`: a non-empty array of entity ids (Table 5.2.23-1: "Empty array (0 length) is not allowed"),
+/// under a Core term with no type mapping.
 ///
 /// Table 5.2.23-1 says `joinLevel` is "only applicable if join parameter is flat or inline" and `containedBy` "only
 /// applicable if joinLevel is present": both describe what a broker does with the member rather than forbid it, so
@@ -40,7 +41,7 @@ use std::error::Error;
 fn entity_ids<P: Error>(json: Json) -> Result<Vec<EntityId>, DocumentError<ReadErrorKind<P>>> {
     list(json, Emptiness::Refused)?
         .into_iter()
-        .map(|item| identifier(item, "containedBy"))
+        .map(|item| core_identifier(item, "containedBy"))
         .collect()
 }
 
@@ -82,7 +83,7 @@ pub(crate) fn read_query<K: QueryKind>(json: Json) -> Result<QueryDocument<K>, D
             QueryMember::Q => once(&mut q, key, within(key, language(value, key))?)?,
             QueryMember::GeoQ => once(&mut geo_q, key, within(key, geo_query(value))?)?,
             QueryMember::ScopeQ => once(&mut scope_q, key, within(key, language(value, key))?)?,
-            QueryMember::Attrs => once(&mut attrs, key, within(key, names::<K::AttrsName, _>(value, key, Emptiness::Refused))?)?,
+            QueryMember::Attrs => once(&mut attrs, key, within(key, core_names::<K::AttrsName, _>(value, key, Emptiness::Refused))?)?,
             QueryMember::Pick => once(&mut pick, key, within(key, projection(value, key))?)?,
             QueryMember::Omit => once(&mut omit, key, within(key, projection(value, key))?)?,
             QueryMember::Csf => once(&mut csf, key, within(key, language(value, key))?)?,
@@ -90,9 +91,9 @@ pub(crate) fn read_query<K: QueryKind>(json: Json) -> Result<QueryDocument<K>, D
             QueryMember::DatasetId => once(&mut dataset_ids, key, within(key, dataset_id_list(value, key))?)?,
             QueryMember::ExpandValues => once(&mut expand_values, key, within(key, comma_separated_names(value, key))?)?,
             QueryMember::EntityMap => once(&mut entity_map, key, within(key, boolean(&value, key)).map(EntityMapReturn::from_flag)?)?,
-            QueryMember::EntityMapLifetime => once(&mut entity_map_lifetime, key, within(key, duration(value, key))?)?,
+            QueryMember::EntityMapLifetime => once(&mut entity_map_lifetime, key, within(key, core_duration(value, key))?)?,
             QueryMember::JsonKeys => once(&mut json_keys, key, within(key, comma_separated_names(value, key))?)?,
-            QueryMember::Join => once(&mut join, key, within(key, token::<Join, _>(value, key))?)?,
+            QueryMember::Join => once(&mut join, key, within(key, core_token::<Join, _>(value, key))?)?,
             QueryMember::JoinLevel => once(&mut join_level, key, within(key, level(value))?)?,
             QueryMember::Lang => once(&mut lang, key, within(key, language(value, key))?)?,
             QueryMember::Ordering => {

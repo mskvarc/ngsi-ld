@@ -6,7 +6,7 @@ use crate::{
         BuildError,
         DocumentError,
         keyword_alias::unalias_members,
-        reader::{entity_types, identifier, object, once, required, string, unexpected, within},
+        reader::{core_string, entity_types, identifier, object, once, required, unexpected, within},
     },
     query::IdPattern,
     registration::{EntityInfo, EntityInfoMember, Problem, RegistrationInfo, RegistrationInfoMember},
@@ -88,9 +88,9 @@ fn entity_info<P: Error>(json: Json) -> Result<EntityInfo, DocumentError<ReadErr
     })
 }
 
-/// Reads `idPattern`.
+/// Reads `idPattern`, whose Core term has no type mapping.
 fn pattern<P: Error>(json: Json) -> Result<IdPattern, DocumentError<ReadErrorKind<P>>> {
-    string(json, EntityInfoMember::IdPattern.into())?
+    core_string(json, EntityInfoMember::IdPattern.into())?
         .parse()
         .map_err(|source| error(ReadErrorKind::IdPattern { source }))
 }

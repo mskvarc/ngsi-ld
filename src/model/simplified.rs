@@ -26,9 +26,23 @@ use crate::model::{
     geometry::Geometry,
     keyword_alias::unalias_members,
     null::{self, NGSI_LD_NULL},
-    reader::{attribute_name, context, duplicate, entity_types, identifier_text, object, once, one_or_many, parse_json, parsed, scopes, unexpected, value},
+    reader::{
+        attribute_name,
+        context,
+        core_scopes,
+        duplicate,
+        entity_types,
+        identifier_text,
+        object,
+        once,
+        one_or_many,
+        parse_json,
+        parsed,
+        unexpected,
+        value,
+    },
     representation::{
-        member::{entity_id, identifying},
+        member::{core_attribute_value, entity_id, identifying},
         write::{write_context, write_identity},
     },
 };
@@ -272,21 +286,21 @@ impl SimplifiedValue {
         }
     }
 
-    /// Reads the simplified value of an attribute: the `dataset` object of several instances, or one instance.
-    fn from_json(mut json: Json) -> Result<Self, DocumentError> {
+    /// Reads the simplified value of the attribute `name`: the `dataset` object of several instances, or one instance.
+    fn from_json(mut json: Json, name: &AttributeName) -> Result<Self, DocumentError> {
         match take_wrapped(&mut json) {
-            Some((WrappingMember::Dataset, instances)) => dataset(instances),
+            Some((WrappingMember::Dataset, instances)) => dataset(instances, name),
             Some((member, payload)) => Self::from_wrapped(member, payload),
-            None => Self::from_bare(json),
+            None => Self::from_bare(json, name),
         }
     }
 
     /// Reads the simplified value of one instance. A `dataset` holds instances, never another `dataset`, so one is
     /// refused here before it is read, which keeps a document from nesting them.
-    fn instance_from_json(mut json: Json) -> Result<Self, DocumentError> {
+    fn instance_from_json(mut json: Json, name: &AttributeName) -> Result<Self, DocumentError> {
         match take_wrapped(&mut json) {
             Some((member, payload)) => Self::from_wrapped(member, payload),
-            None => Self::from_bare(json),
+            None => Self::from_bare(json, name),
         }
     }
 
@@ -302,8 +316,9 @@ impl SimplifiedValue {
         }
     }
 
-    /// Reads an instance written bare: a geometry is a geometry, anything else is a value.
-    fn from_bare(json: Json) -> Result<Self, DocumentError> {
+    /// Reads an instance of the attribute `name` written bare: a geometry is a geometry, anything else is a value.
+    fn from_bare(json: Json, name: &AttributeName) -> Result<Self, DocumentError> {
+        let json = core_attribute_value(name, json);
         if let Ok(geometry) = Geometry::from_json(&json) {
             return Ok(Self::Geometry(geometry));
         }
@@ -325,14 +340,14 @@ fn take_wrapped(json: &mut Json) -> Option<(WrappingMember, Json)> {
     Some((member, mem::replace(payload, Json::Null)))
 }
 
-/// Reads `{"dataset": {...}}`, whose values are the simplified values of single instances.
-fn dataset(json: Json) -> Result<SimplifiedValue, DocumentError> {
+/// Reads `{"dataset": {...}}`, whose values are the simplified values of single instances of the attribute `name`.
+fn dataset(json: Json, name: &AttributeName) -> Result<SimplifiedValue, DocumentError> {
     let object = object(json)?;
     object
         .into_iter()
         .map(|Entry { key, value }| {
             let dataset_id = identifier_text::<DatasetId, _>(key.as_str())?;
-            let instance = SimplifiedValue::instance_from_json(value).map_err(|error| error.within(key.as_str()))?;
+            let instance = SimplifiedValue::instance_from_json(value, name).map_err(|error| error.within(key.as_str()))?;
             Ok((dataset_id, instance))
         })
         .collect::<Result<_, _>>()
@@ -374,13 +389,13 @@ impl<C: Completeness> SimplifiedEntity<C> {
             match key.parse::<EntityMember>() {
                 Ok(EntityMember::Id) => once(&mut id, key, entity_id(value, "id")?)?,
                 Ok(EntityMember::Type) => once(&mut entity_type, key, entity_types(value)?)?,
-                Ok(EntityMember::Scope) => once(&mut scope, key, scopes(value)?)?,
+                Ok(EntityMember::Scope) => once(&mut scope, key, core_scopes(value)?)?,
                 Ok(EntityMember::Context) => once(&mut entity_context, key, context(value)?)?,
                 // Clause 4.5.4 lists no `expiresAt` among the members of a simplified entity.
                 Ok(EntityMember::ExpiresAt) => return Err(unexpected(key)),
                 Err(_) => {
                     let name = attribute_name(key)?;
-                    let value = SimplifiedValue::from_json(value).map_err(|error| error.within(key))?;
+                    let value = SimplifiedValue::from_json(value, &name).map_err(|error| error.within(key))?;
                     if attributes.insert(name, value).is_some() {
                         return Err(duplicate(key));
                     }

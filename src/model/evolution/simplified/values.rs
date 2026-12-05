@@ -16,8 +16,8 @@ use crate::model::{
     Value,
     VocabTerm,
     keyword_alias::unalias_attribute,
-    reader::{array, date_time, object, once, one_or_many, parsed, required, unexpected, value},
-    representation::member::{entity_id, geo_value},
+    reader::{array, core_date_time, core_identifier, object, once, one_or_many, parsed, required, unexpected, value},
+    representation::member::geo_value,
 };
 use jstrict::{Object, Value as Json, object::Entry};
 
@@ -149,9 +149,10 @@ impl TemporalValues {
                     Err(DocumentError::top(DocumentErrorKind::JsonShape))
                 }
             })?),
-            AttributeKind::Relationship => Self::Relationship(read_pairs(pairs, |json| one_or_many(json, |item| entity_id(item, "objects")))?),
+            // `objects` and `objectLists` have a list container and no type mapping, so an id may come as a value object.
+            AttributeKind::Relationship => Self::Relationship(read_pairs(pairs, |json| one_or_many(json, |item| core_identifier(item, "objects")))?),
             AttributeKind::ListRelationship => Self::ListRelationship(read_pairs(pairs, |json| {
-                array(json)?.into_iter().map(|item| entity_id(item, "objectLists")).collect()
+                array(json)?.into_iter().map(|item| core_identifier(item, "objectLists")).collect()
             })?),
         })
     }
@@ -197,12 +198,13 @@ pub(crate) fn read_pairs<T>(pairs: Vec<Json>, mut payload: impl FnMut(Json) -> R
         .collect()
 }
 
-/// Reads one `[payload, time]` pair.
+/// Reads one `[payload, time]` pair. The pair is an item of a member with a list container and no type mapping
+/// (`values`, `objects`, ...), so the time may come as a value object (see [`core_date_time`]).
 fn read_pair<T>(pair: Json, payload: &mut impl FnMut(Json) -> Result<T, DocumentError>) -> Result<TemporalValue<T>, DocumentError> {
     let [value, time] = entry::<2>(pair)?;
     Ok(TemporalValue {
         value: payload(value)?,
-        time: date_time(time, "time")?,
+        time: core_date_time(time, "time")?,
     })
 }
 

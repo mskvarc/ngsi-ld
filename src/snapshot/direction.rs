@@ -20,7 +20,7 @@ pub(crate) mod sealed {
         model::{
             DateTime,
             DocumentError,
-            reader::{date_time, once, required, token, within},
+            reader::{core_token, date_time, once, required, within},
             representation::write::push_display,
         },
         seal::Seal,
@@ -105,7 +105,7 @@ pub(crate) mod sealed {
 
         fn read<P: Error>(_: Seal, pending: &mut PendingOutput, member: &str, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
             match member {
-                "snapshotStatus" => once(&mut pending.status, member, within(member, token(json, "snapshotStatus"))?)?,
+                "snapshotStatus" => once(&mut pending.status, member, within(member, core_token(json, "snapshotStatus"))?)?,
                 "snapshotQueriesDetails" => once(&mut pending.queries_details, member, within(member, read_details_list(json))?)?,
                 "snapshotTemporalQueriesDetails" => once(&mut pending.temporal_queries_details, member, within(member, read_details_list(json))?)?,
                 "createdAt" => once(&mut pending.created_at, member, within(member, date_time(json, "createdAt"))?)?,

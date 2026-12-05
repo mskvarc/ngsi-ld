@@ -30,7 +30,7 @@ use crate::model::{
     Value,
     VocabPropertyOutputMembers,
     VocabTerm,
-    reader::{array, once, one_or_many, parsed, string, unexpected, value},
+    reader::{array, core_string, once, one_or_many, parsed, unexpected, value},
     representation::{
         member::{entity_id, geo_value},
         read::{instance::list_object, read_entity},
@@ -123,7 +123,7 @@ impl KindOutputRepresentation for PropertyOutputMembers {
         match member {
             KindOutputMember::PreviousValue => read_into(&mut self.previous_value, member, || value(json)),
             KindOutputMember::Lang => read_into(&mut self.lang, member, || {
-                string(json, "lang")?
+                core_string(json, "lang")?
                     .parse::<LanguageKey>()
                     .map_err(|source| DocumentError::top(DocumentErrorKind::LanguageTag { source }))
             }),

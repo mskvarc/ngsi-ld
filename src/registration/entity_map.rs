@@ -14,6 +14,8 @@ use crate::{
         reader::{
             array,
             context,
+            core_identifier,
+            core_string,
             date_time,
             duplicate,
             fixed_token,
@@ -23,7 +25,6 @@ use crate::{
             once,
             parse_json,
             required,
-            string,
             unexpected,
             within,
         },
@@ -241,13 +242,14 @@ fn read_entities(json: Json) -> Result<IndexMap<EntityId, Vec<EntitySource>>, Do
     Ok(entities)
 }
 
-/// Reads the sources of one entity: an array of registration ids, `@none` standing for the broker itself.
+/// Reads the sources of one entity: an array of registration ids, `@none` standing for the broker itself, each a
+/// string under the Core term `entityMap`, which has no type mapping.
 fn read_sources(json: Json) -> Result<Vec<EntitySource>, DocumentError> {
     array(json)?
         .into_iter()
         .enumerate()
         .map(|(index, item)| {
-            string(item, "entityMap")
+            core_string(item, "entityMap")
                 .and_then(|text| match text.as_str() {
                     NONE => Ok(EntitySource::Local),
                     registration => identifier_text(registration).map(EntitySource::Registration),
@@ -257,7 +259,8 @@ fn read_sources(json: Json) -> Result<Vec<EntitySource>, DocumentError> {
         .collect()
 }
 
-/// Reads `linkedMaps`: an object from registration ids to entity map ids.
+/// Reads `linkedMaps`: an object from registration ids to entity map ids. The Core term `linkedMaps` has no type
+/// mapping, and neither has a registration id as a member name, so an entity map id may come as a value object.
 fn read_linked_maps(json: Json) -> Result<IndexMap<RegistrationId, EntityMapId>, DocumentError> {
     let mut linked = IndexMap::new();
     for Entry { key, value } in object(json)? {
@@ -265,7 +268,7 @@ fn read_linked_maps(json: Json) -> Result<IndexMap<RegistrationId, EntityMapId>,
         if linked.contains_key(&registration) {
             return Err(duplicate(key.as_str()));
         }
-        let map = within(key.as_str(), identifier(value, "linkedMaps"))?;
+        let map = within(key.as_str(), core_identifier(value, "linkedMaps"))?;
         linked.insert(registration, map);
     }
     Ok(linked)

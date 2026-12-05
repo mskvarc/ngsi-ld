@@ -16,6 +16,7 @@ use crate::model::{
     Value,
     entity::member::SystemMember,
     evolution::{ScopeValue, TemporalAttributes, TemporalInstanceMembers},
+    member_change::NullShape,
     null::{self, NGSI_LD_NULL},
     reader::{date_time, duplicate, empty, identifier, once, unexpected},
     representation::{
@@ -45,10 +46,11 @@ pub(crate) enum OutputMember {
 
 /// How each readable direction treats the members only a broker writes, and the NGSI-LD Null.
 pub(crate) trait ReadDirection: Direction {
-    /// Reads an optional member of an attribute with `read`, or, in a fragment, the NGSI-LD Null that deletes it
-    /// (clause 5.5.8).
+    /// Reads an optional member of an attribute with `read`, or, in a fragment, the NGSI-LD Null in `shape` that
+    /// deletes it (clause 5.5.8).
     fn read_member<T: Debug + Clone + PartialEq + Eq>(
         json: Option<Json>,
+        shape: NullShape,
         read: impl FnOnce(Json) -> Result<T, DocumentError>,
     ) -> Result<Self::Member<T>, DocumentError>;
 
@@ -94,6 +96,7 @@ pub(crate) trait ReadEntityDirection: ReadDirection + EntityDirection {
 impl ReadDirection for Input {
     fn read_member<T: Debug + Clone + PartialEq + Eq>(
         json: Option<Json>,
+        _: NullShape,
         read: impl FnOnce(Json) -> Result<T, DocumentError>,
     ) -> Result<Option<T>, DocumentError> {
         json.map(read).transpose()
@@ -176,6 +179,7 @@ fn take_member<T>(instance: &mut Json, name: &'static str, read: impl FnOnce(Jso
 impl ReadDirection for Output {
     fn read_member<T: Debug + Clone + PartialEq + Eq>(
         json: Option<Json>,
+        _: NullShape,
         read: impl FnOnce(Json) -> Result<T, DocumentError>,
     ) -> Result<Option<T>, DocumentError> {
         json.map(read).transpose()

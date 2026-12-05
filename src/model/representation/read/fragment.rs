@@ -11,8 +11,8 @@ use crate::model::{
     ScopeChange,
     entity::member::{EntityMember, SystemMember},
     keyword_alias::unalias_members,
-    null::NGSI_LD_NULL,
-    reader::{context, date_time, entity_types, object, once, scopes, unexpected},
+    null::is_core_null,
+    reader::{context, core_scopes, date_time, entity_types, object, once, unexpected},
     representation::{
         member::{entity_id, identifying},
         read::read_attribute_member,
@@ -58,9 +58,11 @@ pub(crate) fn read_fragment<C: Completeness>(json: Json, form: Lossless) -> Resu
 }
 
 /// Reads what a fragment does to `scope`: the NGSI-LD Null deletes every scope (clause 4.18), anything else sets them.
+/// The Core term `scope` has no type mapping, so the Null may come as a value object, as a scope may.
 fn scope_change(json: Json) -> Result<ScopeChange, DocumentError> {
-    match json {
-        Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str() => Ok(ScopeChange::Delete),
-        other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_)) => scopes(other).map(ScopeChange::Set),
+    if is_core_null(&json) {
+        Ok(ScopeChange::Delete)
+    } else {
+        core_scopes(json).map(ScopeChange::Set)
     }
 }

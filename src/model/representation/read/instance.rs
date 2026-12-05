@@ -25,9 +25,11 @@ use crate::model::{
     Value,
     VocabProperty,
     VocabTerm,
+    keyword::VALUE,
     keyword_alias::unalias_attribute,
+    member_change::NullShape,
     null::NGSI_LD_NULL,
-    reader::{array, date_time, identifier, identifier_text, once, one_or_many, parsed, required, string, unexpected, value},
+    reader::{array, core_identifier, core_string, date_time, identifier, identifier_text, once, one_or_many, parsed, required, unexpected, value},
     representation::{
         kind_output::KindOutputMember,
         member::{entity_id, geo_value},
@@ -107,15 +109,19 @@ pub(super) fn read_kind_members<D: ReadDirection>(
     expires_at: Option<Json>,
     mut meta: AttributeMeta<D>,
 ) -> Result<KindMembers<D>, DocumentError> {
-    let unit_code = D::read_member(unit_code, |json| {
-        string(json, "unitCode")?
+    // `unitCode` is the one Core term here with no type mapping; `valueType` and `objectType` map to `@vocab`, and the
+    // timestamps to `DateTime`.
+    let unit_code = D::read_member(unit_code, NullShape::Core, |json| {
+        core_string(json, "unitCode")?
             .parse::<UnitCode>()
             .map_err(|source| DocumentError::top(DocumentErrorKind::UnitCode { source }))
     })?;
-    let value_type = D::read_member(value_type, |json| parsed::<VocabTerm, _>(json, "valueType"))?;
-    let object_type = D::read_member(object_type, |json| one_or_many(json, |item| parsed::<VocabTerm, _>(item, "objectType")))?;
-    meta.observed_at = D::read_member(observed_at, |json| date_time(json, "observedAt"))?;
-    meta.expires_at = D::read_member(expires_at, |json| date_time(json, "expiresAt"))?;
+    let value_type = D::read_member(value_type, NullShape::Bare, |json| parsed::<VocabTerm, _>(json, "valueType"))?;
+    let object_type = D::read_member(object_type, NullShape::Bare, |json| {
+        one_or_many(json, |item| parsed::<VocabTerm, _>(item, "objectType"))
+    })?;
+    meta.observed_at = D::read_member(observed_at, NullShape::Bare, |json| date_time(json, "observedAt"))?;
+    meta.expires_at = D::read_member(expires_at, NullShape::Bare, |json| date_time(json, "expiresAt"))?;
     Ok(KindMembers {
         unit_code,
         value_type,
@@ -250,14 +256,16 @@ pub(super) fn sort_members<D: ReadDirection>(kind: Option<AttributeKind>, object
     Ok(members)
 }
 
-/// Reads one `objectList` entry: `{"object": id}` (clause 4.5.22.2) or, in concise form, the bare id
-/// (clause 4.5.22.3).
+/// Reads one `objectList` or `previousObjectList` entry: `{"object": id}` (clause 4.5.22.2) or, in concise form, the
+/// bare id (clause 4.5.22.3). The terms `objectList` and `previousObjectList` have a list container and no type mapping,
+/// so a bare id may come as a value object (see [`core_string`](crate::model::reader::core_string)); `object` maps to
+/// `@id`.
 pub(crate) fn list_object(json: Json) -> Result<EntityId, DocumentError> {
     match json {
-        Json::Object(object) => match object.get_unique("object").ok().flatten() {
+        Json::Object(object) if !object.contains_key(VALUE) => match object.get_unique("object").ok().flatten() {
             Some(Json::String(id)) => identifier_text(id.as_str()),
             Some(_) | None => Err(DocumentError::top(MemberError::MissingMember { member: "object" }.into())),
         },
-        other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_)) => entity_id(other, "objectList"),
+        other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_)) => core_identifier(other, "objectList"),
     }
 }

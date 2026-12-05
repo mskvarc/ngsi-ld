@@ -7,7 +7,7 @@ use crate::{
         MemberError,
         RawJson,
         geometry::Shape,
-        reader::{object, once, parse_json, parsed, required, string, unexpected, within},
+        reader::{core_parsed, core_string, object, once, parse_json, required, unexpected, within},
     },
     query::{
         ParseError,
@@ -63,9 +63,9 @@ pub enum GeoQueryError {
     CoordinatesNotJson,
 }
 
-/// Reads `georel`.
+/// Reads `georel`, whose Core term has no type mapping.
 fn read_relation(json: Json) -> Result<GeoRelation, DocumentError<GeoQueryError>> {
-    string(json, GeoQueryMember::Georel.into())?
+    core_string(json, GeoQueryMember::Georel.into())?
         .parse()
         .map_err(|source| DocumentError::top(GeoQueryError::Relation { source }))
 }
@@ -125,9 +125,12 @@ impl GeoQuery {
             let key = member.into();
             match member {
                 GeoQueryMember::Georel => once(&mut relation, key, within(key, read_relation(value))?)?,
-                GeoQueryMember::Geometry => once(&mut geometry_type, key, within(key, string(value, key))?)?,
+                // `georel`, `geometry` and `geoproperty` are strings under Core terms with no type mapping.
+                // `coordinates` has a list container, under which JSON-LD compaction writes an array of numbers or
+                // of arrays as the array it is.
+                GeoQueryMember::Geometry => once(&mut geometry_type, key, within(key, core_string(value, key))?)?,
                 GeoQueryMember::Coordinates => once(&mut coordinates, key, within(key, read_coordinates(value))?)?,
-                GeoQueryMember::Geoproperty => once(&mut geoproperty, key, within(key, parsed(value, key))?)?,
+                GeoQueryMember::Geoproperty => once(&mut geoproperty, key, within(key, core_parsed(value, key))?)?,
             }
         }
         let relation = required(relation, GeoQueryMember::Georel.into())?;

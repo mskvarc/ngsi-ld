@@ -15,7 +15,7 @@ pub(crate) mod sealed {
             DocumentError,
             Input,
             Output,
-            reader::{count, date_time, once, required, token, within},
+            reader::{core_token, count, date_time, once, required, within},
             representation::write::push_display,
         },
         seal::Seal,
@@ -85,7 +85,7 @@ pub(crate) mod sealed {
     impl OutputBlock for SubscriptionOutputMembers {
         fn read<P: Error>(&mut self, _: Seal, member: &str, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
             match member {
-                "status" => once(&mut self.status, member, within(member, token(json, "status"))?)?,
+                "status" => once(&mut self.status, member, within(member, core_token(json, "status"))?)?,
                 "createdAt" => once(&mut self.created_at, member, within(member, date_time(json, "createdAt"))?)?,
                 "modifiedAt" => once(&mut self.modified_at, member, within(member, date_time(json, "modifiedAt"))?)?,
                 _ => return Ok(Some(json)),
@@ -105,7 +105,7 @@ pub(crate) mod sealed {
     impl OutputBlock for NotificationOutputMembers {
         fn read<P: Error>(&mut self, _: Seal, member: &str, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
             match member {
-                "status" => once(&mut self.status, member, within(member, token(json, "status"))?)?,
+                "status" => once(&mut self.status, member, within(member, core_token(json, "status"))?)?,
                 "timesSent" => once(&mut self.times_sent, member, within(member, count(json, "timesSent"))?)?,
                 "timesFailed" => once(&mut self.times_failed, member, within(member, count(json, "timesFailed"))?)?,
                 "lastNotification" => once(&mut self.last_notification, member, within(member, date_time(json, "lastNotification"))?)?,

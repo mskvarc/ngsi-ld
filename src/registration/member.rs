@@ -60,24 +60,25 @@ pub enum RegistrationMember {
 
 impl NullShaped for RegistrationMember {
     /// The members Table 5.2.9-1 types as an array alone are deleted with the array Null of clause 4.5.0; `scope`,
-    /// a string or an array, takes the URI on its own.
+    /// a string or an array, takes the URI on its own. Every member whose Core term has no type mapping also takes the
+    /// Null as a value object; `tenant` and `datasetId` map to `@id` and `expiresAt` to `DateTime`.
     fn null_shape(self) -> NullShape {
         match self {
-            Self::ContextSourceInfo | Self::Operations | Self::DatasetId => NullShape::List,
+            Self::DatasetId => NullShape::List,
+            Self::ContextSourceInfo | Self::Operations => NullShape::CoreList,
             Self::RegistrationName
             | Self::Description
             | Self::ContextSourceAlias
             | Self::Mode
             | Self::Management
-            | Self::Tenant
             | Self::Scope
             | Self::Location
             | Self::ObservationSpace
             | Self::OperationSpace
             | Self::ObservationInterval
             | Self::ManagementInterval
-            | Self::ExpiresAt
-            | Self::RefreshRate => NullShape::Bare,
+            | Self::RefreshRate => NullShape::Core,
+            Self::Tenant | Self::ExpiresAt => NullShape::Bare,
         }
     }
 }

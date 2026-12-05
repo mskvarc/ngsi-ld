@@ -2,10 +2,11 @@
 //!
 //! Clause 4.5.0 encodes a deletion as `"urn:ngsi-ld:null"` wherever a URI string is a valid JSON value, as an
 //! array holding that single string where an array is required, and as `{"@none": "urn:ngsi-ld:null"}` for a
-//! language map. Clause 5.5.4 makes a request that uses it anywhere but in a fragment a `BadRequestData`: as a
-//! first-level member value, as the `value` of a Property, the `object` of a Relationship or the `languageMap` of
-//! a `LanguageProperty`, and as the value of a member of a JSON object that is a Property value. Clauses 4.5.20.2,
-//! 4.5.21.2 and 4.5.22.2 give the shapes of the other kinds.
+//! language map. Under a Core term with no type mapping, JSON-LD compaction may write that string as a value
+//! object, which is the Null too. Clause 5.5.4 makes a request that uses it anywhere but in a fragment a
+//! `BadRequestData`: as a first-level member value, as the `value` of a Property, the `object` of a Relationship or
+//! the `languageMap` of a `LanguageProperty`, and as the value of a member of a JSON object that is a Property value.
+//! Clauses 4.5.20.2, 4.5.21.2 and 4.5.22.2 give the shapes of the other kinds.
 
 use crate::model::{
     Attribute,
@@ -23,9 +24,11 @@ use crate::model::{
     VocabTerm,
     evolution::TemporalValues,
     nesting::grow,
+    reader::core_text,
 };
 use indexmap::IndexMap;
 use iri_rs::{Iri, iri};
+use jstrict::Value as Json;
 
 /// The NGSI-LD Null of clause 4.5.0.
 pub(crate) const NGSI_LD_NULL: Iri<&str> = iri!("urn:ngsi-ld:null");
@@ -81,6 +84,12 @@ pub enum NullMember {
 /// Whether `text` is the NGSI-LD Null.
 fn is_null(text: &str) -> bool {
     text == NGSI_LD_NULL.as_str()
+}
+
+/// Whether `json` is the NGSI-LD Null of a member whose Core term has no type mapping: the URI as a string, or a
+/// JSON-LD value object holding it, which is how compaction may write it (see [`core_text`]).
+pub(crate) fn is_core_null(json: &Json) -> bool {
+    core_text(json).is_some_and(is_null)
 }
 
 /// Whether a value is the NGSI-LD Null.

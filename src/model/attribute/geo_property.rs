@@ -18,7 +18,7 @@ use crate::{
         VocabTerm,
         attribute::pending::PendingAttributes,
         geometry::{Geometry, GeometryError, Shape},
-        null::NGSI_LD_NULL,
+        null::{NGSI_LD_NULL, is_core_null},
     },
     seal::Seal,
 };
@@ -68,13 +68,14 @@ impl GeoValue {
         }
     }
 
-    /// Reads a geometry, or the NGSI-LD Null written as its URI string.
+    /// Reads a geometry, or the NGSI-LD Null written as its URI string. The value sits under the Core term `value`,
+    /// which has no type mapping, so a geometry written as a string (clause 4.7.2) and the Null may each come as a
+    /// JSON-LD value object (see [`Geometry::from_core_json`]).
     pub(crate) fn from_json(json: &Json) -> Result<Self, GeometryError> {
-        match json {
-            Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str() => Ok(Self::Null),
-            Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_) => {
-                Geometry::from_json(json).map(Self::Geometry)
-            }
+        if is_core_null(json) {
+            Ok(Self::Null)
+        } else {
+            Geometry::from_core_json(json).map(Self::Geometry)
         }
     }
 

@@ -12,20 +12,20 @@ use crate::{
         member_change::{NullShape, NullShaped, read_change},
         reader::{
             context,
-            context_source_alias,
+            core_context_source_alias,
+            core_duration,
+            core_geometry,
+            core_scopes,
+            core_token,
+            core_written_url,
             date_time,
             duplicate,
-            duration,
-            geometry,
             identifier,
             object,
             once,
-            scopes,
-            token,
             unexpected,
             value,
             within,
-            written_url,
         },
     },
     registration::{
@@ -75,18 +75,19 @@ pub(crate) fn read_registration_fragment(json: Json) -> Result<RegistrationFragm
                     fragment.type_member = RegistrationTypeMember::Written;
                 }
                 // `information`, a `RegistrationInfo[]`, would be deleted with the array Null, `endpoint` with the
-                // URI on its own (clause 4.5.0).
+                // URI on its own (clause 4.5.0); their Core terms have no type mapping, so the URI may come as a value
+                // object.
                 RegistrationMandatoryMember::Information => once(
                     &mut fragment.information,
                     key,
-                    within(key, replacement(value, NullShape::List, RegistrationField::Information, information))?,
+                    within(key, replacement(value, NullShape::CoreList, RegistrationField::Information, information))?,
                 )?,
                 RegistrationMandatoryMember::Endpoint => once(
                     &mut fragment.endpoint,
                     key,
                     within(
                         key,
-                        replacement(value, NullShape::Bare, RegistrationField::Endpoint, |value| written_url(value, key)),
+                        replacement(value, NullShape::Core, RegistrationField::Endpoint, |value| core_written_url(value, key)),
                     )?,
                 )?,
             }
@@ -127,9 +128,9 @@ fn read_optional(fragment: &mut RegistrationFragment, member: RegistrationMember
         RegistrationMember::ContextSourceAlias => once(
             &mut fragment.context_source_alias,
             key,
-            within(key, read_change(value, shape, context_source_alias))?,
+            within(key, read_change(value, shape, core_context_source_alias))?,
         ),
-        RegistrationMember::Mode => once(&mut fragment.mode, key, within(key, read_change(value, shape, |value| token(value, key)))?),
+        RegistrationMember::Mode => once(&mut fragment.mode, key, within(key, read_change(value, shape, |value| core_token(value, key)))?),
         RegistrationMember::Operations => once(
             &mut fragment.operations,
             key,
@@ -137,22 +138,26 @@ fn read_optional(fragment: &mut RegistrationFragment, member: RegistrationMember
         ),
         RegistrationMember::Management => once(&mut fragment.management, key, within(key, read_change(value, shape, management))?),
         RegistrationMember::Tenant => once(&mut fragment.tenant, key, within(key, read_change(value, shape, |value| tenant(value, key)))?),
-        RegistrationMember::Scope => once(&mut fragment.scope, key, within(key, read_change(value, shape, scopes))?),
+        RegistrationMember::Scope => once(&mut fragment.scope, key, within(key, read_change(value, shape, core_scopes))?),
         RegistrationMember::DatasetId => once(
             &mut fragment.dataset_ids,
             key,
             within(key, read_change(value, shape, |value| dataset_id_list(value, key)))?,
         ),
-        RegistrationMember::Location => once(&mut fragment.location, key, within(key, read_change(value, shape, |value| geometry(&value)))?),
+        RegistrationMember::Location => once(
+            &mut fragment.location,
+            key,
+            within(key, read_change(value, shape, |value| core_geometry(&value)))?,
+        ),
         RegistrationMember::ObservationSpace => once(
             &mut fragment.observation_space,
             key,
-            within(key, read_change(value, shape, |value| geometry(&value)))?,
+            within(key, read_change(value, shape, |value| core_geometry(&value)))?,
         ),
         RegistrationMember::OperationSpace => once(
             &mut fragment.operation_space,
             key,
-            within(key, read_change(value, shape, |value| geometry(&value)))?,
+            within(key, read_change(value, shape, |value| core_geometry(&value)))?,
         ),
         RegistrationMember::ObservationInterval => once(&mut fragment.observation_interval, key, within(key, read_change(value, shape, time_interval))?),
         RegistrationMember::ManagementInterval => once(&mut fragment.management_interval, key, within(key, read_change(value, shape, time_interval))?),
@@ -164,7 +169,7 @@ fn read_optional(fragment: &mut RegistrationFragment, member: RegistrationMember
         RegistrationMember::RefreshRate => once(
             &mut fragment.refresh_rate,
             key,
-            within(key, read_change(value, shape, |value| duration(value, key)))?,
+            within(key, read_change(value, shape, |value| core_duration(value, key)))?,
         ),
     }
 }

@@ -21,9 +21,9 @@ use crate::model::{
     entity::member::{EntityMember, SystemMember},
     keyword_alias::{unalias_attribute, unalias_members},
     nesting::grow,
-    reader::{attribute_name, context, date_time, duplicate, entity_types, object, once, scopes},
+    reader::{attribute_name, context, core_scopes, date_time, duplicate, entity_types, object, once},
     representation::{
-        member::{entity_id, identifying},
+        member::{core_attribute_value, entity_id, identifying},
         read::{
             concise::read_concise,
             direction::{ReadDirection, ReadEntityDirection},
@@ -60,7 +60,7 @@ pub(crate) fn read_entity<D: ReadEntityDirection, C: Completeness>(json: Json, f
             match member {
                 EntityMember::Id => once(&mut id, name, entity_id(value, "id")?)?,
                 EntityMember::Type => once(&mut entity_type, name, entity_types(value)?)?,
-                EntityMember::Scope => once(&mut scope, name, scopes(value)?)?,
+                EntityMember::Scope => once(&mut scope, name, core_scopes(value)?)?,
                 EntityMember::ExpiresAt => once(&mut expires_at, name, date_time(value, "expiresAt")?)?,
                 EntityMember::Context => once(&mut entity_context, name, context(value)?)?,
             }
@@ -89,6 +89,7 @@ pub(crate) fn read_attribute_member<D: ReadDirection>(attributes: &mut Attribute
     if attributes.get(&name).is_some() {
         return Err(duplicate(member));
     }
+    let value = core_attribute_value(&name, value);
     let instances = grow(|| read_instances::<D>(value, form)).map_err(|error| error.within(member))?;
     attributes
         .set(name, instances)

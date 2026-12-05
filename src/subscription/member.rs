@@ -70,10 +70,13 @@ pub enum SubscriptionMember {
 }
 
 impl NullShaped for SubscriptionMember {
-    /// The members Table 5.2.12-1 types as an array alone are deleted with the array Null of clause 4.5.0.
+    /// The members Table 5.2.12-1 types as an array alone are deleted with the array Null of clause 4.5.0. Every member
+    /// whose Core term has no type mapping also takes the Null as a value object; `watchedAttributes` maps to `@vocab`,
+    /// `datasetId` to `@id` and `expiresAt` to `DateTime`.
     fn null_shape(self) -> NullShape {
         match self {
-            Self::Entities | Self::WatchedAttributes | Self::NotificationTrigger | Self::DatasetId => NullShape::List,
+            Self::WatchedAttributes | Self::DatasetId => NullShape::List,
+            Self::Entities | Self::NotificationTrigger => NullShape::CoreList,
             Self::SubscriptionName
             | Self::Description
             | Self::TimeInterval
@@ -89,9 +92,9 @@ impl NullShaped for SubscriptionMember {
             | Self::LocalOnly
             | Self::SplitEntities
             | Self::IsActive
-            | Self::ExpiresAt
             | Self::JsonldContext
-            | Self::NgsildConformance => NullShape::Bare,
+            | Self::NgsildConformance => NullShape::Core,
+            Self::ExpiresAt => NullShape::Bare,
         }
     }
 }

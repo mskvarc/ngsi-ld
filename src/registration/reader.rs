@@ -13,24 +13,25 @@ use crate::{
         reader::{
             boolean,
             context,
-            context_source_alias,
+            core_context_source_alias,
+            core_duration,
+            core_geometry,
+            core_scopes,
+            core_string,
+            core_token,
+            core_written_url,
             date_time,
             duplicate,
-            duration,
             empty,
-            geometry,
             identifier,
             object,
             once,
             parse_json,
             required,
-            scopes,
             string,
-            token,
             unexpected,
             value,
             within,
-            written_url,
         },
     },
     query::Locality,
@@ -64,9 +65,10 @@ use std::error::Error;
 pub(super) mod fragment;
 mod information;
 
-/// Reads a text the specification forbids to be empty.
+/// Reads a text the specification forbids to be empty (`registrationName`, `description`), whose Core term has no type
+/// mapping.
 fn text<P: Error>(json: Json, member: &'static str) -> Result<String, DocumentError<ReadErrorKind<P>>> {
-    let text = string(json, member)?;
+    let text = core_string(json, member)?;
     if text.is_empty() { Err(empty()) } else { Ok(text) }
 }
 
@@ -96,7 +98,7 @@ fn property<P: Error>(properties: &mut IndexMap<ContextSourcePropertyName, Value
     Ok(())
 }
 
-/// Reads `tenant`, written as the member `member`.
+/// Reads `tenant`, written as the member `member`, whose Core term maps to `@id`.
 fn tenant<P: Error>(json: Json, member: &'static str) -> Result<Tenant, DocumentError<ReadErrorKind<P>>> {
     string(json, member)?.parse().map_err(|source| error(ReadErrorKind::Tenant { source }))
 }
@@ -104,7 +106,7 @@ fn tenant<P: Error>(json: Json, member: &'static str) -> Result<Tenant, Document
 /// Reads `operations`, written as the member `member`: an array of operation and group names (Table 4.20-1,
 /// Table 4.20-2).
 fn operations<P: Error>(json: Json, member: &'static str) -> Result<Vec<SupportedOperation>, DocumentError<ReadErrorKind<P>>> {
-    list(json, Emptiness::Allowed)?.into_iter().map(|item| token(item, member)).collect()
+    list(json, Emptiness::Allowed)?.into_iter().map(|item| core_token(item, member)).collect()
 }
 
 /// Reads a `TimeInterval` object (Table 5.2.11-1).
@@ -136,7 +138,7 @@ fn management<P: Error>(json: Json) -> Result<RegistrationManagementInfo, Docume
         let key = member.into();
         match member {
             ManagementMember::LocalOnly => once(&mut locality, key, within(key, boolean(&value, key)).map(Locality::from_flag)?)?,
-            ManagementMember::CacheDuration => once(&mut cache_duration, key, within(key, duration(value, key))?)?,
+            ManagementMember::CacheDuration => once(&mut cache_duration, key, within(key, core_duration(value, key))?)?,
             ManagementMember::Timeout => once(&mut timeout, key, within(key, positive(value, key))?)?,
             ManagementMember::Cooldown => once(&mut cooldown, key, within(key, positive(value, key))?)?,
         }
@@ -197,7 +199,7 @@ fn read_registration_object<D: RegistrationDirection>(object: Object) -> Result<
                     RegistrationMandatoryMember::Id => once(&mut id, key, within(key, identifier(value, key))?)?,
                     RegistrationMandatoryMember::Type => once(&mut typed, key, within(key, expect_type(value, DocumentType::ContextSourceRegistration))?)?,
                     RegistrationMandatoryMember::Information => once(&mut information_list, key, within(key, information(value))?)?,
-                    RegistrationMandatoryMember::Endpoint => once(&mut endpoint, key, within(key, written_url(value, key))?)?,
+                    RegistrationMandatoryMember::Endpoint => once(&mut endpoint, key, within(key, core_written_url(value, key))?)?,
                 }
             } else if key == CONTEXT {
                 once(&mut registration_context, key, within(key, context(value))?)?;
@@ -211,20 +213,20 @@ fn read_registration_object<D: RegistrationDirection>(object: Object) -> Result<
             RegistrationMember::RegistrationName => once(&mut name, key, within(key, text(value, key))?)?,
             RegistrationMember::Description => once(&mut description, key, within(key, text(value, key))?)?,
             RegistrationMember::ContextSourceInfo => once(&mut source_info, key, within(key, context_source_info(value, key))?)?,
-            RegistrationMember::ContextSourceAlias => once(&mut alias, key, within(key, context_source_alias(value))?)?,
-            RegistrationMember::Mode => once(&mut mode, key, within(key, token(value, key))?)?,
+            RegistrationMember::ContextSourceAlias => once(&mut alias, key, within(key, core_context_source_alias(value))?)?,
+            RegistrationMember::Mode => once(&mut mode, key, within(key, core_token(value, key))?)?,
             RegistrationMember::Operations => once(&mut operation_list, key, within(key, operations(value, key))?)?,
             RegistrationMember::Management => once(&mut management_info, key, within(key, management(value))?)?,
             RegistrationMember::Tenant => once(&mut tenant_name, key, within(key, tenant(value, key))?)?,
-            RegistrationMember::Scope => once(&mut scope, key, within(key, scopes(value))?)?,
+            RegistrationMember::Scope => once(&mut scope, key, within(key, core_scopes(value))?)?,
             RegistrationMember::DatasetId => once(&mut dataset_ids, key, within(key, dataset_id_list(value, key))?)?,
-            RegistrationMember::Location => once(&mut location, key, within(key, geometry(&value))?)?,
-            RegistrationMember::ObservationSpace => once(&mut observation_space, key, within(key, geometry(&value))?)?,
-            RegistrationMember::OperationSpace => once(&mut operation_space, key, within(key, geometry(&value))?)?,
+            RegistrationMember::Location => once(&mut location, key, within(key, core_geometry(&value))?)?,
+            RegistrationMember::ObservationSpace => once(&mut observation_space, key, within(key, core_geometry(&value))?)?,
+            RegistrationMember::OperationSpace => once(&mut operation_space, key, within(key, core_geometry(&value))?)?,
             RegistrationMember::ObservationInterval => once(&mut observation_interval, key, within(key, time_interval(value))?)?,
             RegistrationMember::ManagementInterval => once(&mut management_interval, key, within(key, time_interval(value))?)?,
             RegistrationMember::ExpiresAt => once(&mut expires_at, key, within(key, date_time(value, key))?)?,
-            RegistrationMember::RefreshRate => once(&mut refresh_rate, key, within(key, duration(value, key))?)?,
+            RegistrationMember::RefreshRate => once(&mut refresh_rate, key, within(key, core_duration(value, key))?)?,
         }
     }
     required(typed, RegistrationMandatoryMember::Type.into())?;

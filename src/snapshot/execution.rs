@@ -5,7 +5,7 @@ use crate::{
         DocumentError,
         MemberError,
         ProblemDetails,
-        reader::{object, once, required, token, unexpected, within},
+        reader::{core_token, object, once, required, unexpected, within},
     },
     subscription::{
         ReadErrorKind,
@@ -109,7 +109,7 @@ fn read_details<P: Error>(json: Json) -> Result<ExecutionResultDetails, Document
                 };
                 once(&mut problem_details, key, problem)?;
             }
-            "resultStatus" => once(&mut result_status, key, within(key, token(value, "resultStatus"))?)?,
+            "resultStatus" => once(&mut result_status, key, within(key, core_token(value, "resultStatus"))?)?,
             other => return Err(unexpected(other)),
         }
     }

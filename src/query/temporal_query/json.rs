@@ -8,7 +8,7 @@ use crate::{
         Duration,
         MemberError,
         RawJson,
-        reader::{date_time, duration, object, once, parse_json, required, string, token, unexpected, within},
+        reader::{core_duration, core_string, core_token, date_time, object, once, parse_json, required, unexpected, within},
     },
     query::temporal_query::{AggregationMethods, AggregationMethodsError, TemporalProperty, TemporalQuery, TimeRelation},
 };
@@ -106,13 +106,15 @@ impl TemporalQueryParts {
             };
             let key = member.into();
             match member {
-                TemporalQueryMember::Timerel => once(&mut parts.relation, key, within(key, token(value, key))?)?,
+                // `timeAt` and `endTimeAt` map to `DateTime`; the other strings are under Core terms with no type
+                // mapping.
+                TemporalQueryMember::Timerel => once(&mut parts.relation, key, within(key, core_token(value, key))?)?,
                 TemporalQueryMember::TimeAt => once(&mut parts.time_at, key, within(key, date_time(value, key))?)?,
                 TemporalQueryMember::EndTimeAt => once(&mut parts.end_time_at, key, within(key, date_time(value, key))?)?,
-                TemporalQueryMember::Timeproperty => once(&mut parts.time_property, key, within(key, token(value, key))?)?,
+                TemporalQueryMember::Timeproperty => once(&mut parts.time_property, key, within(key, core_token(value, key))?)?,
                 TemporalQueryMember::LastN => once(&mut parts.last_n, key, within(key, last_n(&value))?)?,
                 TemporalQueryMember::AggrMethods => once(&mut parts.aggregation_methods, key, within(key, aggregation_methods(value))?)?,
-                TemporalQueryMember::AggrPeriodDuration => once(&mut parts.aggregation_period, key, within(key, duration(value, key))?)?,
+                TemporalQueryMember::AggrPeriodDuration => once(&mut parts.aggregation_period, key, within(key, core_duration(value, key))?)?,
             }
         }
         Ok(parts)
@@ -221,9 +223,9 @@ fn last_n(json: &Json) -> Result<NonZeroU64, DocumentError<TemporalQueryError>> 
     }
 }
 
-/// Reads `aggrMethods`.
+/// Reads `aggrMethods`, whose Core term has no type mapping.
 fn aggregation_methods(json: Json) -> Result<AggregationMethods, DocumentError<TemporalQueryError>> {
-    string(json, TemporalQueryMember::AggrMethods.into())?
+    core_string(json, TemporalQueryMember::AggrMethods.into())?
         .parse()
         .map_err(|source| DocumentError::top(TemporalQueryError::AggregationMethods { source }))
 }

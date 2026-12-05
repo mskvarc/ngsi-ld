@@ -60,6 +60,37 @@ fn mc_02_the_bare_null_deletes_a_member_that_takes_a_string_and_the_array_is_a_v
     assert_eq!(change(Json::from("speed"), NullShape::Bare), MemberChange::Set(Json::from("speed")));
 }
 
+/// The NGSI-LD Null as JSON-LD compaction writes it under a Core term with no type mapping when the context sets a
+/// default language (JSON-LD 1.1 API section 6.3.2).
+fn value_object_null() -> Json {
+    r#"{"@value":"urn:ngsi-ld:null"}"#.parse().unwrap()
+}
+
+#[test]
+fn mc_03_a_member_under_a_core_term_with_no_type_mapping_is_deleted_by_the_null_in_either_spelling() {
+    let tagged: Json = r#"{"@value":"urn:ngsi-ld:null","@language":"fr","@direction":"ltr"}"#.parse().unwrap();
+    for null in [bare_null(), value_object_null(), tagged] {
+        assert_eq!(change(null.clone(), NullShape::Core), MemberChange::Delete, "{null}");
+        assert_eq!(change(array([null.clone()]), NullShape::CoreList), MemberChange::Delete, "{null}");
+        assert_eq!(change(null.clone(), NullShape::CoreList), MemberChange::Set(null.clone()), "{null}");
+    }
+    let speed: Json = r#"{"@value":"speed"}"#.parse().unwrap();
+    assert_eq!(change(speed.clone(), NullShape::Core), MemberChange::Set(speed));
+    let typed: Json = r#"{"@value":"urn:ngsi-ld:null","@type":"X"}"#.parse().unwrap();
+    assert_eq!(change(typed.clone(), NullShape::Core), MemberChange::Set(typed));
+    assert_eq!(MemberChange::<u8>::Delete.write(NullShape::Core, |_| None), Some(bare_null()));
+    assert_eq!(MemberChange::<u8>::Delete.write(NullShape::CoreList, |_| None), Some(array([bare_null()])));
+}
+
+#[test]
+fn mc_03_a_member_whose_term_has_a_type_mapping_takes_only_the_bare_null() {
+    assert_eq!(change(value_object_null(), NullShape::Bare), MemberChange::Set(value_object_null()));
+    assert_eq!(
+        change(array([value_object_null()]), NullShape::List),
+        MemberChange::Set(array([value_object_null()]))
+    );
+}
+
 #[test]
 fn mc_02_the_array_null_deletes_an_array_member_and_the_bare_uri_is_left_to_its_reader() {
     assert_eq!(change(array([bare_null()]), NullShape::List), MemberChange::Delete);

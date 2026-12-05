@@ -18,7 +18,7 @@ use crate::model::{
     Value,
     entity::member::EntityMember,
     evolution::simplified::values::entry,
-    reader::{array, attribute_name, context, date_time, duplicate, entity_types, object, once, parse_json, required, string, unexpected, value},
+    reader::{array, attribute_name, context, core_date_time, duplicate, entity_types, object, once, parse_json, required, string, unexpected, value},
     representation::{
         member::{entity_id, identifying},
         write::{write_context, write_identity},
@@ -215,13 +215,14 @@ fn aggregated_kind(json: Json) -> Result<AggregatedKind, DocumentError> {
     AggregatedKind::try_from(kind).map_err(|error| DocumentError::top(DocumentErrorKind::AggregatedKind { found: error.kind }))
 }
 
-/// Reads one period: `[value, start, end]`.
+/// Reads one period: `[value, start, end]`. The period is an item of a member with a list container and no type
+/// mapping (`avg`, `max`, ...), so its start and end may come as value objects (see [`core_date_time`]).
 fn aggregated_value(json: Json) -> Result<AggregatedValue, DocumentError> {
     let [aggregate, start, end] = entry::<3>(json)?;
     Ok(AggregatedValue {
         value: value(aggregate)?,
-        start: date_time(start, "start")?,
-        end: date_time(end, "end")?,
+        start: core_date_time(start, "start")?,
+        end: core_date_time(end, "end")?,
     })
 }
 

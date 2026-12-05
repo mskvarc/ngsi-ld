@@ -5,7 +5,10 @@ use crate::model::{
     DocumentError,
     name::mapping::{MapNames, NameMapping},
 };
-use crate::model::{MemberProblem, null::NGSI_LD_NULL};
+use crate::model::{
+    MemberProblem,
+    null::{NGSI_LD_NULL, is_core_null},
+};
 use jstrict::Value as Json;
 
 /// What a fragment does to one member of the document it changes.
@@ -64,12 +67,21 @@ impl<T> MemberChange<T> {
 /// holding that single URI where an array is required. A member whose data type is an array alone (`String[]`,
 /// `KeyValuePair[]`, ...) is deleted with the array. Every other member is deleted with the URI on its own: a string,
 /// a number, a boolean, an object, and a member that is a string or an array.
+///
+/// A member that holds strings under a Core term with no type mapping may also receive the URI as a JSON-LD value
+/// object, which JSON-LD compaction writes for it under a default language or base direction (see
+/// [`core_string`](crate::model::reader::core_string)); the Null of such a member takes [`NullShape::Core`] or
+/// [`NullShape::CoreList`]. Every shape is written with the bare URI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NullShape {
     /// `"urn:ngsi-ld:null"`.
     Bare,
     /// `["urn:ngsi-ld:null"]`.
     List,
+    /// `"urn:ngsi-ld:null"`, or a value object holding it.
+    Core,
+    /// `["urn:ngsi-ld:null"]`, its one item also a value object holding the URI.
+    CoreList,
 }
 
 impl NullShape {
@@ -77,8 +89,8 @@ impl NullShape {
     pub(crate) fn to_json(self) -> Json {
         let null = Json::from(NGSI_LD_NULL.as_str());
         match self {
-            Self::Bare => null,
-            Self::List => Json::Array([null].into_iter().collect()),
+            Self::Bare | Self::Core => null,
+            Self::List | Self::CoreList => Json::Array([null].into_iter().collect()),
         }
     }
 
@@ -86,9 +98,16 @@ impl NullShape {
     fn holds(self, json: &Json) -> bool {
         match self {
             Self::Bare => is_bare_null(json),
-            Self::List => matches!(json, Json::Array(items) if matches!(items.as_slice(), [only] if is_bare_null(only))),
+            Self::List => holds_only(json, is_bare_null),
+            Self::Core => is_core_null(json),
+            Self::CoreList => holds_only(json, is_core_null),
         }
     }
+}
+
+/// Whether `json` is an array whose one item is the Null as `is_null` reads it.
+fn holds_only(json: &Json, is_null: fn(&Json) -> bool) -> bool {
+    matches!(json, Json::Array(items) if matches!(items.as_slice(), [only] if is_null(only)))
 }
 
 /// Whether `json` is the URI of the NGSI-LD Null on its own.

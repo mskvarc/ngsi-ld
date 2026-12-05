@@ -67,11 +67,13 @@ pub(super) fn read_concise<D: ReadDirection>(json: Json) -> Result<Attribute<D>,
         (Some(member), None) => read_known_kind(member.kind(), object, Lossless::Concise),
         // Rule 5.
         (None, None | Some(_)) if object.contains_key("value") => {
+            // The value is read as the `value` of a `GeoProperty` reads it, a geometry string written as a value
+            // object included (clause 4.7.3).
             let geometric = object
                 .get_unique("value")
                 .ok()
                 .flatten()
-                .is_some_and(|value| Geometry::from_json(value).is_ok());
+                .is_some_and(|value| Geometry::from_core_json(value).is_ok());
             let kind = if geometric { AttributeKind::GeoProperty } else { AttributeKind::Property };
             read_known_kind(kind, object, Lossless::Concise)
         }
