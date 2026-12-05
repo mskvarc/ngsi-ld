@@ -1,9 +1,10 @@
 //! The NGSI-LD Value (NGSI-LD clause 3.1): the JSON data a Property holds.
 //!
-//! Clause 3.1 defines a Value as JSON (RFC 8259) minus `null`, which clause 5.2.1 excludes because JSON-LD
-//! expansion drops it. Clause 4.4 gives the JSON literal `{"@type": "@json", "@value": null}` for a value that must
-//! be `null`, which [`Value::JsonNull`] models. Clause C.6 additionally writes typed values (a `Date` or `DateTime` Property value) as JSON-LD
-//! value objects, `{"@type": "DateTime", "@value": "2018-12-04T12:00:00Z"}`, which this type models explicitly.
+//! Clause 3.1 defines a Value as JSON (RFC 8259) minus `null`, which clauses 4.5.0 and 5.2.1 exclude because JSON-LD
+//! expansion drops it. The same clauses give the JSON literal `{"@type": "@json", "@value": null}` for a value that
+//! must be `null`, which [`Value::JsonNull`] models. Clause C.6 additionally writes typed values (a `Date` or
+//! `DateTime` Property value) as JSON-LD value objects, `{"@type": "DateTime", "@value": "2018-12-04T12:00:00Z"}`,
+//! which this type models explicitly.
 
 use crate::model::{
     CoreDatatype,
@@ -13,7 +14,6 @@ use crate::model::{
     Number,
     Time,
     TypedValue,
-    TypedValueError,
     keyword::{JSON, TYPE, TYPE_TERM, VALUE},
     nesting::grow,
 };
@@ -28,23 +28,15 @@ pub(super) mod typed_value;
 mod walk;
 
 /// Why JSON data is not an NGSI-LD Value.
-// `TemporalError` carries no equality, so neither can the error that chains it.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum ValueError {
-    /// The data contains a JSON `null`, which clause 5.2.1 excludes.
+    /// The data contains a JSON `null`, which clauses 4.5.0 and 5.2.1 exclude.
     #[error("a value cannot contain null")]
     Null,
     /// An object repeats a member name.
     #[error("an object repeats a member name")]
     DuplicateMember,
-    /// A JSON-LD value object names a core datatype its `@value` is not a lexical form of.
-    #[error("invalid typed value")]
-    Typed {
-        /// Why the lexical form is refused.
-        #[from]
-        source: TypedValueError,
-    },
 }
 
 /// An NGSI-LD Value.
@@ -71,7 +63,7 @@ pub enum ValueError {
 /// ```
 ///
 /// The enum is exhaustive, so a caller matches it without a wildcard: RFC 8259 closes the JSON types, and the JSON
-/// null literal (clause 4.4) and the typed values (clause C.6) are the only JSON-LD value objects the specification
+/// null literal (clause 4.5.0) and the typed values (clause C.6) are the only JSON-LD value objects the specification
 /// gives a Value. A form a later version of the specification adds is a new variant, and a breaking change.
 ///
 /// A value nests as deep as the document that carries it, so cloning, comparing, debug-printing and dropping it run
@@ -97,11 +89,16 @@ pub enum Value {
     Object(IndexMap<String, Value>),
     /// A JSON-LD typed value, `{"@type": ..., "@value": ...}` (clause C.6). It is also read with the term `type` in
     /// place of `@type`, the spelling of a response (clause 4.4), and always written with `@type`.
+    ///
+    /// A value object that names a core datatype with an `@value` that is no lexical form of it (clause 4.6.3), such
+    /// as `{"@type": "Date", "@value": "2024-1-1"}`, is read as the [`Value::Object`] of its two members as written,
+    /// and written back as given. It is an ill-typed literal, which JSON-LD keeps and to which RDF associates no value
+    /// (RDF 1.1 Concepts section 3.3), and no clause has a broker refuse one.
     #[from(TypedValue)]
     Typed(TypedValue),
-    /// The JSON null literal, `{"@type": "@json", "@value": null}` (clause 4.4). A bare `null` is not a Value, since
-    /// JSON-LD expansion drops it; a JSON literal is not expanded, so this one is kept. Like a typed value, it is also
-    /// read with the term `type`, `{"type": "@json", "@value": null}`, and always written with `@type`.
+    /// The JSON null literal, `{"@type": "@json", "@value": null}` (clauses 4.5.0 and 5.2.1). A bare `null` is not a
+    /// Value, since JSON-LD expansion drops it; a JSON literal is not expanded, so this one is kept. Like a typed value,
+    /// it is also read with the term `type`, `{"type": "@json", "@value": null}`, and always written with `@type`.
     #[from(skip)]
     JsonNull,
 }
@@ -162,8 +159,7 @@ impl Value {
     ///
     /// # Errors
     ///
-    /// Returns [`ValueError`] when the tree contains `null`, an object repeats a member, or a value object names a
-    /// core datatype its `@value` is not a lexical form of.
+    /// Returns [`ValueError`] when the tree contains `null` or an object repeats a member.
     ///
     /// Every level of nesting passes through here, so each one is read on a stack that grows with the depth (see
     /// [`grow`]).
@@ -178,14 +174,15 @@ impl Value {
         })
     }
 
-    /// Reads an object, recognising the JSON null literal and a JSON-LD value object with a string `@value`.
+    /// Reads an object, recognising the JSON null literal and a JSON-LD typed value; any other object, an ill-typed
+    /// value object among them, is read member by member as written.
     fn from_json_object(object: Object) -> Result<Self, ValueError> {
         if let Some((datatype, literal)) = value_object_members(&object) {
             if datatype.as_str() == Some(JSON) && matches!(literal, Json::Null) {
                 return Ok(Self::JsonNull);
             }
             if let Some(typed) = TypedValue::from_members(datatype, literal) {
-                return Ok(Self::Typed(typed?));
+                return Ok(Self::Typed(typed));
             }
         }
         let mut members = IndexMap::with_capacity(object.len());

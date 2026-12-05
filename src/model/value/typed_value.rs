@@ -16,7 +16,8 @@ use jstrict::{Object, Value as Json};
 /// NGSI-LD clause C.6 uses this form for Date, Time and `DateTime` Property values.
 ///
 /// A core datatype always carries a lexical form of that datatype (clause 4.6.3), so `DateTime` with
-/// `"yesterday"` cannot be represented.
+/// `"yesterday"` cannot be represented. A document that carries such a value object is read with it as the
+/// [`Value::Object`](crate::model::Value::Object) written.
 ///
 /// ```
 /// use ngsi_ld::model::{CoreDatatype, Datatype, TypedValue};
@@ -90,11 +91,14 @@ impl TypedValue {
         }
     }
 
-    /// Reads the datatype and the `@value` of a value object as a typed value when the datatype is a term and the
-    /// `@value` a string; `None` otherwise.
-    pub(crate) fn from_members(datatype: &Json, lexical: &Json) -> Option<Result<TypedValue, TypedValueError>> {
+    /// Reads the datatype and the `@value` of a value object as a typed value when the datatype is a term, the
+    /// `@value` a string and, for a core datatype, a lexical form of it; `None` otherwise.
+    ///
+    /// A core datatype with any other string is an ill-typed literal, which a document may carry (see
+    /// [`Value::Typed`](crate::model::Value::Typed)), so it is no typed value and its object is read as written.
+    pub(crate) fn from_members(datatype: &Json, lexical: &Json) -> Option<TypedValue> {
         let datatype = VocabTerm::try_new(datatype.as_str()?).ok()?;
-        Some(TypedValue::try_new(datatype, lexical.as_str()?))
+        TypedValue::try_new(datatype, lexical.as_str()?).ok()
     }
 
     /// Writes the typed value as a JSON-LD value object, `@type` first.

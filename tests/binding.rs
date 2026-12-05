@@ -319,6 +319,12 @@ mod unchecked;
 #[path = "binding/unchecked_query_parameters.rs"]
 mod unchecked_query_parameters;
 
+/// Value objects whose `@value` is no lexical form of their core datatype, in entities, registrations,
+/// notifications and pages.
+#[cfg(test)]
+#[path = "binding/ill_typed_values.rs"]
+mod ill_typed_values;
+
 /// Retrieves the entity `id` in `format`, as complete entities, with no other parameter.
 fn retrieve_entity<F>(id: &EntityId, format: F) -> RetrieveEntity<'_, F> {
     RetrieveEntity::builder().id(id).format(format).build()

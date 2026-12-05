@@ -7,6 +7,33 @@ fn parse(json: &str) -> Result<Value, ValueError> {
     Value::from_json(json.parse::<Json>().unwrap())
 }
 
+/// The datatype and `@value` of value objects whose `@value` is no lexical form of their core datatype (clause
+/// 4.6.3): a reduced date, a day February 2024 lacks, a time and a timestamp with an offset from UTC.
+const ILL_TYPED: [(CoreDatatype, &str); 4] = [
+    (CoreDatatype::Date, "2024-1-1"),
+    (CoreDatatype::Date, "2024-02-30"),
+    (CoreDatatype::Time, "08:00:00+01:00"),
+    (CoreDatatype::DateTime, "2024-01-01T00:00:00+00:00"),
+];
+
+/// A value object as text, `@type` first.
+fn value_object(datatype: CoreDatatype, lexical: &str) -> String {
+    format!(r#"{{"@type":"{datatype}","@value":"{lexical}"}}"#)
+}
+
+/// The object of the two members `@type` and `@value`, holding text.
+fn two_members(datatype: CoreDatatype, lexical: &str) -> Value {
+    Value::from(IndexMap::from([
+        ("@type".to_owned(), Value::from(datatype.to_string())),
+        ("@value".to_owned(), Value::from(lexical)),
+    ]))
+}
+
+/// An object of one member.
+fn member(name: &str, value: Value) -> Value {
+    Value::from(IndexMap::from([(name.to_owned(), value)]))
+}
+
 #[test]
 fn a_number_keeps_its_lexical_form() {
     let value = parse("1.10").unwrap();
@@ -139,11 +166,74 @@ fn a_datatype_term_naming_a_core_datatype_is_that_datatype() {
 }
 
 #[test]
-fn a_value_object_naming_a_core_datatype_with_an_invalid_lexical_form_is_refused() {
-    assert!(matches!(
-        parse(r#"{"@type":"DateTime","@value":"yesterday"}"#),
-        Err(ValueError::Typed { source }) if source.datatype == CoreDatatype::DateTime
-    ));
+fn an_ill_typed_value_object_reads_as_its_two_members_at_any_position_and_writes_them_back_as_given() {
+    for (datatype, lexical) in ILL_TYPED {
+        let literal = value_object(datatype, lexical);
+        let object = || two_members(datatype, lexical);
+        for (json, expected) in [
+            (literal.clone(), object()),
+            (format!("[{literal}]"), Value::from(vec![object()])),
+            (format!(r#"{{"m":{literal}}}"#), member("m", object())),
+            (format!(r#"{{"a":{{"b":{literal}}}}}"#), member("a", member("b", object()))),
+        ] {
+            let value = parse(&json).unwrap();
+            assert_eq!(value, expected, "{json}");
+            assert_eq!(value.to_string(), json);
+        }
+        assert!(!parse(&literal).unwrap().is_typed(), "{literal}");
+    }
+}
+
+#[test]
+fn an_ill_typed_value_object_keeps_the_spelling_and_the_order_of_its_members() {
+    for json in [
+        r#"{"type":"Date","@value":"2024-1-1"}"#,
+        r#"{"@value":"08:00:00+01:00","@type":"Time"}"#,
+        r#"{"@value":"2024-01-01T00:00:00+00:00","type":"DateTime"}"#,
+    ] {
+        let value = parse(json).unwrap();
+        assert!(value.is_object(), "{json}");
+        assert_eq!(value.to_string(), json);
+    }
+}
+
+#[test]
+fn a_value_object_in_the_lexical_form_of_its_core_datatype_stays_a_typed_value() {
+    for (datatype, lexical) in [
+        (CoreDatatype::Date, "2024-01-01"),
+        (CoreDatatype::Time, "08:00:00Z"),
+        (CoreDatatype::DateTime, "2024-01-01T00:00:00Z"),
+        (CoreDatatype::DateTime, "2024-01-01T00:00:00.5Z"),
+    ] {
+        let json = value_object(datatype, lexical);
+        let typed = || Value::Typed(TypedValue::try_new(datatype, lexical).unwrap());
+        let value = parse(&json).unwrap();
+        assert_eq!(value, typed(), "{json}");
+        assert_eq!(value.to_string(), json);
+        assert_eq!(parse(&format!("[{json}]")).unwrap(), Value::from(vec![typed()]));
+    }
+}
+
+#[test]
+fn a_comma_before_the_fraction_of_a_second_stays_a_typed_value_written_back_with_its_comma() {
+    // Clause 4.6.3 lets a request write a comma, and clause 4.6.4 has a broker return a value as it was provided, so
+    // a comma is the lexical form a response may carry back.
+    for (datatype, lexical) in [(CoreDatatype::DateTime, "2024-01-01T00:00:00,5Z"), (CoreDatatype::Time, "08:00:00,5Z")] {
+        let json = value_object(datatype, lexical);
+        let value = parse(&json).unwrap();
+        assert_eq!(value, Value::Typed(TypedValue::try_new(datatype, lexical).unwrap()), "{json}");
+        assert_eq!(value.to_string(), json);
+    }
+}
+
+#[test]
+fn building_a_typed_value_of_a_core_datatype_still_refuses_what_is_no_lexical_form_of_it() {
+    for (datatype, lexical) in ILL_TYPED {
+        let error = TypedValue::try_new(datatype, lexical).unwrap_err();
+        assert_eq!(error.datatype, datatype, "{lexical}");
+        let term: VocabTerm = datatype.to_string().parse().unwrap();
+        assert_eq!(TypedValue::try_new(term, lexical).unwrap_err().datatype, datatype, "{lexical}");
+    }
 }
 
 #[test]
@@ -186,6 +276,7 @@ fn a_bare_null_and_a_null_beside_other_members_stay_refused() {
     assert!(matches!(parse("null"), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"@type":"@json","@value":null,"other":1}"#), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"@type":"Other","@value":null}"#), Err(ValueError::Null)));
+    assert!(matches!(parse(r#"{"@type":"Date","@value":null}"#), Err(ValueError::Null)));
 }
 
 #[test]
@@ -260,7 +351,6 @@ fn a_value_object_spelled_with_the_term_type_keeps_the_refusals_of_the_keyword()
     assert!(matches!(parse(r#"{"type":"@json","@value":null,"other":1}"#), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"type":"Other","@value":null}"#), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"type":"@json","@type":"@json","@value":null}"#), Err(ValueError::Null)));
-    assert!(matches!(parse(r#"{"type":"Date","@value":"yesterday"}"#), Err(ValueError::Typed { .. })));
 }
 
 #[test]

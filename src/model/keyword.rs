@@ -16,7 +16,8 @@ pub(crate) const TYPE: &str = "@type";
 /// `type`, the term the core `@context` maps to `@type`; a response uses it in place of the keyword (clause 4.4).
 pub(crate) const TYPE_TERM: &str = "type";
 
-/// `@json`, the datatype of a JSON-LD JSON literal, which is not expanded and so can hold a JSON `null` (clause 4.4).
+/// `@json`, the datatype of a JSON-LD JSON literal, which is not expanded and so can hold a JSON `null` (clauses
+/// 4.5.0 and 5.2.1).
 pub(crate) const JSON: &str = "@json";
 
 /// `@value`, the lexical form member of a JSON-LD value object (clause 4.6.3).
