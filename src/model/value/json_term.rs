@@ -2,20 +2,17 @@
 //!
 //! The Core `@context` is protected and takes absolute precedence (NGSI-LD clause 5.5.7), so a member of that name in
 //! an object that is a Property value is that Core term. JSON-LD expansion wraps its value as a JSON literal without
-//! expanding it, and compaction writes the literal back bare (JSON-LD 1.1 API sections 5.1.2 step 13.6 and 6.3.2 step
-//! 8). What such a member holds is data: a value object in it is no compacted string.
+//! expanding it, and compaction writes the literal back bare (JSON-LD 1.1 API sections 5.1.2 step 13.6, 6.1.2 step 7
+//! and 6.3.2 step 7). What such a member holds is data, whatever it is.
 
 use crate::model::ReservedMember;
 
-/// `problemDetails`, which the Core `@context` maps to `@json`.
-const PROBLEM_DETAILS: &str = "problemDetails";
-
-/// `contextSourceExtras`, which the Core `@context` maps to `@json`.
-const CONTEXT_SOURCE_EXTRAS: &str = "contextSourceExtras";
-
 /// Whether the Core `@context` maps the term `name` to `@json`.
 pub(super) fn is_json_literal_term(name: &str) -> bool {
-    matches!(ReservedMember::find(name), Some(ReservedMember::Json | ReservedMember::PreviousJson)) || matches!(name, PROBLEM_DETAILS | CONTEXT_SOURCE_EXTRAS)
+    matches!(
+        ReservedMember::find(name),
+        Some(ReservedMember::Json | ReservedMember::PreviousJson | ReservedMember::ProblemDetails | ReservedMember::ContextSourceExtras)
+    )
 }
 
 #[cfg(test)]

@@ -28,9 +28,10 @@ use http::{Method, Request, Response};
 /// clause 5.4.2).
 ///
 /// ETSI TS 104 175 clause 10.2.6.4 refuses a value that holds JSON `null`, except the value of a `JsonProperty`, and
-/// a value that holds the NGSI-LD Null anywhere. A [`Value`] holds no `null` by construction, so it is the value of
-/// every kind of attribute but a `JsonProperty`, whose value is [`RawJson`]. The NGSI-LD Null is refused when the
-/// request is built.
+/// a value that holds the NGSI-LD Null anywhere. The JSON null literal and any other JSON literal are a [`Value`]
+/// (NGSI-LD clause 4.5.0), and what a literal holds, `null` among it, is sent as written. The value of a
+/// `JsonProperty` is [`RawJson`]. The NGSI-LD Null is refused when the request is built, inside a JSON literal as
+/// inside the `json` of a `JsonProperty`.
 ///
 /// The enum is exhaustive: the exception of clause 10.2.6.4 makes exactly these two kinds of value.
 ///

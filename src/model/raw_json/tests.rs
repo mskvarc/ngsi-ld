@@ -21,6 +21,16 @@ fn raw_json_compares_in_member_order_and_hashes_consistently() {
 }
 
 #[test]
+fn the_json_null_is_the_parsed_null_and_nothing_else_is() {
+    assert_eq!(RawJson::null(), raw("null"));
+    assert_eq!(RawJson::null().to_string(), "null");
+    assert!(RawJson::null().is_null());
+    for text in ["[null]", r#"{"a":null}"#, r#""null""#, "0", "false"] {
+        assert!(!raw(text).is_null(), "{text}");
+    }
+}
+
+#[test]
 fn text_that_is_not_json_is_refused_at_the_byte_where_it_stops_being_json() {
     let error: InvalidJson = "[1, 2,]".parse::<RawJson>().unwrap_err();
     assert_eq!(error.position(), 6);

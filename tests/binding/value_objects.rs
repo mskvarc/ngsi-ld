@@ -26,15 +26,14 @@ use ngsi_ld::{
         DocumentErrorKind,
         Entity,
         EntityFragment,
-        ExtraMemberName,
         Input,
         InstanceDeletion,
-        LocalContext,
         Lossless,
         MemberError,
         NullMember,
         Output,
         Projected,
+        RawJson,
         Representation,
         SimplifiedEntity,
         SimplifiedValue,
@@ -51,10 +50,10 @@ use ngsi_ld::{
 use pretty_assertions::assert_eq;
 
 /// The two lossless forms.
-const FORMS: [Lossless; 2] = [Lossless::Normalized, Lossless::Concise];
+pub(crate) const FORMS: [Lossless; 2] = [Lossless::Normalized, Lossless::Concise];
 
 /// The member `name` holding a Property whose value is `value`, in `form`.
-fn property(form: Lossless, name: &str, value: &str) -> String {
+pub(crate) fn property(form: Lossless, name: &str, value: &str) -> String {
     match form {
         Lossless::Normalized => format!(r#""{name}":{{"type":"Property","value":{value}}}"#),
         Lossless::Concise => format!(r#""{name}":{value}"#),
@@ -62,7 +61,7 @@ fn property(form: Lossless, name: &str, value: &str) -> String {
 }
 
 /// The value of the Property `name` of `entity`.
-fn property_value<'e>(entity: &'e Entity<Output>, name: &str) -> &'e Value {
+pub(crate) fn property_value<'e>(entity: &'e Entity<Output>, name: &str) -> &'e Value {
     let Attribute::Property(property) = attribute(entity, name) else {
         panic!("expected the Property {name}")
     };
@@ -70,12 +69,12 @@ fn property_value<'e>(entity: &'e Entity<Output>, name: &str) -> &'e Value {
 }
 
 /// The simplified value of the attribute `name` of `entity`.
-fn simplified_value<'e>(entity: &'e SimplifiedEntity, name: &str) -> &'e SimplifiedValue {
+pub(crate) fn simplified_value<'e>(entity: &'e SimplifiedEntity, name: &str) -> &'e SimplifiedValue {
     entity.attributes.get(&attribute_name(name)).unwrap()
 }
 
 /// Writes a simplified entity.
-fn simplified_text(entity: &SimplifiedEntity) -> String {
+pub(crate) fn simplified_text(entity: &SimplifiedEntity) -> String {
     entity.render().to_string()
 }
 
@@ -84,14 +83,19 @@ fn tag(text: &str) -> langtag::LangTagBuf {
     text.parse().unwrap()
 }
 
+/// The raw JSON `json`.
+pub(crate) fn raw(json: &str) -> RawJson {
+    json.parse().unwrap()
+}
+
 /// An object of `members`, in order.
-fn object<const N: usize>(members: [(&str, Value); N]) -> Value {
+pub(crate) fn object<const N: usize>(members: [(&str, Value); N]) -> Value {
     Value::from(members.into_iter().map(|(name, value)| (name.to_owned(), value)).collect::<IndexMap<_, _>>())
 }
 
 /// Asserts that the Property `name` holding `written` reads, in each lossless form and in simplified representation,
 /// as `expected`, and is written back as `rendered`.
-fn assert_property_value_reads_as(written: &str, expected: &Value, rendered: &str) {
+pub(crate) fn assert_property_value_reads_as(written: &str, expected: &Value, rendered: &str) {
     for form in FORMS {
         let text = vehicle(&property(form, "name", written));
         let read = entity(form)(&text).unwrap_or_else(|error| panic!("{text}: {error:?}"));
@@ -407,10 +411,14 @@ fn a_typed_value_the_json_null_literal_and_a_json_literal_read_as_their_own_form
             date_time,
             r#"{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}"#,
         ),
-        (r#"{"type":"@json","@value":null}"#, Value::JsonNull, r#"{"@type":"@json","@value":null}"#),
+        (
+            r#"{"type":"@json","@value":null}"#,
+            Value::JsonLiteral(RawJson::null()),
+            r#"{"@type":"@json","@value":null}"#,
+        ),
         (
             r#"{"@type":"@json","@value":{"a":1}}"#,
-            object([("@type", Value::from("@json")), ("@value", object([("a", Value::from(1))]))]),
+            Value::JsonLiteral(raw(r#"{"a":1}"#)),
             r#"{"@type":"@json","@value":{"a":1}}"#,
         ),
         (
@@ -429,31 +437,25 @@ fn a_typed_value_the_json_null_literal_and_a_json_literal_read_as_their_own_form
     }
 }
 
-/// JSON-LD neither expands nor compacts what a JSON literal holds (JSON-LD 1.1 API sections 5.1.2 step 13.4.7.1 and
-/// 6.3.2 step 8), so a value object inside one is data.
+/// JSON-LD neither expands nor compacts what a JSON literal holds (JSON-LD 1.1 API section 5.1.2 step 15.2, and section
+/// 6.1.2 step 12.6, which writes the `@value` of a value object as expanded), so a value object inside one is data.
 #[test]
-fn a_value_object_inside_a_json_literal_is_the_object_written() {
-    let written = r#"{"@type":"@json","@value":{"a":{"@value":"x"},"b":[{"@value":"y","@language":"fr"}]}}"#;
-    let text = vehicle(&property(Lossless::Normalized, "name", written));
+fn a_value_object_inside_a_json_literal_is_the_json_written() {
+    let held = r#"{"a":{"@value":"x"},"b":[{"@value":"y","@language":"fr"}]}"#;
+    let text = vehicle(&property(Lossless::Normalized, "name", &format!(r#"{{"@type":"@json","@value":{held}}}"#)));
     let read = entity(Lossless::Normalized)(&text).unwrap();
-    let held = object([
-        ("a", object([("@value", Value::from("x"))])),
-        (
-            "b",
-            Value::Array(vec![object([("@value", Value::from("y")), ("@language", Value::from("fr"))])]),
-        ),
-    ]);
-    assert_eq!(property_value(&read, "name"), &object([("@type", Value::from("@json")), ("@value", held)]));
+    assert_eq!(property_value(&read, "name"), &Value::JsonLiteral(raw(held)));
     assert_eq!(entity_text(Lossless::Normalized)(&read), text);
 }
 
 /// The Core `@context` maps `json`, `previousJson`, `problemDetails` and `contextSourceExtras` to `@json` and takes
 /// absolute precedence (clause 5.5.7), so a member of an object Property value with one of those names holds a JSON
-/// literal, which compaction writes bare (JSON-LD 1.1 API section 6.3.2 step 8): a value object in it is data.
+/// literal, which compaction writes bare (JSON-LD 1.1 API sections 6.1.2 step 7 and 6.3.2 step 7): a value object in
+/// it is data.
 #[test]
-fn a_member_a_core_term_maps_to_json_holds_the_object_written_inside_a_property_value() {
+fn a_member_a_core_term_maps_to_json_holds_the_json_written_inside_a_property_value() {
     for term in ["json", "previousJson", "problemDetails", "contextSourceExtras"] {
-        let held = || object([("@value", Value::from("w"))]);
+        let held = || Value::JsonLiteral(raw(r#"{"@value":"w"}"#));
         let written = format!(r#"{{"{term}":{{"@value":"w"}},"other":{{"@value":"x"}}}}"#);
         let rendered = format!(r#"{{"{term}":{{"@value":"w"}},"other":"x"}}"#);
         let expected = object([(term, held()), ("other", Value::from("x"))]);
@@ -467,7 +469,7 @@ fn a_member_a_core_term_maps_to_json_holds_the_object_written_inside_a_property_
         );
         let list = vehicle(&format!(r#""name":{{"type":"Property","value":[{{"{term}":[{{"@value":"w"}}]}}]}}"#));
         let read = entity(Lossless::Normalized)(&list).unwrap();
-        let held = Value::Array(vec![held()]);
+        let held = Value::JsonLiteral(raw(r#"[{"@value":"w"}]"#));
         assert_eq!(property_value(&read, "name"), &Value::Array(vec![object([(term, held)])]), "{term}");
         assert_eq!(entity_text(Lossless::Normalized)(&read), list, "{term}");
         let concise = vehicle(&format!(r#""name":{{"value":{written}}}"#));
@@ -538,17 +540,6 @@ fn a_value_object_that_repeats_a_member_is_refused() {
             "{written}: {error:?}"
         );
     }
-}
-
-/// Clauses 5.13.2.4 and 5.13.4.4 store and serve the document uncompacted.
-#[test]
-fn a_member_beside_the_context_of_a_stored_context_keeps_a_value_object_as_the_object_written() {
-    let text = r#"{"@context":{"speed":"https://example.org/speed"},"note":{"@value":"x"},"tag":{"@value":"y","@language":"fr"}}"#;
-    let read = LocalContext::parse(text).unwrap();
-    let member = |name: &str| read.extra_members.get(&name.parse::<ExtraMemberName>().unwrap()).unwrap();
-    assert_eq!(member("note"), &object([("@value", Value::from("x"))]));
-    assert_eq!(member("tag"), &object([("@value", Value::from("y")), ("@language", Value::from("fr"))]));
-    assert_eq!(read.render().to_string(), text);
 }
 
 /// A canonical entity holding a plain and a tagged string Property value.

@@ -1,7 +1,7 @@
 //! The JSON-LD keywords the documents of NGSI-LD carry (NGSI-LD clause 4.4, W3C JSON-LD 1.1 section 1.7): the
 //! `@context` member, the `@none` key of a language map, a dataset id or an entity map, the `@type`, `@value`,
-//! `@language` and `@direction` members of a JSON-LD value object, the term `type` that stands for `@type`, and the
-//! `@json` datatype of a JSON literal.
+//! `@language`, `@direction` and `@index` members of a JSON-LD value object, the term `type` that stands for `@type`,
+//! and the `@json` datatype of a JSON literal.
 
 /// `@context`, the member that carries the context of a document (clause 4.4).
 pub(crate) const CONTEXT: &str = "@context";
@@ -29,3 +29,6 @@ pub(crate) const LANGUAGE: &str = "@language";
 /// `@direction`, the base direction of a JSON-LD value object holding a string, `ltr` or `rtl` (W3C JSON-LD 1.1
 /// section 9.5).
 pub(crate) const DIRECTION: &str = "@direction";
+
+/// `@index`, the string a JSON-LD value object may carry to index it (W3C JSON-LD 1.1 section 9.5).
+pub(crate) const INDEX: &str = "@index";

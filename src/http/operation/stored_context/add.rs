@@ -16,7 +16,7 @@ use crate::{
         request::{RequestParts, scope::RequestScope},
         response::classify,
     },
-    model::{Context, ContextId, ExtraMemberName, LocalContext, Value},
+    model::{Context, ContextId, ExtraMemberName, LocalContext, RawJson},
 };
 use bytes::Bytes;
 use http::{Method, Request, Response};
@@ -26,9 +26,10 @@ use indexmap::IndexMap;
 ///
 /// Its request is `POST /jsonldContexts` (NGSI-LD clause 6.29.3.1).
 ///
-/// The body is `{"@context": <context>}`, followed by the members of `extra_members` in order, sent as
-/// `application/ld+json` with no `Link` header (clause 6.3.5). The broker discards every member beside `@context`
-/// (clause 5.13.2.3). It names the stored context in the `Location` of its 201, which [`ResourceCreated::id`] reads.
+/// The body is `{"@context": <context>}`, followed by the members of `extra_members` in order, each the JSON given,
+/// sent as `application/ld+json` with no `Link` header (clause 6.3.5). The broker discards every member beside
+/// `@context` (clause 5.13.2.3). It names the stored context in the `Location` of its 201, which
+/// [`ResourceCreated::id`] reads.
 ///
 /// ```
 /// use indexmap::IndexMap;
@@ -38,7 +39,7 @@ use indexmap::IndexMap;
 ///         Endpoint,
 ///         operation::{AddContext, Operation},
 ///     },
-///     model::{Context, Value},
+///     model::{Context, RawJson},
 /// };
 /// use url::Url;
 ///
@@ -46,7 +47,10 @@ use indexmap::IndexMap;
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let context = Context::from(IriRefBuf::new("https://example.org/context.jsonld")?);
-/// let notes = IndexMap::from([("note".parse()?, Value::from("ignored by the broker"))]);
+/// let notes = IndexMap::from([
+///     ("note".parse()?, r#""ignored by the broker""#.parse::<RawJson>()?),
+///     ("reviewed".parse()?, RawJson::null()),
+/// ]);
 /// let add = AddContext::builder()
 ///     .context(&context)
 ///     .extra_members(&notes)
@@ -55,7 +59,7 @@ use indexmap::IndexMap;
 /// assert_eq!(request.method(), "POST");
 /// assert_eq!(
 ///     request.body().as_ref(),
-///     br#"{"@context":"https://example.org/context.jsonld","note":"ignored by the broker"}"#
+///     br#"{"@context":"https://example.org/context.jsonld","note":"ignored by the broker","reviewed":null}"#
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
@@ -63,8 +67,9 @@ use indexmap::IndexMap;
 pub struct AddContext<'a> {
     /// The context to store.
     pub context: &'a Context,
-    /// The members sent beside `@context`, which the broker discards (clause 5.13.2.3); `None` sends none.
-    pub extra_members: Option<&'a IndexMap<ExtraMemberName, Value>>,
+    /// The members sent beside `@context`, each the JSON given, which the broker discards (clause 5.13.2.3); `None`
+    /// sends none.
+    pub extra_members: Option<&'a IndexMap<ExtraMemberName, RawJson>>,
 }
 
 impl Sealed for AddContext<'_> {}

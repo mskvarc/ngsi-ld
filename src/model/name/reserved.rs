@@ -7,7 +7,10 @@
 /// Clause 4.5.1 forbids the terms the core `@context` defines as non-reified Properties (`datasetId`,
 /// `instanceId`, ...) as attribute names; the structural members of an entity (`id`, `type`, `scope`,
 /// `@context`) and of an attribute (`value`, `object`, `languageMap`, ...) are excluded for the same reason: a
-/// member with that name would be read as structure, not as an attribute.
+/// member with that name would be read as structure, not as an attribute. The terms the core `@context` maps to `@json`
+/// (`json`, `previousJson`, `problemDetails` and `contextSourceExtras`) are reserved because JSON-LD expansion reads a
+/// member with such a name as a JSON literal (the core `@context` is protected and takes precedence, clause 5.5.7), never
+/// as an attribute.
 ///
 /// The enum is `#[non_exhaustive]`: each version of the core `@context` may reserve more terms, and a caller who
 /// matches on the member that refused a name keeps compiling when it does.
@@ -110,6 +113,14 @@ pub enum ReservedMember {
     /// `previousJson` (clause 4.5.24.2).
     #[strum(serialize = "previousJson")]
     PreviousJson,
+    /// `problemDetails`, which the core `@context` maps to `@json` (clause 5.5.7): JSON-LD expansion reads a member of
+    /// that name as a JSON literal, so it can name no attribute.
+    #[strum(serialize = "problemDetails")]
+    ProblemDetails,
+    /// `contextSourceExtras`, which the core `@context` maps to `@json` (clause 5.5.7): JSON-LD expansion reads a
+    /// member of that name as a JSON literal, so it can name no attribute or Context Source Property.
+    #[strum(serialize = "contextSourceExtras")]
+    ContextSourceExtras,
     /// `lang`, the non-reified sub-property the language filter adds (clause 4.15).
     #[strum(serialize = "lang")]
     Lang,

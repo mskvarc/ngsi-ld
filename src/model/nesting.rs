@@ -10,9 +10,9 @@
 //! - a [`Value`](crate::model::Value) is any JSON but `null` (clause 3.1), arrays and objects nested at any
 //!   depth: its reading, writing, cloning, comparing, debug-printing, dropping and the search for a nested NGSI-LD
 //!   Null each recurse through it;
-//! - [`RawJson`](crate::model::RawJson), the `json` of a `JsonProperty` (clause 4.5.24) and the value of
-//!   a foreign member of a geometry (RFC 7946 section 6.1), is any JSON: it is cloned, compared, hashed and copied
-//!   into a written document by walks of its own.
+//! - [`RawJson`](crate::model::RawJson), the `json` of a `JsonProperty` (clause 4.5.24), what a JSON literal in a
+//!   Value holds and the value of a foreign member of a geometry (RFC 7946 section 6.1), is any JSON: it is cloned,
+//!   compared, hashed and copied into a written document by walks of its own.
 //!
 //! Each of those walks passes through [`grow`] once per level, which moves to a fresh stack segment when the current
 //! one runs low, instead of imposing a depth limit the specification does not have. Every other type of the model

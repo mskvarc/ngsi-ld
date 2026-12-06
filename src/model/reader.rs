@@ -263,15 +263,9 @@ pub(crate) fn core_scopes<K: From<MemberError>>(json: Json) -> Result<OneOrMany<
 }
 
 /// Reads an NGSI-LD Value (clause 3.1) of a compacted JSON-LD document, where a string may come as a JSON-LD value
-/// object (see [`Value::from_json`]).
+/// object and a JSON literal holds any JSON as written (see [`Value::from_json`]).
 pub(crate) fn value<K: From<MemberError>>(json: Json) -> Result<Value, DocumentError<K>> {
     Value::from_json(json).map_err(|source| error(MemberError::Value { source }))
-}
-
-/// Reads JSON a document carries as written, never compacted, as a [`Value`] that keeps a value object holding a
-/// string as the object written (see [`Value::from_verbatim_json`]).
-pub(crate) fn verbatim_value<K: From<MemberError>>(json: Json) -> Result<Value, DocumentError<K>> {
-    Value::from_verbatim_json(json).map_err(|source| error(MemberError::Value { source }))
 }
 
 /// Reads a `GeoJSON` geometry (clause 4.7.1) under a Core term with no type mapping, whose geometry written as a

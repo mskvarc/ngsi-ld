@@ -41,7 +41,10 @@ pub(crate) const NGSI_LD_NULL: Iri<&str> = iri!("urn:ngsi-ld:null");
 /// A request attribute (and every sub-attribute, which has the same representation) holds the NGSI-LD Null in none
 /// of these places:
 ///
-/// - the `value` of a Property, or the value of a member of an object at any depth inside that `value`;
+/// - the `value` of a Property, or the value of a member of an object at any depth inside that `value`, a JSON
+///   literal in it included: clause 5.5.4 states the rule on the JSON as written, so the JSON of a literal is checked
+///   as the object it is written as, whether the literal is a value object with the `@value` of the JSON or a member
+///   under a Core term that maps to `@json`;
 /// - the `languageMap` of a `LanguageProperty`, when its `@none` text is the Null;
 /// - the `vocab` of a `VocabProperty`, the `object` of a Relationship, the `valueList` of a `ListProperty` and the
 ///   `objectList` of a `ListRelationship`, when they consist of the Null alone.
@@ -49,8 +52,9 @@ pub(crate) const NGSI_LD_NULL: Iri<&str> = iri!("urn:ngsi-ld:null");
 /// - the `json` of a `JsonProperty`, when it is the Null rather than an object or an array of objects.
 ///
 /// Inside an object or an array, the `json` of a `JsonProperty` is raw JSON the specification never interprets
-/// (clause 4.5.24.2), so it is not checked. A fragment deletes through
-/// [`Change::Delete`](crate::model::Change::Delete), never through a value that happens to be the Null.
+/// (clause 4.5.24.2), so it is not checked. A JSON literal is never the Property value as a whole, which is the Null
+/// only as the bare URI (clause 5.5.4), so a fragment whose `value` is a literal is still a set. A fragment deletes
+/// through [`Change::Delete`](crate::model::Change::Delete), never through a value that happens to be the Null.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display)]
 pub enum NullMember {
     /// The `value` of a Property is the Null.
@@ -101,11 +105,13 @@ pub(crate) fn is_plain_null(json: &Json) -> bool {
 }
 
 /// Whether a value is the NGSI-LD Null. A [`Value::TaggedString`] is not, whatever its text: the Null is a URI
-/// (clause 4.5.0), and a string that carries a language or a base direction is no URI.
+/// (clause 4.5.0), and a string that carries a language or a base direction is no URI. A [`Value::JsonLiteral`] is
+/// not either, whatever it holds: the Null is the bare URI (clause 5.5.4), and a literal is a value object. What a
+/// literal holds is checked as an object member, by [`check_value`].
 pub(crate) fn is_null_value(value: &Value) -> bool {
     match value {
         Value::Text(text) => is_null(text),
-        Value::Boolean(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
+        Value::Boolean(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonLiteral(_) => false,
     }
 }
 
@@ -115,24 +121,28 @@ fn object_holds_null(members: &IndexMap<String, Value>) -> bool {
 }
 
 /// Whether an object nested in `value`, directly or through arrays, has a member that is the NGSI-LD Null. Each
-/// level of nesting is searched on a stack that grows with the depth (see [`grow`]).
+/// level of nesting is searched on a stack that grows with the depth (see [`grow`]). A JSON literal is the object it is
+/// written as, whose member holds the JSON it carries (clause 5.5.4), so the literal is searched as that member is.
 fn nested_object_holds_null(value: &Value) -> bool {
     grow(|| match value {
         Value::Object(members) => object_holds_null(members),
         Value::Array(items) => items.iter().any(nested_object_holds_null),
-        Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
+        Value::JsonLiteral(literal) => literal.holds_null_as_member_value(),
+        Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Typed(_) | Value::TaggedString(_) => false,
     })
 }
 
 /// Whether `value` is the NGSI-LD Null or holds it anywhere, in an array or as a member of an object. Each level of
-/// nesting is searched on a stack that grows with the depth (see [`grow`]).
+/// nesting is searched on a stack that grows with the depth (see [`grow`]). A JSON literal is searched for the URI as
+/// a JSON string anywhere, as ETSI TS 104 175 clause 10.2.6.4 has a value only fragment checked.
 #[cfg(feature = "http")]
 pub(crate) fn holds_null(value: &Value) -> bool {
     grow(|| match value {
         Value::Text(text) => is_null(text),
         Value::Array(items) => items.iter().any(holds_null),
         Value::Object(members) => members.values().any(holds_null),
-        Value::Boolean(_) | Value::Number(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
+        Value::JsonLiteral(literal) => literal.holds_ngsi_ld_null(),
+        Value::Boolean(_) | Value::Number(_) | Value::Typed(_) | Value::TaggedString(_) => false,
     })
 }
 
@@ -154,7 +164,7 @@ pub(crate) fn check_value(value: &Value) -> Result<(), NullMember> {
         return Err(NullMember::Value);
     }
     match value {
-        Value::Object(members) if object_holds_null(members) => Err(NullMember::ValueMember),
+        Value::Object(_) | Value::JsonLiteral(_) if nested_object_holds_null(value) => Err(NullMember::ValueMember),
         Value::Boolean(_)
         | Value::Number(_)
         | Value::Text(_)
@@ -162,7 +172,7 @@ pub(crate) fn check_value(value: &Value) -> Result<(), NullMember> {
         | Value::Object(_)
         | Value::Typed(_)
         | Value::TaggedString(_)
-        | Value::JsonNull => Ok(()),
+        | Value::JsonLiteral(_) => Ok(()),
     }
 }
 
@@ -272,7 +282,13 @@ pub(crate) fn is_null_simplified(value: &SimplifiedValue) -> bool {
     match value {
         SimplifiedValue::Value(Value::Array(items)) => check_value_list(items).is_err(),
         SimplifiedValue::Value(
-            value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull),
+            value @ (Value::Boolean(_)
+            | Value::Number(_)
+            | Value::Text(_)
+            | Value::Object(_)
+            | Value::Typed(_)
+            | Value::TaggedString(_)
+            | Value::JsonLiteral(_)),
         ) => is_null_value(value),
         SimplifiedValue::LanguageMap(map) => check_language_map(map).is_err(),
         SimplifiedValue::Vocab(vocab) => check_vocab(vocab).is_err(),
@@ -313,7 +329,13 @@ pub(crate) fn check_simplified(value: &SimplifiedValue) -> Result<(), NullMember
     match value {
         SimplifiedValue::Value(value @ Value::Array(items)) => check_value(value).and_then(|()| check_value_list(items)),
         SimplifiedValue::Value(
-            value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull),
+            value @ (Value::Boolean(_)
+            | Value::Number(_)
+            | Value::Text(_)
+            | Value::Object(_)
+            | Value::Typed(_)
+            | Value::TaggedString(_)
+            | Value::JsonLiteral(_)),
         ) => check_value(value),
         SimplifiedValue::LanguageMap(map) => check_language_map(map),
         SimplifiedValue::Vocab(vocab) => check_vocab(vocab),

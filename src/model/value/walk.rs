@@ -22,7 +22,7 @@ impl Debug for Value {
             Self::Object(members) => formatter.debug_tuple("Object").field(members).finish(),
             Self::Typed(typed) => formatter.debug_tuple("Typed").field(typed).finish(),
             Self::TaggedString(tagged) => formatter.debug_tuple("TaggedString").field(tagged).finish(),
-            Self::JsonNull => formatter.write_str("JsonNull"),
+            Self::JsonLiteral(literal) => formatter.debug_tuple("JsonLiteral").field(literal).finish(),
         })
     }
 }
@@ -38,7 +38,7 @@ impl Clone for Value {
             Self::Object(members) => Self::Object(members.clone()),
             Self::Typed(typed) => Self::Typed(typed.clone()),
             Self::TaggedString(tagged) => Self::TaggedString(tagged.clone()),
-            Self::JsonNull => Self::JsonNull,
+            Self::JsonLiteral(literal) => Self::JsonLiteral(literal.clone()),
         })
     }
 }
@@ -55,10 +55,24 @@ impl PartialEq for Value {
             (Self::Object(left), Self::Object(right)) => left == right,
             (Self::Typed(left), Self::Typed(right)) => left == right,
             (Self::TaggedString(left), Self::TaggedString(right)) => left == right,
-            (Self::JsonNull, Self::JsonNull) => true,
+            (Self::JsonLiteral(left), Self::JsonLiteral(right)) => left == right,
             (
-                Self::Boolean(_) | Self::Number(_) | Self::Text(_) | Self::Array(_) | Self::Object(_) | Self::Typed(_) | Self::TaggedString(_) | Self::JsonNull,
-                Self::Boolean(_) | Self::Number(_) | Self::Text(_) | Self::Array(_) | Self::Object(_) | Self::Typed(_) | Self::TaggedString(_) | Self::JsonNull,
+                Self::Boolean(_)
+                | Self::Number(_)
+                | Self::Text(_)
+                | Self::Array(_)
+                | Self::Object(_)
+                | Self::Typed(_)
+                | Self::TaggedString(_)
+                | Self::JsonLiteral(_),
+                Self::Boolean(_)
+                | Self::Number(_)
+                | Self::Text(_)
+                | Self::Array(_)
+                | Self::Object(_)
+                | Self::Typed(_)
+                | Self::TaggedString(_)
+                | Self::JsonLiteral(_),
             ) => false,
         })
     }
@@ -76,7 +90,8 @@ impl Drop for Value {
                 let members = mem::take(members);
                 grow(move || drop(members));
             }
-            Self::Boolean(_) | Self::Number(_) | Self::Text(_) | Self::Typed(_) | Self::TaggedString(_) | Self::JsonNull => {}
+            // The JSON tree a literal holds drops without recursing, whatever its depth.
+            Self::Boolean(_) | Self::Number(_) | Self::Text(_) | Self::Typed(_) | Self::TaggedString(_) | Self::JsonLiteral(_) => {}
         }
     }
 }

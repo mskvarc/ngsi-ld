@@ -12,14 +12,23 @@ use crate::model::{
     JsonType,
     LocalContext,
     MemberError,
+    RawJson,
     StoredContextKind,
     StoredContextKindError,
-    Value,
-    ValueError,
 };
 use iri_rs::IriRefBuf;
 use pretty_assertions::assert_eq;
 use url::Url;
+
+/// The member name `text`.
+fn name(text: &str) -> ExtraMemberName {
+    text.parse().unwrap()
+}
+
+/// The raw JSON `json`.
+fn raw(json: &str) -> RawJson {
+    json.parse().unwrap()
+}
 
 /// The metadata of a cached remote context, with every member.
 const CACHED: &str = concat!(
@@ -171,14 +180,20 @@ fn a_local_context_document_keeps_the_members_beside_its_context_in_order() {
     assert_eq!(document.context, inline());
     let names: Vec<&str> = document.extra_members.keys().map(AsRef::as_ref).collect();
     assert_eq!(names, ["note", "extra"]);
-    assert_eq!(document.extra_members.get(&"note".parse::<ExtraMemberName>().unwrap()), Some(&Value::from("x")));
+    assert_eq!(document.extra_members.get(&name("note")), Some(&raw(r#""x""#)));
     assert_eq!(document.render().to_string(), text);
     let mut built = LocalContext::new(inline());
-    built.extra_members.insert("note".parse().unwrap(), Value::from("x"));
-    assert_eq!(built.render().to_string(), r#"{"@context":{"speed":"https://example.org/speed"},"note":"x"}"#);
-    let null = LocalContext::parse(r#"{"@context":{"speed":"https://example.org/speed"},"note":null}"#).unwrap_err();
-    assert!(matches!(null.kind, DocumentErrorKind::Member(MemberError::Value { source: ValueError::Null })));
-    assert_eq!(null.path.to_string(), "note");
+    built.extra_members.insert(name("note"), raw(r#""x""#));
+    built.extra_members.insert(name("reviewed"), RawJson::null());
+    assert_eq!(
+        built.render().to_string(),
+        r#"{"@context":{"speed":"https://example.org/speed"},"note":"x","reviewed":null}"#
+    );
+    let duplicate = LocalContext::parse(r#"{"@context":{"speed":"https://example.org/speed"},"note":1,"note":2}"#).unwrap_err();
+    assert!(
+        matches!(duplicate.kind, DocumentErrorKind::Member(MemberError::DuplicateMember { .. })),
+        "{duplicate:?}"
+    );
     let unnamed = LocalContext::parse(r#"{"@context":{"speed":"https://example.org/speed"},"":1}"#).unwrap_err();
     assert!(matches!(unnamed.kind, DocumentErrorKind::Member(MemberError::UnexpectedMember { ref member }) if member.is_empty()));
     assert!(matches!(
@@ -189,6 +204,25 @@ fn a_local_context_document_keeps_the_members_beside_its_context_in_order() {
         kind(LocalContext::parse("[]").unwrap_err()),
         DocumentErrorKind::Member(MemberError::NotAnObject)
     ));
+}
+
+/// Clause 5.13.2.3 has the members beside `@context` discarded, so no JSON-LD processor reads them.
+#[test]
+fn a_member_beside_the_context_holds_any_json_as_written() {
+    for member in [
+        "null",
+        r#"{"a":[null,{"b":null}]}"#,
+        r#"{"type":"DateTime","@value":"2024-05-01T10:00:00Z"}"#,
+        r#"{"@value":"2024-05-01T10:00:00Z","@type":"DateTime"}"#,
+        r#"{"@value":"x"}"#,
+        r#"[{"@value":"x","@language":"fr"}]"#,
+        r#"{"@type":"@json","@value":null}"#,
+    ] {
+        let text = format!(r#"{{"@context":{{"speed":"https://example.org/speed"}},"note":{member}}}"#);
+        let document = LocalContext::parse(&text).unwrap();
+        assert_eq!(document.extra_members.get(&name("note")), Some(&raw(member)), "{member}");
+        assert_eq!(document.render().to_string(), text);
+    }
 }
 
 #[test]

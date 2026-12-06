@@ -61,6 +61,22 @@ fn attribute_name_rejects_entity_members() {
     }
 }
 
+/// The core `@context` maps these terms to `@json` and is protected (clause 5.5.7), so a member with one of these
+/// names is a JSON literal, never an attribute.
+#[test]
+fn attribute_name_rejects_the_terms_the_core_context_maps_to_json() {
+    for (input, member) in [
+        ("json", ReservedMember::Json),
+        ("previousJson", ReservedMember::PreviousJson),
+        ("problemDetails", ReservedMember::ProblemDetails),
+        ("contextSourceExtras", ReservedMember::ContextSourceExtras),
+    ] {
+        assert_eq!(input.parse::<AttributeName>(), Err(NameError::Reserved { member }), "{input}");
+        assert_eq!(ReservedMember::find(input), Some(member), "{input}");
+        assert_eq!(member.as_str(), input);
+    }
+}
+
 #[test]
 fn entity_type_name_accepts_a_term_and_an_iri() {
     let short: EntityTypeName = "Vehicle".parse().unwrap();

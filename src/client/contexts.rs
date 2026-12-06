@@ -18,7 +18,7 @@ use crate::{
             SummaryDetails,
         },
     },
-    model::{ConformanceVersion, Context, ContextId, ContextMetadata, ExtraMemberName, Tenant, Value},
+    model::{ConformanceVersion, Context, ContextId, ContextMetadata, ExtraMemberName, RawJson, Tenant},
 };
 use bon::bon;
 use indexmap::IndexMap;
@@ -95,7 +95,7 @@ impl<'c, T, M> StoredContexts<'c, T, M> {
 impl<T: Transport, M: Answering> StoredContexts<'_, T, M> {
     /// Add @context (clause 6.29.3.1): stores `context` at the broker, which serves it as a `Hosted` context;
     /// [`ResourceCreated::id`] reads the identifier the broker gave it. `extra_members` are sent beside `@context`,
-    /// in order, and discarded by the broker (clause 5.13.2.3); the map holds each name once.
+    /// in order, each the JSON given, and discarded by the broker (clause 5.13.2.3); the map holds each name once.
     ///
     /// # Errors
     ///
@@ -104,7 +104,7 @@ impl<T: Transport, M: Answering> StoredContexts<'_, T, M> {
     pub async fn add(
         &self,
         #[builder(start_fn)] context: &Context,
-        extra_members: Option<&IndexMap<ExtraMemberName, Value>>,
+        extra_members: Option<&IndexMap<ExtraMemberName, RawJson>>,
         tenant: Option<&Tenant>,
     ) -> Result<M::Answer<ResourceCreated<ContextId>>, ClientError<T::Error>> {
         let add = AddContext::builder().context(context).maybe_extra_members(extra_members).build();

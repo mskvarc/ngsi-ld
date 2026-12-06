@@ -9,9 +9,8 @@ use crate::model::{
     ExtraMemberName,
     OtherContextKind,
     RawJson,
-    Value,
     keyword::CONTEXT,
-    reader::{context, count, date_time, duplicate, identifier, object, once, parse_json, required, token, unexpected, url, verbatim_value, within},
+    reader::{context, count, date_time, duplicate, identifier, object, once, parse_json, required, token, unexpected, url, within},
 };
 use indexmap::IndexMap;
 use jstrict::{Object, Value as Json, object::Entry};
@@ -247,20 +246,23 @@ fn unless_null<T>(value: Json, read: impl FnOnce(Json) -> Result<T, DocumentErro
 /// @context sends and Serve @context answers with.
 ///
 /// Beside the `@context` member, the object may carry other members, which clause 5.13.2.3 has the broker discard:
-/// a stored context is the `@context` subtree alone. They are kept in order, by name, as [`Value`]s, so a document
-/// carrying them round-trips. The document is stored and served uncompacted (clauses 5.13.2.4 and 5.13.4.4), so a
-/// JSON-LD value object holding a string among them, such as `{"@value": "x"}`, is kept as written.
+/// a stored context is the `@context` subtree alone. No JSON-LD processor reads them, so each holds any JSON, `null`
+/// included, and is kept in order, by name, as the [`RawJson`] written, so a document carrying them round-trips.
 ///
 /// ```
-/// use ngsi_ld::model::{Context, LocalContext};
+/// use ngsi_ld::model::{Context, ExtraMemberName, LocalContext, RawJson};
 ///
 /// let text = concat!(
 ///     r#"{"@context":{"speed":"https://example.org/speed"},"#,
-///     r#""note":"discarded by the broker"}"#
+///     r#""note":"discarded by the broker","reviewed":null}"#
 /// );
 /// let document = LocalContext::parse(text)?;
 /// assert!(matches!(document.context, Context::Single(_)));
-/// assert_eq!(document.extra_members.len(), 1);
+/// let reviewed: ExtraMemberName = "reviewed".parse()?;
+/// assert_eq!(
+///     document.extra_members.get(&reviewed),
+///     Some(&RawJson::null())
+/// );
 /// assert_eq!(document.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
@@ -269,8 +271,9 @@ fn unless_null<T>(value: Json, read: impl FnOnce(Json) -> Result<T, DocumentErro
 pub struct LocalContext {
     /// The `@context` member.
     pub context: Context,
-    /// The members beside `@context`, in order, which the broker discards (clause 5.13.2.3).
-    pub extra_members: IndexMap<ExtraMemberName, Value>,
+    /// The members beside `@context`, in order, each holding the JSON written, which the broker discards (clause
+    /// 5.13.2.3).
+    pub extra_members: IndexMap<ExtraMemberName, RawJson>,
 }
 
 impl LocalContext {
@@ -299,10 +302,11 @@ impl LocalContext {
     }
 
     /// The document of `context` and the members beside it as a JSON object, the body of Add @context.
-    pub(crate) fn object<'a>(context: &Context, extra_members: impl IntoIterator<Item = (&'a ExtraMemberName, &'a Value)>) -> Object {
+    pub(crate) fn object<'a>(context: &Context, extra_members: impl IntoIterator<Item = (&'a ExtraMemberName, &'a RawJson)>) -> Object {
         let mut object = Object::new();
         object.push(CONTEXT.into(), context.to_json());
         for (name, value) in extra_members {
+            // The member is kept verbatim; writing it into a new document needs its own copy.
             object.push(name.as_ref().into(), value.to_json());
         }
         object
@@ -318,8 +322,7 @@ impl LocalContext {
                 Err(_) if key == CONTEXT => once(&mut local, key, within(key, context(member))?)?,
                 Err(_) => return Err(unexpected(key)),
                 Ok(name) => {
-                    let value = within(key, verbatim_value(member))?;
-                    if extra_members.insert(name, value).is_some() {
+                    if extra_members.insert(name, RawJson::from_json(member)).is_some() {
                         return Err(duplicate(key));
                     }
                 }

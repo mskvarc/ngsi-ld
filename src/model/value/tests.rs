@@ -1,10 +1,29 @@
-use crate::model::{BaseDirection, CoreDatatype, Datatype, DateTime, NotFinite, Number, NumberError, TaggedString, TypedValue, Value, ValueError, VocabTerm};
+use crate::model::{
+    BaseDirection,
+    CoreDatatype,
+    Datatype,
+    DateTime,
+    NotFinite,
+    Number,
+    NumberError,
+    RawJson,
+    TaggedString,
+    TypedValue,
+    Value,
+    ValueError,
+    VocabTerm,
+};
 use indexmap::IndexMap;
 use jstrict::Value as Json;
 use pretty_assertions::assert_eq;
 
 fn parse(json: &str) -> Result<Value, ValueError> {
     Value::from_json(json.parse::<Json>().unwrap())
+}
+
+/// The raw JSON `json`.
+fn raw(json: &str) -> RawJson {
+    json.parse().unwrap()
 }
 
 /// The datatype and `@value` of value objects whose `@value` is no lexical form of their core datatype (clause
@@ -262,13 +281,23 @@ fn a_value_nested_100_000_levels_deep_is_read_written_copied_compared_and_droppe
 }
 
 #[test]
-fn the_json_null_literal_is_a_value_and_round_trips() {
+fn the_json_null_literal_is_the_json_literal_of_null_and_round_trips() {
     let literal = r#"{"@type":"@json","@value":null}"#;
     let value = parse(literal).unwrap();
-    assert_eq!(value, Value::JsonNull);
+    assert_eq!(value, Value::JsonLiteral(RawJson::null()));
     assert!(value.is_json_null());
+    assert!(value.is_json_literal());
     assert_eq!(value.to_string(), literal);
-    assert_eq!(parse(r#"{"@value":null,"@type":"@json"}"#).unwrap(), Value::JsonNull);
+    assert_eq!(parse(r#"{"@value":null,"@type":"@json"}"#).unwrap(), Value::JsonLiteral(RawJson::null()));
+    assert_eq!(format!("{value:?}"), "JsonLiteral(RawJson(null))");
+}
+
+#[test]
+fn only_the_json_literal_of_null_is_the_json_null_literal() {
+    for literal in [r#"{"a":null}"#, "[null]", r#""null""#, "0", "false"] {
+        assert!(!Value::JsonLiteral(raw(literal)).is_json_null(), "{literal}");
+    }
+    assert!(!Value::from("null").is_json_null());
 }
 
 #[test]
@@ -287,45 +316,150 @@ fn the_json_null_literal_nests_in_an_array_and_an_object() {
 }
 
 #[test]
-fn a_non_null_json_literal_is_an_object_value_and_round_trips_at_any_depth() {
-    for literal in [
-        r#"{"@type":"@json","@value":{"a":1,"b":"urn:ngsi-ld:null"}}"#,
-        r#"{"@type":"@json","@value":[1,2]}"#,
-        r#"{"@type":"@json","@value":"text"}"#,
-        r#"{"@type":"@json","@value":5}"#,
-    ] {
-        let value = parse(literal).unwrap();
-        assert!(value.is_object(), "{literal}");
+fn a_json_literal_holds_its_value_as_written_and_round_trips_at_any_depth() {
+    for held in [r#"{"a":1,"b":"urn:ngsi-ld:null"}"#, "[1,2]", r#""text""#, "5", r#"{"b":2,"a":1}"#] {
+        let literal = format!(r#"{{"@type":"@json","@value":{held}}}"#);
+        let value = parse(&literal).unwrap();
+        assert_eq!(value, Value::JsonLiteral(raw(held)), "{literal}");
         assert_eq!(value.to_string(), literal);
         let nested = format!(r#"{{"a":[{literal},true]}}"#);
-        assert_eq!(parse(&nested).unwrap().to_string(), nested);
+        let read = parse(&nested).unwrap();
+        assert_eq!(read, member("a", Value::Array(vec![Value::JsonLiteral(raw(held)), Value::from(true)])));
+        assert_eq!(read.to_string(), nested);
     }
 }
 
+/// W3C JSON-LD 1.1 section 4.2.2: "when used as the value of a JSON literal, a null value will be preserved".
 #[test]
-fn a_non_null_json_literal_is_built_as_an_object_of_its_two_members() {
-    let built = Value::from(IndexMap::from([
+fn a_null_inside_a_json_literal_is_kept_at_any_depth() {
+    for held in [r#"{"a":null}"#, "[1,null]", r#"{"a":{"b":[null,{"c":null}]}}"#] {
+        let literal = format!(r#"{{"@type":"@json","@value":{held}}}"#);
+        let value = parse(&literal).unwrap();
+        assert_eq!(value, Value::JsonLiteral(raw(held)), "{literal}");
+        assert!(!value.is_json_null(), "{literal}");
+        assert_eq!(value.to_string(), literal);
+    }
+}
+
+/// A caller builds a literal from the JSON it holds; an object of the two members is an object, written as given.
+#[test]
+fn a_json_literal_is_built_from_the_json_it_holds_and_not_from_its_two_members() {
+    let read = parse(r#"{"@type":"@json","@value":{"a":1}}"#).unwrap();
+    assert_eq!(read, Value::JsonLiteral(raw(r#"{"a":1}"#)));
+    let members = Value::from(IndexMap::from([
         ("@type".to_owned(), Value::from("@json")),
-        ("@value".to_owned(), Value::from(IndexMap::from([("a".to_owned(), Value::from(1))]))),
+        ("@value".to_owned(), member("a", Value::from(1))),
     ]));
-    assert_eq!(built.to_string(), r#"{"@type":"@json","@value":{"a":1}}"#);
-    assert_eq!(parse(r#"{"@type":"@json","@value":{"a":1}}"#).unwrap(), built);
+    assert_eq!(members.to_string(), r#"{"@type":"@json","@value":{"a":1}}"#);
+    assert_ne!(read, members);
 }
 
 #[test]
-fn a_non_null_json_literal_spelled_with_the_term_type_reads_as_an_object_and_keeps_the_term() {
-    let spelled = r#"{"@value":{"a":1},"type":"@json"}"#;
-    let value = parse(spelled).unwrap();
-    assert!(value.is_object());
-    assert_eq!(value.to_string(), spelled);
-    assert_ne!(value, parse(r#"{"@type":"@json","@value":{"a":1}}"#).unwrap());
+fn a_json_literal_spelled_with_the_term_type_reads_as_the_literal_and_writes_the_keyword() {
+    let value = parse(r#"{"@value":{"a":null},"type":"@json"}"#).unwrap();
+    assert_eq!(value, parse(r#"{"@type":"@json","@value":{"a":null}}"#).unwrap());
+    assert_eq!(value.to_string(), r#"{"@type":"@json","@value":{"a":null}}"#);
 }
 
+/// JSON-LD 1.1 API section 5.1.2 steps 13.4.10 and 15.1: a value object holding a literal may carry a string
+/// `@index`, whose `@value` holds the literal, any value (step 15.2).
 #[test]
-fn a_null_inside_a_non_null_json_literal_is_refused() {
-    for literal in [r#"{"@type":"@json","@value":{"a":null}}"#, r#"{"@type":"@json","@value":[1,null]}"#] {
-        assert!(matches!(parse(literal), Err(ValueError::Null)), "{literal}");
+fn the_value_of_an_indexed_json_literal_is_the_literal_written_bare() {
+    for (json, held) in [
+        (r#"{"@type":"@json","@value":{"a":null},"@index":"i"}"#, r#"{"a":null}"#),
+        (r#"{"@index":"i","type":"@json","@value":null}"#, "null"),
+        (r#"{"@value":[{"@value":"x"}],"@index":"i","@type":"@json"}"#, r#"[{"@value":"x"}]"#),
+    ] {
+        let value = parse(json).unwrap();
+        let Value::Object(members) = &value else {
+            panic!("expected an object: {json}")
+        };
+        assert_eq!(members["@value"], Value::JsonLiteral(raw(held)), "{json}");
+        assert_eq!(members["@index"], Value::from("i"), "{json}");
+        assert_eq!(value.to_string(), json);
     }
+}
+
+/// The members of an indexed literal are decided on the strings they read as, so a string written as a value object
+/// holding it is the same string for the reader and for the writer.
+#[test]
+fn an_indexed_literal_whose_type_or_index_is_a_string_value_object_reads_written_and_read_again_as_the_same_value() {
+    for json in [
+        r#"{"@type":"@json","@value":1,"@index":{"@value":"i"}}"#,
+        r#"{"@type":{"@value":"@json"},"@value":1,"@index":"i"}"#,
+    ] {
+        let read = parse(json).unwrap();
+        let Value::Object(members) = &read else {
+            panic!("expected an object: {json}")
+        };
+        assert_eq!(members["@value"], Value::JsonLiteral(raw("1")), "{json}");
+        assert_eq!(parse(&read.to_string()).unwrap(), read, "{json}");
+    }
+}
+
+/// Beside `@type` `@json` and `@value`, a value object holds only a string `@index` (JSON-LD 1.1 API section 5.1.2,
+/// steps 13.4.10 and 15.1); with anything else its `@value` is no literal.
+#[test]
+fn the_value_beside_an_index_that_is_no_string_or_another_member_is_read_as_a_value() {
+    for json in [
+        r#"{"@type":"@json","@value":{"a":null},"@index":5}"#,
+        r#"{"@type":"@json","@value":{"a":null},"@index":"i","other":1}"#,
+        r#"{"@type":"Date","@value":{"a":null},"@index":"i"}"#,
+    ] {
+        assert!(matches!(parse(json), Err(ValueError::Null)), "{json}");
+    }
+}
+
+/// JSON-LD 1.1 API section 5.1.2 step 13.6: under a term mapped to `@json`, expansion wraps the value as a literal,
+/// whatever it is, and compaction writes it bare (sections 6.1.2 step 7 and 6.3.2 step 7).
+#[test]
+fn a_member_a_core_term_maps_to_json_holds_any_json_as_a_literal() {
+    for (json, term, held) in [
+        (r#"{"json":{"a":null}}"#, "json", r#"{"a":null}"#),
+        (r#"{"previousJson":[1,null]}"#, "previousJson", "[1,null]"),
+        (r#"{"contextSourceExtras":null}"#, "contextSourceExtras", "null"),
+        (r#"{"json":{"@type":"@json","@value":1}}"#, "json", r#"{"@type":"@json","@value":1}"#),
+        (
+            r#"{"problemDetails":{"type":"DateTime","@value":"2024-05-01T10:00:00Z"}}"#,
+            "problemDetails",
+            r#"{"type":"DateTime","@value":"2024-05-01T10:00:00Z"}"#,
+        ),
+    ] {
+        let value = parse(json).unwrap();
+        assert_eq!(value, member(term, Value::JsonLiteral(raw(held))), "{json}");
+        assert_eq!(value.to_string(), json);
+    }
+}
+
+/// A literal in a member that holds one bare is written bare; anywhere else it is written as its value object, and a
+/// value that is no literal is written as itself in either.
+#[test]
+fn a_built_json_literal_is_written_bare_only_where_a_literal_is_held_bare() {
+    let held = || Value::JsonLiteral(raw(r#"{"a":null}"#));
+    for (built, written) in [
+        (member("json", held()), r#"{"json":{"a":null}}"#),
+        (member("other", held()), r#"{"other":{"@type":"@json","@value":{"a":null}}}"#),
+        (Value::Array(vec![held()]), r#"[{"@type":"@json","@value":{"a":null}}]"#),
+        (member("json", Value::from(1)), r#"{"json":1}"#),
+        (
+            Value::from(IndexMap::from([
+                ("@type".to_owned(), Value::from("@json")),
+                ("@value".to_owned(), held()),
+                ("@index".to_owned(), Value::from("i")),
+            ])),
+            r#"{"@type":"@json","@value":{"a":null},"@index":"i"}"#,
+        ),
+        (
+            Value::from(IndexMap::from([("@type".to_owned(), Value::from("@json")), ("@value".to_owned(), held())])),
+            r#"{"@type":"@json","@value":{"@type":"@json","@value":{"a":null}}}"#,
+        ),
+    ] {
+        assert_eq!(built.to_string(), written);
+        let read = parse(written).unwrap();
+        assert_eq!(read.to_string(), written);
+    }
+    assert_eq!(parse(r#"{"json":{"a":null}}"#).unwrap(), member("json", held()));
+    assert_ne!(parse(r#"{"json":1}"#).unwrap(), member("json", Value::from(1)));
 }
 
 #[test]
@@ -343,7 +477,7 @@ fn a_value_object_spelled_with_the_term_type_reads_as_with_the_keyword_and_write
         assert_eq!(value, parse(canonical).unwrap(), "{spelled}");
         assert_eq!(value.to_string(), canonical);
     }
-    assert_eq!(parse(r#"{"@value":null,"type":"@json"}"#).unwrap(), Value::JsonNull);
+    assert_eq!(parse(r#"{"@value":null,"type":"@json"}"#).unwrap(), Value::JsonLiteral(RawJson::null()));
 }
 
 #[test]
@@ -388,22 +522,35 @@ fn a_string_with_a_base_direction_is_a_tagged_string() {
     );
 }
 
-/// What a JSON literal holds is neither expanded nor compacted (JSON-LD 1.1 API sections 5.1.2 step 13.4.7.1 and
-/// 6.3.2 step 8).
+/// What a JSON literal holds is neither expanded nor compacted (JSON-LD 1.1 API section 5.1.2 step 15.2, and section
+/// 6.1.2 step 12.6, which writes the `@value` of a value object as expanded).
 #[test]
 fn a_json_literal_holds_value_objects_as_written() {
-    for literal in [
-        r#"{"@type":"@json","@value":{"a":{"@value":"x"}}}"#,
-        r#"{"@value":[{"@value":"x","@language":"fr"}],"type":"@json"}"#,
+    for (literal, held, written) in [
+        (
+            r#"{"@type":"@json","@value":{"a":{"@value":"x"}}}"#,
+            r#"{"a":{"@value":"x"}}"#,
+            r#"{"@type":"@json","@value":{"a":{"@value":"x"}}}"#,
+        ),
+        (
+            r#"{"@value":[{"@value":"x","@language":"fr"}],"type":"@json"}"#,
+            r#"[{"@value":"x","@language":"fr"}]"#,
+            r#"{"@type":"@json","@value":[{"@value":"x","@language":"fr"}]}"#,
+        ),
+        (
+            r#"{"@type":"@json","@value":{"t":{"@value":"2024-05-01T10:00:00Z","type":"DateTime"}}}"#,
+            r#"{"t":{"@value":"2024-05-01T10:00:00Z","type":"DateTime"}}"#,
+            r#"{"@type":"@json","@value":{"t":{"@value":"2024-05-01T10:00:00Z","type":"DateTime"}}}"#,
+        ),
     ] {
         let value = parse(literal).unwrap();
-        assert!(value.is_object(), "{literal}");
-        assert_eq!(value.to_string(), literal);
+        assert_eq!(value, Value::JsonLiteral(raw(held)), "{literal}");
+        assert_eq!(value.to_string(), written);
     }
 }
 
 /// The Core `@context` maps these terms to `@json` and takes absolute precedence (clause 5.5.7), so what such a member
-/// holds is a JSON literal, which compaction writes bare (JSON-LD 1.1 API section 6.3.2 step 8).
+/// holds is a JSON literal, which compaction writes bare (JSON-LD 1.1 API sections 6.1.2 step 7 and 6.3.2 step 7).
 #[test]
 fn a_member_a_core_term_maps_to_json_holds_a_value_object_as_written_at_any_depth() {
     for term in ["json", "previousJson", "problemDetails", "contextSourceExtras"] {
@@ -417,25 +564,9 @@ fn a_member_a_core_term_maps_to_json_holds_a_value_object_as_written_at_any_dept
         let Some(Value::Object(members)) = items.first() else {
             panic!("expected an object")
         };
-        assert!(members[term].is_object(), "{term}");
+        assert_eq!(members[term], Value::JsonLiteral(raw(held)), "{term}");
         assert_eq!(members["b"], Value::from("x"), "{term}");
     }
-}
-
-#[test]
-fn verbatim_json_keeps_a_value_object_holding_a_string_as_written_at_any_depth() {
-    let verbatim = |json: &str| Value::from_verbatim_json(json.parse::<Json>().unwrap()).unwrap();
-    for json in [
-        r#"{"@value":"x"}"#,
-        r#"{"@value":"x","@language":"fr"}"#,
-        r#"[{"a":{"@value":"x","@direction":"rtl"}}]"#,
-    ] {
-        let value = verbatim(json);
-        assert_eq!(value.to_string(), json);
-        assert_ne!(value, parse(json).unwrap(), "{json}");
-    }
-    assert_eq!(verbatim(r#"{"@type":"@json","@value":null}"#), Value::JsonNull);
-    assert!(verbatim(r#"{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}"#).is_typed());
 }
 
 #[test]

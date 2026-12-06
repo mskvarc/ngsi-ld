@@ -384,10 +384,16 @@ mod core_string_documents;
 
 /// Property values written as JSON-LD value objects, the plain string and the language-tagged string, at any depth and
 /// in every reader of a Value, the NGSI-LD Null among them, in entities, notifications, temporal evolutions,
-/// registrations, stored contexts and pages.
+/// registrations and pages.
 #[cfg(test)]
 #[path = "binding/value_objects.rs"]
 mod value_objects;
+
+/// JSON literals in Property values and in every other reader of a Value, written with their value object or bare,
+/// and the members beside the `@context` of a local context document, each kept as the JSON written.
+#[cfg(test)]
+#[path = "binding/json_literals.rs"]
+mod json_literals;
 
 /// Retrieves the entity `id` in `format`, as complete entities, with no other parameter.
 fn retrieve_entity<F>(id: &EntityId, format: F) -> RetrieveEntity<'_, F> {

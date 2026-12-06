@@ -6,7 +6,7 @@ use http::header;
 use iri_rs::iri;
 use ngsi_ld::{
     http::{UpdateOutcome, operation::InstanceSelection},
-    model::{Attribute, AttributeKind, AttributeMembers, AttributeName, DatasetId, EntityId, InstanceDeletion, Property, Value},
+    model::{Attribute, AttributeKind, AttributeMembers, AttributeName, DatasetId, EntityId, InstanceDeletion, Property, RawJson, Value},
 };
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -54,7 +54,7 @@ async fn update_attribute_sends_a_fragment_with_a_payload_given_as_a_patch() {
 async fn update_attribute_sends_the_json_null_literal_as_a_property_value() {
     let server = server_expecting(json!({"type": "Property", "value": {"@type": "@json", "@value": null}})).await;
     let speed: AttributeName = "speed".parse().unwrap();
-    let patch = Attribute::from(Property::builder(Value::JsonNull).build().unwrap()).into_patch();
+    let patch = Attribute::from(Property::builder(Value::JsonLiteral(RawJson::null())).build().unwrap()).into_patch();
     let outcome = client(&server.uri())
         .entities()
         .update_attribute(&vehicle_id(), &speed, patch)

@@ -41,8 +41,12 @@ impl InvalidJson {
 
 /// A JSON value kept verbatim, with its member order and number spelling.
 ///
-/// The crate keeps this way the `json` of a `JsonProperty` (NGSI-LD clause 4.5.24), which is never expanded, the values
-/// of the foreign members of a geometry (IETF RFC 7946 section 6.1), and inline `@context` objects.
+/// The crate keeps this way the JSON no JSON-LD processor interprets: the `json` and `previousJson` of a
+/// `JsonProperty` (NGSI-LD clause 4.5.24), what a JSON literal in a [`Value`](crate::model::Value) holds (clause 4.5.0,
+/// W3C JSON-LD 1.1 section 4.2.2), the members beside `@context` in a local context document, which clause 5.13.2.3
+/// has the broker discard, the `contextSourceExtras` of a context source, and the `extraInfo` a broker reports about
+/// a stored `@context`. It keeps the same way the values of the foreign members of a geometry (IETF RFC 7946 section
+/// 6.1) and inline `@context` objects.
 ///
 /// ```
 /// use ngsi_ld::model::RawJson;
@@ -64,6 +68,26 @@ impl InvalidJson {
 pub struct RawJson(Json);
 
 impl RawJson {
+    /// The JSON `null`, which the JSON null literal holds, `{"@type": "@json", "@value": null}` (NGSI-LD clauses 4.5.0
+    /// and 5.2.1).
+    ///
+    /// ```
+    /// use ngsi_ld::model::{RawJson, Value};
+    ///
+    /// let null = Value::JsonLiteral(RawJson::null());
+    /// assert!(null.is_json_null());
+    /// assert_eq!(null.to_string(), r#"{"@type":"@json","@value":null}"#);
+    /// ```
+    #[must_use]
+    pub const fn null() -> RawJson {
+        RawJson(Json::Null)
+    }
+
+    /// Whether the value is the JSON `null`.
+    pub(crate) const fn is_null(&self) -> bool {
+        matches!(self.0, Json::Null)
+    }
+
     /// The JSON array of `items`, in order: the body of a query, whose items are documents rendered on their own.
     ///
     /// ```
@@ -98,7 +122,15 @@ impl RawJson {
     /// Whether the value is the NGSI-LD Null, the `json` of a deleted `JsonProperty` in a notification (clauses
     /// 4.5.0 and 5.8.6).
     pub(crate) fn is_ngsi_ld_null(&self) -> bool {
-        self.0.as_str() == Some(NGSI_LD_NULL.as_str())
+        is_null_text(&self.0)
+    }
+
+    /// Whether the value, as the right-hand side of an object member of a Property value, is a use of the NGSI-LD Null
+    /// that clause 5.5.4 refuses in a request: the URI as a string, or an object member at any depth, through objects
+    /// and arrays, whose value is that string. A string in an array is no member value, and a member name equal to the
+    /// URI is no value; searched on a stack that grows with the depth.
+    pub(crate) fn holds_null_as_member_value(&self) -> bool {
+        is_null_text(&self.0) || holds_null_member(&self.0)
     }
 
     /// Whether the value is the NGSI-LD Null or holds it anywhere, in an array or as a member of an object, searched
@@ -137,6 +169,21 @@ fn copy(json: &Json) -> Json {
         Json::Array(items) => Json::Array(items.iter().map(copy).collect()),
         Json::Object(object) => Json::Object(object.iter().map(|entry| (entry.key.clone(), copy(&entry.value))).collect()),
         scalar @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_)) => scalar.clone(),
+    })
+}
+
+/// Whether `json` is the NGSI-LD Null as a JSON string.
+fn is_null_text(json: &Json) -> bool {
+    json.as_str() == Some(NGSI_LD_NULL.as_str())
+}
+
+/// Whether `json` holds, at any depth through objects and arrays, an object member whose value is the NGSI-LD Null as
+/// a JSON string, each level on a stack that grows with the depth (see [`grow`]).
+fn holds_null_member(json: &Json) -> bool {
+    grow(|| match json {
+        Json::Array(items) => items.iter().any(holds_null_member),
+        Json::Object(object) => object.iter().any(|entry| is_null_text(&entry.value) || holds_null_member(&entry.value)),
+        Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) => false,
     })
 }
 

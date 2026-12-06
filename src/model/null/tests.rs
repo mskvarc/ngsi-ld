@@ -1,3 +1,5 @@
+#[cfg(feature = "http")]
+use crate::model::null::holds_null;
 use crate::model::{
     Attribute,
     AttributeKind,
@@ -11,7 +13,7 @@ use crate::model::{
     SimplifiedValue,
     Value,
     VocabTerm,
-    null::{NGSI_LD_NULL, check_language_map, check_object, check_object_list, check_value, check_value_list, check_vocab, is_plain_null},
+    null::{NGSI_LD_NULL, check_language_map, check_object, check_object_list, check_value, check_value_list, check_vocab, is_null_value, is_plain_null},
 };
 use jstrict::Value as Json;
 use pretty_assertions::assert_eq;
@@ -58,6 +60,72 @@ fn a_tagged_string_holding_the_text_of_the_null_is_no_null() {
         assert_eq!(check_value(&value(tagged)), Ok(()), "{tagged}");
         assert_eq!(check_value(&value(&format!(r#"{{"a":{tagged}}}"#))), Ok(()), "{tagged}");
         assert_eq!(check_value_list(&[value(tagged)]), Ok(()), "{tagged}");
+    }
+}
+
+/// Each Property value written with a JSON literal, and the verdict of clause 5.5.4 on it: the Null as the value of a
+/// member of an object that is the Property value, at any depth through objects and arrays, is refused, wherever the
+/// JSON comes from. A string in an array and a member name are no member value.
+const JSON_LITERAL_VERDICTS: [(&str, Result<(), NullMember>); 12] = [
+    (r#"{"@type":"@json","@value":"urn:ngsi-ld:null"}"#, Err(NullMember::ValueMember)),
+    (r#"{"@type":"@json","@value":{"a":"urn:ngsi-ld:null"}}"#, Err(NullMember::ValueMember)),
+    (r#"{"@type":"@json","@value":{"a":[{"b":"urn:ngsi-ld:null"}]}}"#, Err(NullMember::ValueMember)),
+    (r#"{"@type":"@json","@value":["urn:ngsi-ld:null"]}"#, Ok(())),
+    (r#"{"@type":"@json","@value":{"urn:ngsi-ld:null":1}}"#, Ok(())),
+    (r#"{"@type":"@json","@value":{"a":null}}"#, Ok(())),
+    (r#"{"@type":"@json","@value":null}"#, Ok(())),
+    (r#"{"json":"urn:ngsi-ld:null"}"#, Err(NullMember::ValueMember)),
+    (r#"{"json":{"a":"urn:ngsi-ld:null"}}"#, Err(NullMember::ValueMember)),
+    (r#"{"json":["urn:ngsi-ld:null"]}"#, Ok(())),
+    (r#"{"@type":"@json","@value":"urn:ngsi-ld:null","@index":"i"}"#, Err(NullMember::ValueMember)),
+    (r#"{"a":[{"@type":"@json","@value":{"b":"urn:ngsi-ld:null"}}]}"#, Err(NullMember::ValueMember)),
+];
+
+/// A literal is no Null as a whole, since the Property value is the Null only as the bare URI (clause 5.5.4), but what
+/// it holds is checked as the member it is written as.
+#[test]
+fn a_json_literal_holding_the_null_as_a_member_value_is_refused_and_is_no_null_itself() {
+    for (json, verdict) in JSON_LITERAL_VERDICTS {
+        let read = value(json);
+        assert_eq!(check_value(&read), verdict, "{json}");
+        assert!(!is_null_value(&read), "{json}");
+    }
+}
+
+/// A plain tree of `json`, which holds no JSON literal: the object, array and string of each level. A scalar that is
+/// not a string stands for itself as a number, which no check reads.
+fn plain(json: &Json) -> Value {
+    match json {
+        Json::Object(object) => Value::Object(object.iter().map(|entry| (entry.key.as_str().to_owned(), plain(&entry.value))).collect()),
+        Json::Array(items) => Value::Array(items.iter().map(plain).collect()),
+        Json::String(text) => Value::from(text.as_str()),
+        Json::Null | Json::Boolean(_) | Json::Number(_) => Value::from(0),
+    }
+}
+
+/// A value built and a value read from the same JSON text get the same verdict, whether the JSON is a literal or
+/// objects and arrays.
+#[test]
+fn a_json_literal_gets_the_verdict_of_the_plain_objects_and_arrays_of_the_same_json() {
+    for (json, verdict) in JSON_LITERAL_VERDICTS {
+        let tree = plain(&json.parse::<Json>().unwrap());
+        assert_eq!(check_value(&tree), verdict, "{json}");
+    }
+}
+
+/// ETSI TS 104 175 clause 10.2.6.4 refuses a value only fragment that holds the NGSI-LD Null anywhere, the `json` of a
+/// `JsonProperty` included, so a JSON literal is searched as that `json` is.
+#[cfg(feature = "http")]
+#[test]
+fn a_value_only_fragment_finds_the_null_inside_a_json_literal_as_inside_raw_json() {
+    for (literal, held) in [
+        (r#"{"@type":"@json","@value":"urn:ngsi-ld:null"}"#, true),
+        (r#"{"@type":"@json","@value":{"a":["urn:ngsi-ld:null"]}}"#, true),
+        (r#"{"json":{"a":"urn:ngsi-ld:null"}}"#, true),
+        (r#"{"@type":"@json","@value":{"urn:ngsi-ld:null":1}}"#, false),
+        (r#"{"@type":"@json","@value":null}"#, false),
+    ] {
+        assert_eq!(holds_null(&value(literal)), held, "{literal}");
     }
 }
 

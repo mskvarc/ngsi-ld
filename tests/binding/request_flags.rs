@@ -42,7 +42,7 @@ use ngsi_ld::{
             TemporalSelection,
         },
     },
-    model::{Context, ContextId, EntityId, Value},
+    model::{Context, ContextId, EntityId, RawJson},
     query::{
         EntityMapReturn,
         Locality,
@@ -130,13 +130,18 @@ fn delete_context_may_state_reload_false() {
 fn add_context_sends_the_members_beside_the_context_in_order() {
     let context = Context::from(IriRefBuf::new("https://example.org/context.jsonld").unwrap());
     let members = IndexMap::from([
-        ("note".parse().unwrap(), Value::from("discarded")),
-        ("extra".parse().unwrap(), Value::from([1, 2])),
+        ("note".parse().unwrap(), r#""discarded""#.parse::<RawJson>().unwrap()),
+        ("extra".parse().unwrap(), "[1,2]".parse().unwrap()),
+        ("reviewed".parse().unwrap(), RawJson::null()),
+        (
+            "when".parse().unwrap(),
+            r#"{"type":"DateTime","@value":"2024-05-01T10:00:00Z"}"#.parse().unwrap(),
+        ),
     ]);
     let request = built(&AddContext::builder().context(&context).extra_members(&members).build());
     assert_eq!(
-        json(request.body()),
-        json(br#"{"@context":"https://example.org/context.jsonld","note":"discarded","extra":[1,2]}"#)
+        request.body().as_ref(),
+        br#"{"@context":"https://example.org/context.jsonld","note":"discarded","extra":[1,2],"reviewed":null,"when":{"type":"DateTime","@value":"2024-05-01T10:00:00Z"}}"#
     );
     let none = built(&AddContext::builder().context(&context).build());
     assert_eq!(json(none.body()), json(br#"{"@context":"https://example.org/context.jsonld"}"#));

@@ -16,7 +16,7 @@ use ngsi_ld::{
         headers::NgsiLdEntityMap,
         operation::{ArgumentError, ContextDeletion, EntityMapRequest, RepresentationSpelling, RepresentationToken, SummaryDetails, SystemAttributes},
     },
-    model::{Context, ContextId, EntityId, Value, evolution::AggregationMethod},
+    model::{Context, ContextId, EntityId, RawJson, Value, evolution::AggregationMethod},
     query::temporal_query::{self, TemporalProperty},
     registration::{CSourceRegistration, RegistrationInfo},
 };
@@ -254,7 +254,7 @@ async fn add_context_sends_the_members_beside_the_context() {
         .and(path("/ngsi-ld/v1/jsonldContexts"))
         .and(header(&header::CONTENT_TYPE, "application/ld+json"))
         .and(body_json(
-            json!({"@context": "https://example.org/context.jsonld", "note": "discarded", "n": 1}),
+            json!({"@context": "https://example.org/context.jsonld", "note": "discarded", "n": 1, "reviewed": null}),
         ))
         .respond_with(ResponseTemplate::new(201).insert_header(&header::LOCATION, "/ngsi-ld/v1/jsonldContexts/urn:ngsi-ld:context:c1"))
         .expect(1)
@@ -265,8 +265,9 @@ async fn add_context_sends_the_members_beside_the_context() {
         .contexts()
         .add(&context)
         .extra_members(&IndexMap::from([
-            ("note".parse().unwrap(), Value::from("discarded")),
-            ("n".parse().unwrap(), Value::from(1)),
+            ("note".parse().unwrap(), r#""discarded""#.parse::<RawJson>().unwrap()),
+            ("n".parse().unwrap(), "1".parse().unwrap()),
+            ("reviewed".parse().unwrap(), RawJson::null()),
         ]))
         .send()
         .await

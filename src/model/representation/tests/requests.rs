@@ -18,6 +18,7 @@ use crate::model::{
     NullMember,
     Output,
     ProblemKind,
+    RawJson,
     Representation,
     Value,
     representation::write::{write_entity, write_fragment},
@@ -259,6 +260,10 @@ fn a_request_holds_the_json_null_literal_as_a_property_value_in_both_forms() {
         (Lossless::Concise, Representation::Concise, literal.to_owned()),
     ] {
         let entity = request_with(&attribute, form).unwrap();
+        let Some(Attribute::Property(x)) = entity.attribute(&"x".parse().unwrap()).map(Instances::first) else {
+            panic!("x is not a Property");
+        };
+        assert!(x.value().is_json_null());
         let text = entity.render(representation).to_string();
         assert!(text.contains(literal), "{text}");
         assert_eq!(Entity::<Input>::parse(&text, form).unwrap(), entity);
@@ -270,7 +275,7 @@ fn a_property_built_with_the_json_null_literal_writes_it_and_reads_it_back() {
     let entity = Entity::builder()
         .id(iri!("urn:ngsi-ld:T:1"))
         .entity_type("T")
-        .property("x", Value::JsonNull)
+        .property("x", Value::JsonLiteral(RawJson::null()))
         .build()
         .unwrap();
     let normalized = r#"{"id":"urn:ngsi-ld:T:1","type":"T","x":{"type":"Property","value":{"@type":"@json","@value":null}}}"#;
@@ -290,8 +295,8 @@ fn a_response_entity_holds_the_json_null_literal_spelled_with_the_term_type() {
 }
 
 #[test]
-fn a_property_value_holding_a_non_null_json_literal_reads_as_an_object_in_both_forms() {
-    let literal = r#"{"@type":"@json","@value":{"a":1,"b":[true]}}"#;
+fn a_property_value_holding_a_non_null_json_literal_reads_as_the_literal_in_both_forms() {
+    let literal = r#"{"@type":"@json","@value":{"a":1,"b":[true,null]}}"#;
     for (form, representation, attribute) in [
         (
             Lossless::Normalized,
@@ -304,7 +309,7 @@ fn a_property_value_holding_a_non_null_json_literal_reads_as_an_object_in_both_f
         let Some(Attribute::Property(x)) = entity.attribute(&"x".parse().unwrap()).map(Instances::first) else {
             panic!("x is not a Property");
         };
-        assert!(x.value().is_object());
+        assert_eq!(x.value(), &Value::JsonLiteral(r#"{"a":1,"b":[true,null]}"#.parse().unwrap()));
         assert_eq!(x.value().to_string(), literal);
         let text = entity.render(representation).to_string();
         assert!(text.contains(literal), "{text}");
@@ -312,38 +317,36 @@ fn a_property_value_holding_a_non_null_json_literal_reads_as_an_object_in_both_f
     }
 }
 
+/// Clause 4.4 lets a response write `@type` as the Core term `type`; a Property value is written with the keyword.
 #[test]
-fn a_response_property_value_holding_a_non_null_json_literal_spelled_with_the_term_type_is_written_as_received() {
-    let text = concat!(
-        r#"{"id":"urn:ngsi-ld:T:1","type":"T","#,
-        r#""x":{"type":"Property","value":{"@value":{"a":1},"type":"@json"}}}"#
+fn a_response_property_value_holding_a_non_null_json_literal_spelled_with_the_term_type_is_written_with_the_keyword() {
+    let entity = |value: &str| format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{{"type":"Property","value":{value}}}}}"#);
+    let read = Entity::<Output>::parse(&entity(r#"{"@value":{"a":null},"type":"@json"}"#), Lossless::Normalized).unwrap();
+    assert_eq!(
+        read.render(Representation::Normalized).to_string(),
+        entity(r#"{"@type":"@json","@value":{"a":null}}"#)
     );
-    let entity = Entity::<Output>::parse(text, Lossless::Normalized).unwrap();
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
 }
 
 #[test]
-fn a_response_property_value_holding_a_json_literal_under_an_expanded_term_is_an_object_read_by_path() {
-    for literal in [
-        r#"{"@value":{"a":1,"b":[true]},"type":"@json"}"#,
-        r#"{"@type":"@json","@value":{"a":1,"b":[true]}}"#,
-    ] {
-        let text = format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{{"type":"Property","value":{{"https://example.org/settings":{literal}}}}}}}"#);
-        let entity = Entity::<Output>::parse(&text, Lossless::Normalized).unwrap();
+fn a_response_property_value_holding_a_json_literal_under_an_expanded_term_holds_the_literal_under_that_member() {
+    let document =
+        |literal: &str| format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{{"type":"Property","value":{{"https://example.org/settings":{literal}}}}}}}"#);
+    let canonical = r#"{"@type":"@json","@value":{"a":1,"b":[true,null]}}"#;
+    for literal in [r#"{"@value":{"a":1,"b":[true,null]},"type":"@json"}"#, canonical] {
+        let entity = Entity::<Output>::parse(&document(literal), Lossless::Normalized).unwrap();
         let Some(Attribute::Property(x)) = entity.attribute(&"x".parse().unwrap()).map(Instances::first) else {
             panic!("x is not a Property");
         };
         let Value::Object(members) = x.value() else {
             panic!("the value of x is not an object: {}", x.value());
         };
-        let Some(Value::Object(held)) = members.get("https://example.org/settings") else {
-            panic!("the value of x holds no literal under the expanded term: {}", x.value());
-        };
-        let Some(Value::Object(content)) = held.get("@value") else {
-            panic!("the literal holds no object under @value: {}", x.value());
-        };
-        assert_eq!(content.get("a"), Some(&Value::from(1)));
-        assert_eq!(entity.render(Representation::Normalized).to_string(), text);
+        assert_eq!(
+            members.get("https://example.org/settings"),
+            Some(&Value::JsonLiteral(r#"{"a":1,"b":[true,null]}"#.parse().unwrap())),
+            "{literal}"
+        );
+        assert_eq!(entity.render(Representation::Normalized).to_string(), document(canonical));
     }
 }
 

@@ -61,7 +61,14 @@ fn a_retrieved_registration_writes_its_properties_before_the_members_only_a_brok
 
 #[test]
 fn a_member_only_a_broker_writes_or_an_invalid_name_is_no_property_of_a_request() {
-    for member in [r#""status":"ok""#, r#""createdAt":"2024-04-01T10:00:00Z""#, r#""1x":1"#, r#""a-b":1"#] {
+    for member in [
+        r#""status":"ok""#,
+        r#""createdAt":"2024-04-01T10:00:00Z""#,
+        r#""1x":1"#,
+        r#""a-b":1"#,
+        r#""problemDetails":{"a":1}"#,
+        r#""contextSourceExtras":1"#,
+    ] {
         let error = read_error::<Input>(&registration_text(member));
         assert!(matches!(error.kind, ReadErrorKind::Member(_)), "{error}");
         assert_eq!(error.path.to_string(), "", "{error}");
@@ -95,7 +102,17 @@ fn a_property_name_is_an_attribute_name_no_registration_member_has() {
             "{member}"
         );
     }
-    for reserved in ["id", "type", "@context", "createdAt", "scope", "datasetId"] {
+    for reserved in [
+        "id",
+        "type",
+        "@context",
+        "createdAt",
+        "scope",
+        "datasetId",
+        "json",
+        "problemDetails",
+        "contextSourceExtras",
+    ] {
         assert!(
             matches!(
                 reserved.parse::<ContextSourcePropertyName>(),
