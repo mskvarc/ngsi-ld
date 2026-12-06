@@ -83,6 +83,19 @@ fn mc_03_a_member_under_a_core_term_with_no_type_mapping_is_deleted_by_the_null_
 }
 
 #[test]
+fn mc_03_a_member_holding_a_value_is_deleted_by_the_bare_null_and_by_the_value_object_with_no_tag() {
+    let tagged: Json = r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#.parse().unwrap();
+    let indexed: Json = r#"{"@value":"urn:ngsi-ld:null","@index":"i"}"#.parse().unwrap();
+    for null in [bare_null(), value_object_null()] {
+        assert_eq!(change(null.clone(), NullShape::Plain), MemberChange::Delete, "{null}");
+    }
+    for kept in [tagged, indexed, array([bare_null()]), Json::from("speed")] {
+        assert_eq!(change(kept.clone(), NullShape::Plain), MemberChange::Set(kept.clone()), "{kept}");
+    }
+    assert_eq!(MemberChange::<u8>::Delete.write(NullShape::Plain, |_| None), Some(bare_null()));
+}
+
+#[test]
 fn mc_03_a_member_whose_term_has_a_type_mapping_takes_only_the_bare_null() {
     assert_eq!(change(value_object_null(), NullShape::Bare), MemberChange::Set(value_object_null()));
     assert_eq!(

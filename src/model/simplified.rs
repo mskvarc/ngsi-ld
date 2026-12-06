@@ -42,7 +42,7 @@ use crate::model::{
         value,
     },
     representation::{
-        member::{core_attribute_value, entity_id, identifying},
+        member::{compacted_attribute_value, entity_id, identifying},
         write::{write_context, write_identity},
     },
 };
@@ -316,10 +316,11 @@ impl SimplifiedValue {
         }
     }
 
-    /// Reads an instance of the attribute `name` written bare: a geometry is a geometry, anything else is a value.
+    /// Reads an instance of the attribute `name` written bare: a geometry is a geometry, its string written as a plain
+    /// value object included (see [`Geometry::from_plain_json`]), and anything else is a value.
     fn from_bare(json: Json, name: &AttributeName) -> Result<Self, DocumentError> {
-        let json = core_attribute_value(name, json);
-        if let Ok(geometry) = Geometry::from_json(&json) {
+        let json = compacted_attribute_value(name, json);
+        if let Ok(geometry) = Geometry::from_plain_json(&json) {
             return Ok(Self::Geometry(geometry));
         }
         value(json).map(Self::Value)

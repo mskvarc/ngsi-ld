@@ -17,6 +17,7 @@ use crate::model::{
     Property,
     RawJson,
     Relationship,
+    TaggedString,
     Value,
     VocabProperty,
     VocabTerm,
@@ -74,6 +75,20 @@ fn a_property_whose_value_looks_like_a_geometry_keeps_its_type_in_concise_form()
     assert_eq!(normalized, r#"{"type":"Property","value":{"type":"Point","coordinates":[8,40]}}"#);
     assert_eq!(concise, normalized);
     assert!(Attribute::<Output>::parse(&concise, Lossless::Concise).unwrap().is_property());
+}
+
+/// The concise reader takes a geometry written as a string, a value object holding it included, for a `GeoProperty`
+/// when no `type` names the kind (clauses 4.7.2 and 5.2.5), so the writer keeps the `type` of a Property holding one.
+#[test]
+fn a_property_whose_text_is_a_geometry_keeps_its_type_in_concise_form_with_or_without_a_language() {
+    let point = r#"{"type":"Point","coordinates":[1,2]}"#;
+    for value in [Value::from(point), Value::from(TaggedString::new(point, "en".parse().unwrap()))] {
+        let (normalized, concise) = both(Property::builder(value.clone()).observed_at(observed()).build().unwrap());
+        assert_eq!(concise, normalized);
+        let read = Attribute::<Output>::parse(&concise, Lossless::Concise).unwrap();
+        assert!(read.is_property(), "{concise}");
+        assert_eq!(read.render(Lossless::Concise).to_string(), concise);
+    }
 }
 
 #[test]

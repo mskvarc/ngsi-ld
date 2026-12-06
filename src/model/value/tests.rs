@@ -1,4 +1,4 @@
-use crate::model::{CoreDatatype, Datatype, DateTime, NotFinite, Number, NumberError, TypedValue, Value, ValueError, VocabTerm};
+use crate::model::{BaseDirection, CoreDatatype, Datatype, DateTime, NotFinite, Number, NumberError, TaggedString, TypedValue, Value, ValueError, VocabTerm};
 use indexmap::IndexMap;
 use jstrict::Value as Json;
 use pretty_assertions::assert_eq;
@@ -351,6 +351,91 @@ fn a_value_object_spelled_with_the_term_type_keeps_the_refusals_of_the_keyword()
     assert!(matches!(parse(r#"{"type":"@json","@value":null,"other":1}"#), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"type":"Other","@value":null}"#), Err(ValueError::Null)));
     assert!(matches!(parse(r#"{"type":"@json","@type":"@json","@value":null}"#), Err(ValueError::Null)));
+}
+
+/// JSON-LD 1.1 API section 6.3.2 steps 4, 5 and 10: compaction under a default language or base direction writes a
+/// string as a value object, at any depth of a Property value.
+#[test]
+fn a_value_object_holding_a_string_is_the_string_or_the_tagged_string_at_any_depth() {
+    let french = || Value::from(TaggedString::new("y", "fr".parse().unwrap()));
+    for (json, expected, written) in [
+        (r#"{"@value":"x"}"#, Value::from("x"), r#""x""#),
+        (r#"{"@value":"y","@language":"fr"}"#, french(), r#"{"@value":"y","@language":"fr"}"#),
+        (r#"[{"@value":"x"}]"#, Value::from(vec!["x"]), r#"["x"]"#),
+        (
+            r#"{"a":{"@value":"x"},"b":[{"@value":"y","@language":"fr"}]}"#,
+            Value::from(IndexMap::from([
+                ("a".to_owned(), Value::from("x")),
+                ("b".to_owned(), Value::Array(vec![french()])),
+            ])),
+            r#"{"a":"x","b":[{"@value":"y","@language":"fr"}]}"#,
+        ),
+    ] {
+        let value = parse(json).unwrap();
+        assert_eq!(value, expected, "{json}");
+        assert_eq!(value.to_string(), written);
+    }
+}
+
+#[test]
+fn a_string_with_a_base_direction_is_a_tagged_string() {
+    let value = parse(r#"{"@direction":"rtl","@value":"x"}"#).unwrap();
+    assert_eq!(value, Value::from(TaggedString::directed("x", BaseDirection::Rtl)));
+    assert_eq!(value.to_string(), r#"{"@value":"x","@direction":"rtl"}"#);
+    assert_eq!(
+        format!("{value:?}"),
+        r#"TaggedString(TaggedString { text: "x", language: None, direction: Some(Rtl) })"#
+    );
+}
+
+/// What a JSON literal holds is neither expanded nor compacted (JSON-LD 1.1 API sections 5.1.2 step 13.4.7.1 and
+/// 6.3.2 step 8).
+#[test]
+fn a_json_literal_holds_value_objects_as_written() {
+    for literal in [
+        r#"{"@type":"@json","@value":{"a":{"@value":"x"}}}"#,
+        r#"{"@value":[{"@value":"x","@language":"fr"}],"type":"@json"}"#,
+    ] {
+        let value = parse(literal).unwrap();
+        assert!(value.is_object(), "{literal}");
+        assert_eq!(value.to_string(), literal);
+    }
+}
+
+/// The Core `@context` maps these terms to `@json` and takes absolute precedence (clause 5.5.7), so what such a member
+/// holds is a JSON literal, which compaction writes bare (JSON-LD 1.1 API section 6.3.2 step 8).
+#[test]
+fn a_member_a_core_term_maps_to_json_holds_a_value_object_as_written_at_any_depth() {
+    for term in ["json", "previousJson", "problemDetails", "contextSourceExtras"] {
+        let held = r#"{"@value":"w","@language":"fr"}"#;
+        let value = parse(&format!(r#"{{"a":[{{"{term}":{held},"b":{{"@value":"x"}}}}]}}"#)).unwrap();
+        assert_eq!(value.to_string(), format!(r#"{{"a":[{{"{term}":{held},"b":"x"}}]}}"#));
+        let Value::Object(outer) = &value else { panic!("expected an object") };
+        let Some(Value::Array(items)) = outer.get("a") else {
+            panic!("expected an array")
+        };
+        let Some(Value::Object(members)) = items.first() else {
+            panic!("expected an object")
+        };
+        assert!(members[term].is_object(), "{term}");
+        assert_eq!(members["b"], Value::from("x"), "{term}");
+    }
+}
+
+#[test]
+fn verbatim_json_keeps_a_value_object_holding_a_string_as_written_at_any_depth() {
+    let verbatim = |json: &str| Value::from_verbatim_json(json.parse::<Json>().unwrap()).unwrap();
+    for json in [
+        r#"{"@value":"x"}"#,
+        r#"{"@value":"x","@language":"fr"}"#,
+        r#"[{"a":{"@value":"x","@direction":"rtl"}}]"#,
+    ] {
+        let value = verbatim(json);
+        assert_eq!(value.to_string(), json);
+        assert_ne!(value, parse(json).unwrap(), "{json}");
+    }
+    assert_eq!(verbatim(r#"{"@type":"@json","@value":null}"#), Value::JsonNull);
+    assert!(verbatim(r#"{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}"#).is_typed());
 }
 
 #[test]

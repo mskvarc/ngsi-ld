@@ -5,11 +5,10 @@
 //! sets a default language or base direction, JSON-LD Value Compaction writes a string under a Core term with no type
 //! mapping as `{"@value": ...}`, with any language or direction it is stored with (JSON-LD 1.1 API section 6.3.2). Each
 //! such member, `unitCode`, `scope`, the `value` of a `GeoProperty` and the NGSI-LD Null among them, reads as the
-//! bare string does and is written back bare. A member whose Core term has a type mapping refuses a value object, and
-//! a Property value holding one reads as the object written.
+//! bare string does and is written back bare. A member whose Core term has a type mapping refuses a value object.
 
 use crate::{
-    fixtures::{context, response},
+    fixtures::{attribute, attribute_name, context, entity, entity_text, notification, response},
     query_vehicles,
 };
 use cefact_units::UnitCode;
@@ -18,9 +17,7 @@ use ngsi_ld::{
     model::{
         Attribute,
         AttributeFragment,
-        AttributeName,
         Change,
-        DocumentError,
         DocumentErrorKind,
         Entity,
         EntityFragment,
@@ -91,41 +88,6 @@ pub(crate) const POINT: &str = r#""{\"type\":\"Point\",\"coordinates\":[1,2]}""#
 /// A vehicle holding `member`.
 pub(crate) fn vehicle(member: &str) -> String {
     format!(r#"{{"id":"urn:ngsi-ld:Vehicle:B9211","type":"Vehicle",{member}}}"#)
-}
-
-/// A notification whose `data` is `entity`.
-fn notification(entity: &str) -> String {
-    format!(
-        r#"{{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{entity}]}}"#
-    )
-}
-
-/// Reads a vehicle in `form`.
-fn entity(form: Lossless) -> impl Fn(&str) -> Result<Entity<Output>, DocumentError> {
-    move |text| Entity::<Output>::parse(text, form)
-}
-
-/// The representation of `form`.
-const fn representation(form: Lossless) -> Representation {
-    match form {
-        Lossless::Normalized => Representation::Normalized,
-        Lossless::Concise => Representation::Concise,
-    }
-}
-
-/// Writes an entity in the representation of `form`.
-fn entity_text(form: Lossless) -> impl Fn(&Entity<Output>) -> String {
-    move |entity| entity.render(representation(form)).to_string()
-}
-
-/// The attribute name `name`.
-fn attribute_name(name: &str) -> AttributeName {
-    name.parse().unwrap()
-}
-
-/// The attribute `name` of `entity`.
-fn attribute<'e>(entity: &'e Entity<Output>, name: &str) -> &'e Attribute<Output> {
-    entity.attribute(&name.parse().unwrap()).unwrap().first()
 }
 
 /// The unit code `CEL`.
@@ -303,17 +265,6 @@ fn a_deleted_core_geometry_attribute_reads_the_null_in_either_spelling_in_each_r
     }
 }
 
-/// An attribute under a user term is read as written: a value object there is no NGSI-LD Null.
-#[test]
-fn a_value_object_under_a_user_attribute_term_is_no_null() {
-    let member = r#""spot":{"@value":"urn:ngsi-ld:null"}"#;
-    assert!(Entity::<Output>::parse(&vehicle(member), Lossless::Normalized).is_err());
-    let read = SimplifiedEntity::parse(&vehicle(member)).unwrap();
-    let spot = read.attributes.get(&attribute_name("spot")).unwrap();
-    assert!(matches!(spot, SimplifiedValue::Value(value) if value.is_object()));
-    assert!(!spot.is_deleted());
-}
-
 #[test]
 fn a_fragment_deletes_unit_code_and_scope_with_the_null_in_either_spelling() {
     let read = reads_as_bare(
@@ -374,17 +325,6 @@ fn a_member_whose_term_has_a_type_mapping_refuses_a_value_object() {
     assert!(not_a_string(&observed, "observedAt"));
     let dataset = vehicle(r#""speed":{"type":"Property","value":80,"datasetId":{"@value":"urn:ngsi-ld:dataset:gps"}}"#);
     assert!(not_a_string(&dataset, "datasetId"));
-}
-
-#[test]
-fn a_property_value_written_as_a_value_object_reads_as_the_object_written() {
-    let text = vehicle(r#""brandName":{"type":"Property","value":{"@value":"Mercedes"}}"#);
-    let read = Entity::<Output>::parse(&text, Lossless::Normalized).unwrap();
-    let Attribute::Property(brand) = attribute(&read, "brandName") else {
-        panic!("expected a Property")
-    };
-    assert!(brand.value().is_object());
-    assert_eq!(read.render(Representation::Normalized).to_string(), text);
 }
 
 /// A vehicle carrying a unit code, a scope and a geometry string as value objects, and the same vehicle with bare

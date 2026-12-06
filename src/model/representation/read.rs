@@ -23,7 +23,7 @@ use crate::model::{
     nesting::grow,
     reader::{attribute_name, context, core_scopes, date_time, duplicate, entity_types, object, once},
     representation::{
-        member::{core_attribute_value, entity_id, identifying},
+        member::{compacted_attribute_value, entity_id, identifying},
         read::{
             concise::read_concise,
             direction::{ReadDirection, ReadEntityDirection},
@@ -89,7 +89,7 @@ pub(crate) fn read_attribute_member<D: ReadDirection>(attributes: &mut Attribute
     if attributes.get(&name).is_some() {
         return Err(duplicate(member));
     }
-    let value = core_attribute_value(&name, value);
+    let value = compacted_attribute_value(&name, value);
     let instances = grow(|| read_instances::<D>(value, form)).map_err(|error| error.within(member))?;
     attributes
         .set(name, instances)

@@ -7,7 +7,7 @@ use crate::model::{
 };
 use crate::model::{
     MemberProblem,
-    null::{NGSI_LD_NULL, is_core_null},
+    null::{NGSI_LD_NULL, is_core_null, is_plain_null},
 };
 use jstrict::Value as Json;
 
@@ -71,11 +71,16 @@ impl<T> MemberChange<T> {
 /// A member that holds strings under a Core term with no type mapping may also receive the URI as a JSON-LD value
 /// object, which JSON-LD compaction writes for it under a default language or base direction (see
 /// [`core_string`](crate::model::reader::core_string)); the Null of such a member takes [`NullShape::Core`] or
-/// [`NullShape::CoreList`]. Every shape is written with the bare URI.
+/// [`NullShape::CoreList`]. A member that holds an NGSI-LD Value, which may be a string among other JSON, takes
+/// [`NullShape::Plain`]. Every shape is written with the bare URI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NullShape {
     /// `"urn:ngsi-ld:null"`.
     Bare,
+    /// `"urn:ngsi-ld:null"`, or a value object holding it with neither a language nor a base direction, which an NGSI-LD
+    /// Value reads as that string (see [`Value`](crate::model::Value)). A value object with a tag is a tagged string,
+    /// and no URI.
+    Plain,
     /// `["urn:ngsi-ld:null"]`.
     List,
     /// `"urn:ngsi-ld:null"`, or a value object holding it.
@@ -89,7 +94,7 @@ impl NullShape {
     pub(crate) fn to_json(self) -> Json {
         let null = Json::from(NGSI_LD_NULL.as_str());
         match self {
-            Self::Bare | Self::Core => null,
+            Self::Bare | Self::Plain | Self::Core => null,
             Self::List | Self::CoreList => Json::Array([null].into_iter().collect()),
         }
     }
@@ -98,6 +103,7 @@ impl NullShape {
     fn holds(self, json: &Json) -> bool {
         match self {
             Self::Bare => is_bare_null(json),
+            Self::Plain => is_plain_null(json),
             Self::List => holds_only(json, is_bare_null),
             Self::Core => is_core_null(json),
             Self::CoreList => holds_only(json, is_core_null),

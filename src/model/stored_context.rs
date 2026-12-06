@@ -11,7 +11,7 @@ use crate::model::{
     RawJson,
     Value,
     keyword::CONTEXT,
-    reader::{context, count, date_time, duplicate, identifier, object, once, parse_json, required, token, unexpected, url, value, within},
+    reader::{context, count, date_time, duplicate, identifier, object, once, parse_json, required, token, unexpected, url, verbatim_value, within},
 };
 use indexmap::IndexMap;
 use jstrict::{Object, Value as Json, object::Entry};
@@ -247,8 +247,9 @@ fn unless_null<T>(value: Json, read: impl FnOnce(Json) -> Result<T, DocumentErro
 /// @context sends and Serve @context answers with.
 ///
 /// Beside the `@context` member, the object may carry other members, which clause 5.13.2.3 has the broker discard:
-/// a stored context is the `@context` subtree alone. They are kept in order, by name, as NGSI-LD Values (clause
-/// 3.1), so a document carrying them round-trips.
+/// a stored context is the `@context` subtree alone. They are kept in order, by name, as [`Value`]s, so a document
+/// carrying them round-trips. The document is stored and served uncompacted (clauses 5.13.2.4 and 5.13.4.4), so a
+/// JSON-LD value object holding a string among them, such as `{"@value": "x"}`, is kept as written.
 ///
 /// ```
 /// use ngsi_ld::model::{Context, LocalContext};
@@ -317,7 +318,7 @@ impl LocalContext {
                 Err(_) if key == CONTEXT => once(&mut local, key, within(key, context(member))?)?,
                 Err(_) => return Err(unexpected(key)),
                 Ok(name) => {
-                    let value = within(key, value(member))?;
+                    let value = within(key, verbatim_value(member))?;
                     if extra_members.insert(name, value).is_some() {
                         return Err(duplicate(key));
                     }

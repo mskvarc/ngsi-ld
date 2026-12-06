@@ -11,7 +11,7 @@ use crate::model::{
     SimplifiedValue,
     Value,
     VocabTerm,
-    null::{NGSI_LD_NULL, check_language_map, check_object, check_object_list, check_value, check_value_list, check_vocab},
+    null::{NGSI_LD_NULL, check_language_map, check_object, check_object_list, check_value, check_value_list, check_vocab, is_plain_null},
 };
 use jstrict::Value as Json;
 use pretty_assertions::assert_eq;
@@ -36,6 +36,42 @@ fn a_value_that_is_the_null_or_holds_it_as_a_member_at_any_depth_is_refused() {
 fn a_value_holding_the_null_outside_an_object_member_is_kept() {
     assert_eq!(check_value(&value(r#"["urn:ngsi-ld:null"]"#)), Ok(()));
     assert_eq!(check_value(&Value::from("urn:ngsi-ld:other")), Ok(()));
+}
+
+#[test]
+fn the_null_written_as_a_value_object_with_no_tag_is_the_null_at_any_depth() {
+    assert_eq!(check_value(&value(r#"{"@value":"urn:ngsi-ld:null"}"#)), Err(NullMember::Value));
+    assert_eq!(
+        check_value(&value(r#"{"a":[{"b":{"@value":"urn:ngsi-ld:null"}}]}"#)),
+        Err(NullMember::ValueMember)
+    );
+    assert_eq!(check_value_list(&[value(r#"{"@value":"urn:ngsi-ld:null"}"#)]), Err(NullMember::ValueList));
+}
+
+/// The NGSI-LD Null is a URI (clause 4.5.0), and a string that carries a language or a base direction is no URI.
+#[test]
+fn a_tagged_string_holding_the_text_of_the_null_is_no_null() {
+    for tagged in [
+        r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#,
+        r#"{"@value":"urn:ngsi-ld:null","@direction":"ltr"}"#,
+    ] {
+        assert_eq!(check_value(&value(tagged)), Ok(()), "{tagged}");
+        assert_eq!(check_value(&value(&format!(r#"{{"a":{tagged}}}"#))), Ok(()), "{tagged}");
+        assert_eq!(check_value_list(&[value(tagged)]), Ok(()), "{tagged}");
+    }
+}
+
+#[test]
+fn the_plain_null_of_json_is_the_bare_uri_or_a_value_object_with_no_tag() {
+    for (text, null) in [
+        (r#""urn:ngsi-ld:null""#, true),
+        (r#"{"@value":"urn:ngsi-ld:null"}"#, true),
+        (r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#, false),
+        (r#"{"@value":"urn:ngsi-ld:null","@index":"i"}"#, false),
+        (r#"["urn:ngsi-ld:null"]"#, false),
+    ] {
+        assert_eq!(is_plain_null(&text.parse::<Json>().unwrap()), null, "{text}");
+    }
 }
 
 #[test]

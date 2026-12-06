@@ -206,8 +206,9 @@ fn property_change(
     json: Json,
 ) -> Result<(), DocumentError<ReadErrorKind<Problem>>> {
     let name = key.parse::<ContextSourcePropertyName>().map_err(|_| unexpected(key))?;
-    // A Context Source Property takes any value, a string among them, so the URI on its own deletes it.
-    let change = within(key, read_change(json, NullShape::Bare, value))?;
+    // A Context Source Property takes any value, a string among them, so the URI on its own deletes it, as a value
+    // object holding it with no tag does.
+    let change = within(key, read_change(json, NullShape::Plain, value))?;
     if properties.insert(name, change).is_some() {
         return Err(duplicate(key));
     }

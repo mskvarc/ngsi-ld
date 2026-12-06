@@ -2,8 +2,8 @@
 //!
 //! Clause 4.5.0 encodes a deletion as `"urn:ngsi-ld:null"` wherever a URI string is a valid JSON value, as an
 //! array holding that single string where an array is required, and as `{"@none": "urn:ngsi-ld:null"}` for a
-//! language map. Under a Core term with no type mapping, JSON-LD compaction may write that string as a value
-//! object, which is the Null too. Clause 5.5.4 makes a request that uses it anywhere but in a fragment a
+//! language map. Under a term with no type mapping, JSON-LD compaction may write that string as a value object,
+//! which is the Null too. Clause 5.5.4 makes a request that uses it anywhere but in a fragment a
 //! `BadRequestData`: as a first-level member value, as the `value` of a Property, the `object` of a Relationship or
 //! the `languageMap` of a `LanguageProperty`, and as the value of a member of a JSON object that is a Property value.
 //! Clauses 4.5.20.2, 4.5.21.2 and 4.5.22.2 give the shapes of the other kinds.
@@ -25,6 +25,7 @@ use crate::model::{
     evolution::TemporalValues,
     nesting::grow,
     reader::core_text,
+    value::string_object::plain_text,
 };
 use indexmap::IndexMap;
 use iri_rs::{Iri, iri};
@@ -92,11 +93,19 @@ pub(crate) fn is_core_null(json: &Json) -> bool {
     core_text(json).is_some_and(is_null)
 }
 
-/// Whether a value is the NGSI-LD Null.
+/// Whether `json` is the NGSI-LD Null as a string reads in an NGSI-LD Value: the URI as a JSON string, or a JSON-LD
+/// value object holding it with neither a language nor a base direction, which is the plain string (see
+/// [`plain_text`]).
+pub(crate) fn is_plain_null(json: &Json) -> bool {
+    plain_text(json).is_some_and(is_null)
+}
+
+/// Whether a value is the NGSI-LD Null. A [`Value::TaggedString`] is not, whatever its text: the Null is a URI
+/// (clause 4.5.0), and a string that carries a language or a base direction is no URI.
 pub(crate) fn is_null_value(value: &Value) -> bool {
     match value {
         Value::Text(text) => is_null(text),
-        Value::Boolean(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) | Value::Typed(_) | Value::JsonNull => false,
+        Value::Boolean(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
     }
 }
 
@@ -111,7 +120,7 @@ fn nested_object_holds_null(value: &Value) -> bool {
     grow(|| match value {
         Value::Object(members) => object_holds_null(members),
         Value::Array(items) => items.iter().any(nested_object_holds_null),
-        Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Typed(_) | Value::JsonNull => false,
+        Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
     })
 }
 
@@ -123,7 +132,7 @@ pub(crate) fn holds_null(value: &Value) -> bool {
         Value::Text(text) => is_null(text),
         Value::Array(items) => items.iter().any(holds_null),
         Value::Object(members) => members.values().any(holds_null),
-        Value::Boolean(_) | Value::Number(_) | Value::Typed(_) | Value::JsonNull => false,
+        Value::Boolean(_) | Value::Number(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull => false,
     })
 }
 
@@ -146,7 +155,14 @@ pub(crate) fn check_value(value: &Value) -> Result<(), NullMember> {
     }
     match value {
         Value::Object(members) if object_holds_null(members) => Err(NullMember::ValueMember),
-        Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Array(_) | Value::Object(_) | Value::Typed(_) | Value::JsonNull => Ok(()),
+        Value::Boolean(_)
+        | Value::Number(_)
+        | Value::Text(_)
+        | Value::Array(_)
+        | Value::Object(_)
+        | Value::Typed(_)
+        | Value::TaggedString(_)
+        | Value::JsonNull => Ok(()),
     }
 }
 
@@ -255,9 +271,9 @@ pub(crate) fn is_null_payload<D: Direction>(attribute: &Attribute<D>) -> bool {
 pub(crate) fn is_null_simplified(value: &SimplifiedValue) -> bool {
     match value {
         SimplifiedValue::Value(Value::Array(items)) => check_value_list(items).is_err(),
-        SimplifiedValue::Value(value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::JsonNull)) => {
-            is_null_value(value)
-        }
+        SimplifiedValue::Value(
+            value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull),
+        ) => is_null_value(value),
         SimplifiedValue::LanguageMap(map) => check_language_map(map).is_err(),
         SimplifiedValue::Vocab(vocab) => check_vocab(vocab).is_err(),
         SimplifiedValue::Json(json) => json.is_ngsi_ld_null(),
@@ -296,9 +312,9 @@ pub(crate) fn check_temporal_values(values: &TemporalValues) -> Result<(), NullM
 pub(crate) fn check_simplified(value: &SimplifiedValue) -> Result<(), NullMember> {
     match value {
         SimplifiedValue::Value(value @ Value::Array(items)) => check_value(value).and_then(|()| check_value_list(items)),
-        SimplifiedValue::Value(value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::JsonNull)) => {
-            check_value(value)
-        }
+        SimplifiedValue::Value(
+            value @ (Value::Boolean(_) | Value::Number(_) | Value::Text(_) | Value::Object(_) | Value::Typed(_) | Value::TaggedString(_) | Value::JsonNull),
+        ) => check_value(value),
         SimplifiedValue::LanguageMap(map) => check_language_map(map),
         SimplifiedValue::Vocab(vocab) => check_vocab(vocab),
         SimplifiedValue::Dataset(instances) => instances.values().try_for_each(check_simplified),

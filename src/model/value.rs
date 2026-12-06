@@ -1,10 +1,20 @@
-//! The NGSI-LD Value (NGSI-LD clause 3.1): the JSON data a Property holds.
+//! The NGSI-LD Value (NGSI-LD clause 3.1): the data a Property holds.
 //!
-//! Clause 3.1 defines a Value as JSON (RFC 8259) minus `null`, which clauses 4.5.0 and 5.2.1 exclude because JSON-LD
-//! expansion drops it. The same clauses give the JSON literal `{"@type": "@json", "@value": null}` for a value that
-//! must be `null`, which [`Value::JsonNull`] models. Clause C.6 additionally writes typed values (a `Date` or
-//! `DateTime` Property value) as JSON-LD value objects, `{"@type": "DateTime", "@value": "2018-12-04T12:00:00Z"}`,
-//! which this type models explicitly.
+//! Clause 3.1 defines a Value as a JSON value, a JSON-LD typed value or a JSON-LD structured value, a language-tagged
+//! string among them. Any JSON (RFC 8259) is a Value but `null`, which clauses 4.5.0 and 5.2.1 exclude because JSON-LD
+//! expansion drops it; the same clauses give the JSON literal `{"@type": "@json", "@value": null}` for a value that
+//! must be `null`, which [`Value::JsonNull`] models. Clause C.6 writes typed values (a `Date` or `DateTime` Property
+//! value) as JSON-LD value objects, `{"@type": "DateTime", "@value": "2018-12-04T12:00:00Z"}`, which [`Value::Typed`]
+//! models.
+//!
+//! A broker compacts what it answers against the `@context` of the request (clause 5.5.7). The Core `@context` gives
+//! `value` no type mapping, so under a user `@context` with a default language or base direction, JSON-LD Value
+//! Compaction writes a string as a value object (JSON-LD 1.1 API section 6.3.2, steps 4, 5 and 10): `{"@value": "x"}`
+//! for a string stored with neither, which is the string `"x"`, and with its `@language` or `@direction` beside the
+//! `@value` for a string stored with one, which [`Value::TaggedString`] models. A Property value that is a JSON object
+//! is a node object, whose members are compacted the same way, as are the items of an array, at any depth. A member
+//! named by a term the Core `@context` maps to `@json`, such as `json`, holds a JSON literal, which compaction writes
+//! bare, so a value object holding a string inside it is kept as written.
 
 use crate::model::{
     CoreDatatype,
@@ -12,18 +22,23 @@ use crate::model::{
     DateTime,
     NotFinite,
     Number,
+    TaggedString,
     Time,
     TypedValue,
     keyword::{JSON, TYPE, TYPE_TERM, VALUE},
     nesting::grow,
+    value::{json_term::is_json_literal_term, string_object::StringObject},
 };
 use indexmap::IndexMap;
 use jstrict::{Object, Print, Value as Json, object::Entry};
 use std::fmt::{self, Display};
 
+mod json_term;
 pub(super) mod number;
 pub(super) mod patch;
 pub(crate) mod positive_number;
+pub(crate) mod string_object;
+pub(super) mod tagged_string;
 pub(super) mod typed_value;
 mod walk;
 
@@ -47,7 +62,7 @@ pub enum ValueError {
 /// `Value` with `From`; floating-point numbers, which may be NaN, go through [`Number::try_from`].
 ///
 /// ```
-/// use ngsi_ld::model::{DateTime, Value};
+/// use ngsi_ld::model::{DateTime, TaggedString, Value};
 ///
 /// assert_eq!(Value::from("Mercedes"), Value::Text("Mercedes".to_owned()));
 /// assert_eq!(
@@ -59,12 +74,17 @@ pub enum ValueError {
 ///     Value::from(observed).to_string(),
 ///     r#"{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}"#
 /// );
+/// assert_eq!(
+///     Value::from(TaggedString::new("Ninja", "en".parse()?)).to_string(),
+///     r#"{"@value":"Ninja","@language":"en"}"#
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 ///
-/// The enum is exhaustive, so a caller matches it without a wildcard: RFC 8259 closes the JSON types, and the JSON
-/// null literal (clause 4.5.0) and the typed values (clause C.6) are the only JSON-LD value objects the specification
-/// gives a Value. A form a later version of the specification adds is a new variant, and a breaking change.
+/// The enum is exhaustive, so a caller matches it without a wildcard: RFC 8259 closes the JSON types, and beside them a
+/// Value is one of three JSON-LD value objects, the typed value and the language-tagged string of clause 3.1 and the
+/// JSON null literal of clause 4.5.0. A form a later version of the specification adds is a new variant, and a
+/// breaking change.
 ///
 /// A value nests as deep as the document that carries it, so cloning, comparing, debug-printing and dropping it run
 /// on a stack that grows with the depth. Because the type implements `Drop`, a caller takes a member out of an
@@ -78,13 +98,21 @@ pub enum Value {
     /// A number.
     #[from(Number)]
     Number(Number),
-    /// A string.
+    /// A string. A value object holding a string with neither a language nor a base direction, `{"@value": "x"}`, is
+    /// this string, and is written as the bare string.
     #[from(String, &str)]
     Text(String),
     /// An ordered array.
     #[from(skip)]
     Array(Vec<Value>),
     /// An object. Member names are free-form user data, so they are plain strings; their order is kept.
+    ///
+    /// An object holding `@value` that none of the other variants models is read as the object written: one whose
+    /// `@value` is not a string and which holds no `@type`, such as `{"@value": 5}`, one with any member besides
+    /// `@value`, `@language` and `@direction`, such as `@index`, and one whose `@language` is no well-formed language
+    /// tag or whose `@direction` is neither `ltr` nor `rtl`. Value Compaction writes a value object whose `@value` is
+    /// not a string as that bare value (JSON-LD 1.1 API section 6.3.2, step 9), so `{"@value": 5}` is no form a broker
+    /// answers with.
     #[from(IndexMap<String, Value>)]
     Object(IndexMap<String, Value>),
     /// A JSON-LD typed value, `{"@type": ..., "@value": ...}` (clause C.6). It is also read with the term `type` in
@@ -96,9 +124,18 @@ pub enum Value {
     /// (RDF 1.1 Concepts section 3.3), and no clause has a broker refuse one.
     #[from(TypedValue)]
     Typed(TypedValue),
+    /// A language-tagged string (clause 3.1), `{"@value": ..., "@language": ...}`, which may also carry a base
+    /// direction, `@direction`, or carry one alone (W3C JSON-LD 1.1 section 4.2.4.1). It is read from a value object in
+    /// any member order and written with `@value` first.
+    #[from(TaggedString)]
+    TaggedString(TaggedString),
     /// The JSON null literal, `{"@type": "@json", "@value": null}` (clauses 4.5.0 and 5.2.1). A bare `null` is not a
     /// Value, since JSON-LD expansion drops it; a JSON literal is not expanded, so this one is kept. Like a typed value,
     /// it is also read with the term `type`, `{"type": "@json", "@value": null}`, and always written with `@type`.
+    ///
+    /// Any other JSON literal is read as the [`Value::Object`] of its two members, a value object holding a string
+    /// inside its `@value` kept as written: JSON-LD neither expands nor compacts what a JSON literal holds (JSON-LD 1.1
+    /// API sections 5.1.2 step 13.4.7.1 and 6.3.2 step 8), so a value object inside it is data.
     #[from(skip)]
     JsonNull,
 }
@@ -154,40 +191,96 @@ impl TryFrom<f64> for Value {
     }
 }
 
+/// What the JSON a value is read from went through, which decides how a value object holding a string reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Syntax {
+    /// Compacted JSON-LD, the representation the API uses (clause 4.5.0): a value object holding a string is the
+    /// string or the tagged string Value Compaction writes it for.
+    Compacted,
+    /// JSON no JSON-LD processor compacts, such as what a JSON literal holds: a value object holding a string is data,
+    /// read as the object written.
+    Verbatim,
+}
+
 impl Value {
-    /// Reads a value from a JSON tree.
+    /// Reads a value of a compacted JSON-LD document: the `value` of a Property and every other member that holds an
+    /// NGSI-LD Value.
     ///
     /// # Errors
     ///
     /// Returns [`ValueError`] when the tree contains `null` or an object repeats a member.
-    ///
-    /// Every level of nesting passes through here, so each one is read on a stack that grows with the depth (see
-    /// [`grow`]).
     pub(crate) fn from_json(json: Json) -> Result<Self, ValueError> {
+        Self::read(json, Syntax::Compacted)
+    }
+
+    /// Reads JSON a document carries as written, never compacted, such as a member beside the `@context` of a stored
+    /// context: a value object holding a string is read as the object written. The JSON null literal and a typed value
+    /// are read as [`Value::from_json`] reads them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ValueError`] when the tree contains `null` or an object repeats a member.
+    pub(crate) fn from_verbatim_json(json: Json) -> Result<Self, ValueError> {
+        Self::read(json, Syntax::Verbatim)
+    }
+
+    /// Reads a value in `syntax`. Every level of nesting passes through here, so each one is read on a stack that grows
+    /// with the depth (see [`grow`]).
+    fn read(json: Json, syntax: Syntax) -> Result<Self, ValueError> {
         grow(|| match json {
             Json::Null => Err(ValueError::Null),
             Json::Boolean(boolean) => Ok(Self::Boolean(boolean)),
             Json::Number(number) => Ok(Self::Number(Number::from_json(number))),
             Json::String(text) => Ok(Self::Text(text.into_string())),
-            Json::Array(items) => items.into_iter().map(Self::from_json).collect::<Result<_, _>>().map(Self::Array),
-            Json::Object(object) => Self::from_json_object(object),
+            Json::Array(items) => items
+                .into_iter()
+                .map(|item| Self::read(item, syntax))
+                .collect::<Result<_, _>>()
+                .map(Self::Array),
+            Json::Object(object) => Self::from_json_object(object, syntax),
         })
     }
 
-    /// Reads an object, recognising the JSON null literal and a JSON-LD typed value; any other object, an ill-typed
-    /// value object among them, is read member by member as written.
-    fn from_json_object(object: Object) -> Result<Self, ValueError> {
+    /// Reads an object, recognising the JSON null literal, a JSON-LD typed value and, in compacted JSON-LD, a value
+    /// object holding a string; any other object, an ill-typed value object among them, is read member by member as
+    /// written.
+    fn from_json_object(object: Object, syntax: Syntax) -> Result<Self, ValueError> {
         if let Some((datatype, literal)) = value_object_members(&object) {
-            if datatype.as_str() == Some(JSON) && matches!(literal, Json::Null) {
-                return Ok(Self::JsonNull);
+            if datatype.as_str() == Some(JSON) {
+                return match literal {
+                    Json::Null => Ok(Self::JsonNull),
+                    Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_) | Json::Object(_) => Self::members(object, Syntax::Verbatim),
+                };
             }
             if let Some(typed) = TypedValue::from_members(datatype, literal) {
                 return Ok(Self::Typed(typed));
             }
         }
+        if syntax == Syntax::Compacted
+            && let Some(string) = StringObject::read(&object)
+            && let Some(value) = Self::from_string_object(string)
+        {
+            return Ok(value);
+        }
+        Self::members(object, syntax)
+    }
+
+    /// The value a value object holding a string is: the plain string when it carries neither a language nor a base
+    /// direction, the tagged string otherwise; `None` when its language is no well-formed tag.
+    fn from_string_object(string: StringObject<'_>) -> Option<Self> {
+        match string.plain() {
+            Some(text) => Some(Self::Text(text.to_owned())),
+            None => TaggedString::from_object(string).map(Self::TaggedString),
+        }
+    }
+
+    /// Reads the members of an object one by one, each in `syntax`, except one a Core term maps to `@json`, whose value
+    /// is a JSON literal and so is read as written (see [`is_json_literal_term`]).
+    fn members(object: Object, syntax: Syntax) -> Result<Self, ValueError> {
         let mut members = IndexMap::with_capacity(object.len());
         for Entry { key, value } in object {
-            if members.insert(key.into_string(), Self::from_json(value)?).is_some() {
+            let syntax = if is_json_literal_term(key.as_str()) { Syntax::Verbatim } else { syntax };
+            if members.insert(key.into_string(), Self::read(value, syntax)?).is_some() {
                 return Err(ValueError::DuplicateMember);
             }
         }
@@ -203,6 +296,7 @@ impl Value {
             Self::Array(items) => Json::Array(items.iter().map(Self::to_json).collect()),
             Self::Object(members) => Json::Object(members.iter().map(|(key, value)| (key.as_str().into(), value.to_json())).collect::<Object>()),
             Self::Typed(typed) => typed.to_json(),
+            Self::TaggedString(tagged) => tagged.to_json(),
             Self::JsonNull => json_null_literal(),
         })
     }

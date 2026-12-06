@@ -24,7 +24,7 @@ mod fixtures {
     use jstrict::Value as Json;
     use ngsi_ld::{
         http::{ContextDelivery, Endpoint, ResponseContext, headers::Link},
-        model::{Entity, EntityId, Input, Lossless, Output, Representation},
+        model::{Attribute, AttributeName, DocumentError, Entity, EntityId, Input, Lossless, Output, Representation},
     };
     use std::{fs, str};
     use url::Url;
@@ -92,6 +92,41 @@ mod fixtures {
 
     pub(crate) fn vehicle_id() -> EntityId {
         "urn:ngsi-ld:Vehicle:A4567".parse().unwrap()
+    }
+
+    /// A notification whose `data` is `entity`.
+    pub(crate) fn notification(entity: &str) -> String {
+        format!(
+            r#"{{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{entity}]}}"#
+        )
+    }
+
+    /// Reads an entity in `form`.
+    pub(crate) fn entity(form: Lossless) -> impl Fn(&str) -> Result<Entity<Output>, DocumentError> {
+        move |text| Entity::<Output>::parse(text, form)
+    }
+
+    /// The representation of `form`.
+    pub(crate) const fn representation(form: Lossless) -> Representation {
+        match form {
+            Lossless::Normalized => Representation::Normalized,
+            Lossless::Concise => Representation::Concise,
+        }
+    }
+
+    /// Writes an entity in the representation of `form`.
+    pub(crate) fn entity_text(form: Lossless) -> impl Fn(&Entity<Output>) -> String {
+        move |entity| entity.render(representation(form)).to_string()
+    }
+
+    /// The attribute name `name`.
+    pub(crate) fn attribute_name(name: &str) -> AttributeName {
+        name.parse().unwrap()
+    }
+
+    /// The first instance of the attribute `name` of `entity`.
+    pub(crate) fn attribute<'e>(entity: &'e Entity<Output>, name: &str) -> &'e Attribute<Output> {
+        entity.attribute(&name.parse().unwrap()).unwrap().first()
     }
 }
 
@@ -346,6 +381,13 @@ mod core_string_evolutions;
 #[cfg(test)]
 #[path = "binding/core_string_documents.rs"]
 mod core_string_documents;
+
+/// Property values written as JSON-LD value objects, the plain string and the language-tagged string, at any depth and
+/// in every reader of a Value, the NGSI-LD Null among them, in entities, notifications, temporal evolutions,
+/// registrations, stored contexts and pages.
+#[cfg(test)]
+#[path = "binding/value_objects.rs"]
+mod value_objects;
 
 /// Retrieves the entity `id` in `format`, as complete entities, with no other parameter.
 fn retrieve_entity<F>(id: &EntityId, format: F) -> RetrieveEntity<'_, F> {

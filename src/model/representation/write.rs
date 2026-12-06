@@ -217,9 +217,10 @@ fn needs_type_in_concise<D: Direction>(attribute: &Attribute<D>) -> bool {
 }
 
 /// Whether a concise Property keeps its `type`: one whose value is shaped like a geometry would otherwise be read
-/// as a `GeoProperty` (clause 5.2.5).
+/// as a `GeoProperty` (clause 5.2.5). The reader takes the geometry the way a `GeoProperty` does, so a geometry string
+/// that comes as a value object, a tagged string among them, is one as well.
 fn property_needs_type_in_concise<D: Direction>(property: &Property<D>) -> bool {
-    Geometry::from_json(&property.value.to_json()).is_ok()
+    Geometry::from_core_json(&property.value.to_json()).is_ok()
 }
 
 /// Writes the `value`, `valueType` and `unitCode` of a Property.

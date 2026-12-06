@@ -56,7 +56,8 @@
 //! # Values
 //!
 //! [`Value`], [`ValueError`], [`Number`], [`NumberError`], [`NotFinite`], [`PositiveNumber`], [`NotPositive`],
-//! [`TypedValue`], [`TypedValueError`], [`Datatype`], [`CoreDatatype`], [`ValuePatch`], [`ValueChange`],
+//! [`TypedValue`], [`TypedValueError`], [`Datatype`], [`CoreDatatype`], [`TaggedString`], [`BaseDirection`],
+//! [`ValuePatch`], [`ValueChange`],
 //! [`LanguageMap`], [`LanguageKey`], [`LanguageText`], [`LanguageTagInput`], [`LanguageTagError`],
 //! [`LanguageMapError`], [`DateTime`], [`Date`], [`Time`], [`TemporalError`], [`TemporalToken`], [`Duration`],
 //! [`DurationError`], [`KeyValuePair`], [`OneOrMany`], [`OneOrManyDraft`], [`EmptyList`], [`RawJson`], [`InvalidJson`].
@@ -187,6 +188,7 @@ pub use crate::model::{
         number::{NotFinite, Number, NumberError},
         patch::{ValueChange, ValuePatch},
         positive_number::{NotPositive, PositiveNumber},
+        tagged_string::{BaseDirection, TaggedString},
         typed_value::{CoreDatatype, Datatype, TypedValue, TypedValueError},
     },
 };

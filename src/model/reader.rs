@@ -27,8 +27,8 @@ use crate::model::{
     UriError,
     Value,
     geometry::Geometry,
-    keyword::{DIRECTION, LANGUAGE, VALUE},
     one_or_many::one_or_many_from_json,
+    value::string_object::StringObject,
     written_url::WrittenUrl,
 };
 use jstrict::{Object, Value as Json};
@@ -94,19 +94,12 @@ pub(crate) fn core_string<K: From<MemberError>>(json: Json, member: &'static str
     }
 }
 
-/// The text [`core_string`] reads from `json`: a JSON string, or the `@value` of a value object whose members are
-/// `@value`, holding a string, and optionally `@language` and `@direction`; `None` for anything else.
-///
-/// JSON-LD expansion takes any string as a language tag, warning only when it is not well-formed, and refuses a base
-/// direction other than `ltr` and `rtl` (JSON-LD 1.1 API section 5.1.2, steps 13.4.8 and 13.4.9), so a value object
-/// is read only with those. Compaction writes a value object with an `@type` whole, as a typed literal. It drops an
-/// `@index` under a term whose container includes `@index`, such as `entityMap` (sections 6.1.2 step 12.5 and 6.3.2
-/// step 10.1), so an `@index` it writes sits under a term with no such container and carries data a string member has
-/// no place for. Such an object, or one with any other member, is no string.
+/// The text [`core_string`] reads from `json`: a JSON string, or the `@value` of a JSON-LD value object holding a
+/// string, whatever language or base direction it carries (see [`StringObject::read`]); `None` for anything else.
 pub(crate) fn core_text(json: &Json) -> Option<&str> {
     match json {
         Json::String(text) => Some(text.as_str()),
-        Json::Object(object) => value_object_text(object),
+        Json::Object(object) => StringObject::read(object).map(|string| string.text),
         Json::Null | Json::Boolean(_) | Json::Number(_) | Json::Array(_) => None,
     }
 }
@@ -115,24 +108,12 @@ pub(crate) fn core_text(json: &Json) -> Option<&str> {
 /// value of a member whose Core term has no type mapping and which holds a string among other shapes.
 pub(crate) fn bare_core_string(json: Json) -> Json {
     match json {
-        Json::Object(object) => match value_object_text(&object).map(Json::from) {
+        Json::Object(object) => match StringObject::read(&object).map(|string| Json::from(string.text)) {
             Some(text) => text,
             None => Json::Object(object),
         },
         other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_)) => other,
     }
-}
-
-/// The `@value` of a value object [`core_text`] reads; `None` for any other object, such as one that repeats one of
-/// these members.
-fn value_object_text(object: &Object) -> Option<&str> {
-    let member = |name| object.get_unique(name).ok();
-    let text = member(VALUE)??.as_str()?;
-    let language = member(LANGUAGE)?;
-    let direction = member(DIRECTION)?;
-    let tagged = usize::from(language.is_some()) + usize::from(direction.is_some());
-    let well_formed = language.is_none_or(Json::is_string) && direction.is_none_or(|direction| matches!(direction.as_str(), Some("ltr" | "rtl")));
-    (well_formed && object.len() == 1 + tagged).then_some(text)
 }
 
 /// Reads a boolean member.
@@ -281,9 +262,16 @@ pub(crate) fn core_scopes<K: From<MemberError>>(json: Json) -> Result<OneOrMany<
     one_or_many(json, core_scope)
 }
 
-/// Reads an NGSI-LD Value (clause 3.1).
+/// Reads an NGSI-LD Value (clause 3.1) of a compacted JSON-LD document, where a string may come as a JSON-LD value
+/// object (see [`Value::from_json`]).
 pub(crate) fn value<K: From<MemberError>>(json: Json) -> Result<Value, DocumentError<K>> {
     Value::from_json(json).map_err(|source| error(MemberError::Value { source }))
+}
+
+/// Reads JSON a document carries as written, never compacted, as a [`Value`] that keeps a value object holding a
+/// string as the object written (see [`Value::from_verbatim_json`]).
+pub(crate) fn verbatim_value<K: From<MemberError>>(json: Json) -> Result<Value, DocumentError<K>> {
+    Value::from_verbatim_json(json).map_err(|source| error(MemberError::Value { source }))
 }
 
 /// Reads a `GeoJSON` geometry (clause 4.7.1) under a Core term with no type mapping, whose geometry written as a

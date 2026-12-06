@@ -18,6 +18,7 @@ use crate::model::{
         Shape,
     },
     reader::core_text,
+    value::string_object::plain_text,
 };
 use jstrict::{Object, Value as Json};
 
@@ -95,6 +96,13 @@ impl Geometry {
     /// the string a geometry is written as may also come as a JSON-LD value object (see [`core_text`]).
     pub(crate) fn from_core_json(json: &Json) -> Result<Self, GeometryError> {
         core_text(json).map_or_else(|| Self::from_object(json), Self::from_text)
+    }
+
+    /// Reads a geometry as [`Geometry::from_json`] reads it, where the string a geometry is written as may also come as
+    /// a JSON-LD value object with neither a language nor a base direction, which is that plain string (see
+    /// [`plain_text`]): the value of an attribute under a user term in the simplified representation.
+    pub(crate) fn from_plain_json(json: &Json) -> Result<Self, GeometryError> {
+        plain_text(json).map_or_else(|| Self::from_object(json), Self::from_text)
     }
 
     /// Reads a geometry object written as a string (clause 4.7.2).
