@@ -195,13 +195,13 @@ impl CreateEntityMap<'_> {
                 self.selection().push_query(&mut query);
                 self.linked_entities().push_query(&mut query);
                 assembly.push_query(&mut query);
-                push_lifetime_query(&mut query, self.lifetime);
+                push_lifetime_query(&mut query, self.lifetime.as_ref());
                 None
             }
             QueryMethod::Post => {
                 let members = assembly.query_members(self.linked_entities().query_members(self.selection().query_members()?));
                 Some(query_object(QueryMembers {
-                    entity_map_lifetime: self.lifetime.map(EntityMapLifetime::duration),
+                    entity_map_lifetime: self.lifetime.as_ref().map(EntityMapLifetime::duration),
                     ..members
                 }))
             }
@@ -222,7 +222,7 @@ pub(super) fn creation_parts(path: ResourcePath, query: QueryString, body: Optio
 }
 
 /// Adds `entityMapLifetime` to a query string.
-pub(super) fn push_lifetime_query(query: &mut QueryString, lifetime: Option<EntityMapLifetime>) {
+pub(super) fn push_lifetime_query(query: &mut QueryString, lifetime: Option<&EntityMapLifetime>) {
     query.push_some(QueryParameter::EntityMapLifetime, lifetime);
 }
 

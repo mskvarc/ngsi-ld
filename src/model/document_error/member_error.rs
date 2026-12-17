@@ -127,7 +127,7 @@ pub enum MemberError {
         #[source]
         source: GeometryError,
     },
-    /// A duration is not an ISO 8601 duration (clause 4.5.19.1).
+    /// A duration is not an ISO 8601 duration, or a number in it is out of range (clause 4.5.19.1).
     #[error("invalid duration")]
     Duration {
         /// Why.

@@ -8,7 +8,6 @@ use crate::{
     model::{Duration, DurationError},
     query::EntityMapReturn,
 };
-use jiff::Span;
 use std::str::FromStr;
 
 pub(super) mod create;
@@ -18,7 +17,7 @@ pub(super) mod retrieve;
 pub(super) mod update;
 
 /// Why a value is not an entity map lifetime.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum EntityMapLifetimeError {
     /// The value is not a duration.
@@ -55,14 +54,9 @@ pub struct EntityMapLifetime(Duration);
 
 impl EntityMapLifetime {
     /// Returns the duration, with its units as written.
-    pub(crate) const fn duration(self) -> Duration {
-        self.0
-    }
-
-    /// Returns the duration.
     #[must_use]
-    pub const fn span(self) -> Span {
-        self.0.span()
+    pub const fn duration(&self) -> &Duration {
+        &self.0
     }
 }
 
@@ -75,14 +69,6 @@ impl TryFrom<Duration> for EntityMapLifetime {
         } else {
             Ok(EntityMapLifetime(duration))
         }
-    }
-}
-
-impl TryFrom<Span> for EntityMapLifetime {
-    type Error = EntityMapLifetimeError;
-
-    fn try_from(span: Span) -> Result<Self, Self::Error> {
-        Self::try_from(Duration::try_from(span)?)
     }
 }
 
@@ -213,12 +199,11 @@ mod tests {
             operation::{EntityMapLifetime, EntityMapLifetimeError, EntityMapRequest, entity_selection::ResultAssembly},
             query_string::QueryString,
         },
-        model::DurationError,
+        model::{Duration, DurationError},
         query::{EntityMapReturn, EntitySplitting},
         snapshot::query_document::writer::{QueryMembers, query_object},
     };
     use iri_rs::IriRefBuf;
-    use jiff::ToSpan;
     use jstrict::{Print, Value as Json};
     use pretty_assertions::assert_eq;
 
@@ -227,24 +212,24 @@ mod tests {
         for text in ["PT1H", "P1D", "PT90M", "P1DT12H", "PT0.5S"] {
             assert_eq!(text.parse::<EntityMapLifetime>().unwrap().to_string(), text);
         }
-        assert_eq!(EntityMapLifetime::try_from(2.hours()).unwrap().to_string(), "PT2H");
+        let hours: Duration = "PT2H".parse().unwrap();
+        assert_eq!(EntityMapLifetime::try_from(hours).unwrap().duration(), &hours);
     }
 
     #[test]
     fn zero_negative_and_friendly_durations_are_rejected() {
-        assert!(matches!("PT0S".parse::<EntityMapLifetime>(), Err(EntityMapLifetimeError::NotPositive)));
-        assert!(matches!(
-            "-PT1H".parse::<EntityMapLifetime>(),
-            Err(EntityMapLifetimeError::Duration {
-                source: DurationError::Negative
-            })
-        ));
-        assert!(matches!(
-            "1 hour".parse::<EntityMapLifetime>(),
-            Err(EntityMapLifetimeError::Duration {
-                source: DurationError::Syntax { .. }
-            })
-        ));
+        assert_eq!("PT0S".parse::<EntityMapLifetime>(), Err(EntityMapLifetimeError::NotPositive));
+        for text in ["-PT1H", "1 hour"] {
+            assert!(
+                matches!(
+                    text.parse::<EntityMapLifetime>(),
+                    Err(EntityMapLifetimeError::Duration {
+                        source: DurationError::Syntax { .. }
+                    })
+                ),
+                "{text}"
+            );
+        }
     }
 
     /// The map at `/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1`.

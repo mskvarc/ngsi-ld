@@ -1857,6 +1857,7 @@ dependencies = [
  "serde_json",
  "stacker",
  "strum",
+ "tempora",
  "thiserror 2.0.21",
  "tokio",
  "trybuild",
@@ -2943,6 +2944,16 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tempora"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4b329435c3f08287c109b35a2be639bb5502c82c5d38d5edea1d5e9ffd4c0c7"
+dependencies = [
+ "itoa",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

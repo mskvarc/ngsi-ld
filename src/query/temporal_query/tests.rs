@@ -120,7 +120,7 @@ fn last_n_and_aggregation_are_written_after_the_times() {
         query.aggregation_methods().map(AggregationMethods::as_slice),
         Some([AggregationMethod::Max, AggregationMethod::Avg].as_slice())
     );
-    assert_eq!(query.aggregation_period().map(|period| period.to_string()), Some("PT4M".to_owned()));
+    assert_eq!(query.aggregation_period().map(ToString::to_string), Some("PT4M".to_owned()));
     assert_eq!(query.render().to_string(), AGGREGATED);
 }
 
@@ -238,6 +238,6 @@ fn a_built_query_takes_validated_members_without_the_builder() {
         r#"{"timerel":"after","timeAt":"2018-08-01T12:03:00Z","aggrPeriodDuration":"PT0S"}"#
     );
     let rebuilt = TemporalQueryBuilder::from(query).last_n(2).build().unwrap();
-    assert_eq!(rebuilt.aggregation_period(), Some(period));
+    assert_eq!(rebuilt.aggregation_period(), Some(&period));
     assert_eq!(rebuilt.last_n().map(NonZeroU64::get), Some(2));
 }

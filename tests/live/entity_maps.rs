@@ -3,7 +3,6 @@
 //! 6.35).
 
 use crate::broker::{client, create_fleet, remove_all, unique};
-use jiff::SignedDuration;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::{
@@ -15,6 +14,7 @@ use ngsi_ld::{
     registration::{EntityMap, EntityMapId},
 };
 use pretty_assertions::assert_eq;
+use std::time::Duration;
 
 /// Whether `map` holds every entity of `entities`.
 fn holds_all(map: &EntityMap, entities: &[Entity<Input>]) -> bool {
@@ -131,6 +131,6 @@ async fn the_broker_names_itself() {
     // its own URL followed by `)$%^&`.
     let identity = client.source_identity().send().await.unwrap();
     // The broker's clock (clause 4.8) may lag the test's a little.
-    let earliest = started.timestamp().checked_sub(SignedDuration::from_mins(5)).unwrap();
+    let earliest = started.timestamp().checked_sub(Duration::from_mins(5)).unwrap();
     assert!(identity.time_at.timestamp() >= earliest, "{identity:?}");
 }

@@ -149,7 +149,7 @@ fn with_options(
     time_property: Option<TemporalProperty>,
     last_n: Option<NonZeroU64>,
     methods: Option<&AggregationMethods>,
-    period: Option<Duration>,
+    period: Option<&Duration>,
 ) -> TemporalQuery {
     let mut query = query;
     if let Some(property) = time_property {
@@ -163,7 +163,7 @@ fn with_options(
         query = query.with_aggregation_methods(methods.clone());
     }
     if let Some(period) = period {
-        query = query.with_aggregation_period(period);
+        query = query.with_aggregation_period(*period);
     }
     query
 }

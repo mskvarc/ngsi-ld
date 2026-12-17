@@ -53,7 +53,7 @@ pub enum TemporalSelection<'a> {
         /// The aggregation methods (`aggrMethods`, clause 4.5.19).
         aggregation_methods: Option<&'a AggregationMethods>,
         /// The duration of each aggregation period (`aggrPeriodDuration`).
-        aggregation_period: Option<Duration>,
+        aggregation_period: Option<&'a Duration>,
     },
 }
 
@@ -87,7 +87,7 @@ impl<'a> TemporalSelection<'a> {
 
     /// Returns the duration of each aggregation period (`aggrPeriodDuration`).
     #[must_use]
-    pub const fn aggregation_period(self) -> Option<Duration> {
+    pub const fn aggregation_period(self) -> Option<&'a Duration> {
         match self {
             Self::Query(query) => query.aggregation_period(),
             Self::Unbounded { aggregation_period, .. } => aggregation_period,

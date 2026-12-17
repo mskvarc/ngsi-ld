@@ -64,7 +64,7 @@ pub(crate) struct QueryMembers<'a> {
     /// `entityMap`.
     pub(crate) entity_map: EntityMapReturn,
     /// `entityMapLifetime`.
-    pub(crate) entity_map_lifetime: Option<Duration>,
+    pub(crate) entity_map_lifetime: Option<&'a Duration>,
     /// `jsonKeys`.
     pub(crate) json_keys: &'a [AttributeName],
     /// `join`.
@@ -108,7 +108,7 @@ pub(crate) fn query_object(members: QueryMembers<'_>) -> Object {
     push(&mut object, "datasetId", members.dataset_ids.map(dataset_id_array));
     push(&mut object, "expandValues", name_string(members.expand_values));
     push(&mut object, "entityMap", members.entity_map.flag().map(Json::from));
-    push(&mut object, "entityMapLifetime", members.entity_map_lifetime.as_ref().map(printed));
+    push(&mut object, "entityMapLifetime", members.entity_map_lifetime.map(printed));
     push(&mut object, "jsonKeys", name_string(members.json_keys));
     push(&mut object, "join", members.join.map(|join| Json::from(<&str>::from(join))));
     push(&mut object, "joinLevel", members.join_level.map(|level| Json::from(level.get())));
@@ -136,7 +136,7 @@ impl<K: QueryKind> QueryDocument<K> {
             dataset_ids: self.dataset_ids.as_deref(),
             expand_values: &self.expand_values,
             entity_map: self.entity_map,
-            entity_map_lifetime: self.entity_map_lifetime,
+            entity_map_lifetime: self.entity_map_lifetime.as_ref(),
             json_keys: &self.json_keys,
             join: self.join,
             join_level: self.join_level,

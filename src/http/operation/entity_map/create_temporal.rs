@@ -179,7 +179,7 @@ impl CreateTemporalEntityMap<'_> {
                 self.selection().push_query(&mut query);
                 TemporalSelection::Query(self.temporal_q).push_query(&mut query);
                 assembly.push_query(&mut query);
-                push_lifetime_query(&mut query, self.lifetime);
+                push_lifetime_query(&mut query, self.lifetime.as_ref());
                 None
             }
             QueryMethod::Post => {
@@ -188,7 +188,7 @@ impl CreateTemporalEntityMap<'_> {
                     ..self.selection().query_members()?
                 };
                 Some(query_object(QueryMembers {
-                    entity_map_lifetime: self.lifetime.map(EntityMapLifetime::duration),
+                    entity_map_lifetime: self.lifetime.as_ref().map(EntityMapLifetime::duration),
                     ..assembly.query_members(members)
                 }))
             }

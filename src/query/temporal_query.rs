@@ -320,8 +320,8 @@ impl TemporalQuery {
 
     /// Returns the duration of each aggregation period (`aggrPeriodDuration`).
     #[must_use]
-    pub const fn aggregation_period(&self) -> Option<Duration> {
-        self.aggregation_period
+    pub const fn aggregation_period(&self) -> Option<&Duration> {
+        self.aggregation_period.as_ref()
     }
 }
 

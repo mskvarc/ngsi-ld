@@ -50,7 +50,7 @@ pub enum TemporalQueryMember {
 ///
 /// NGSI-LD clause 5.2.21 defines the object. A reader reports the error as a
 /// [`DocumentError<TemporalQueryError>`](DocumentError), whose `path` names the member at fault.
-// `DurationError` chains `jiff`'s error, which carries no equality, so neither can this error.
+// `MemberError` carries no `Clone` and no equality, so neither can this error.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum TemporalQueryError {

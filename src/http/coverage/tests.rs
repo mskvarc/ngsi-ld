@@ -80,18 +80,19 @@ fn a_backwards_query_continues_before_the_least_recent_instance_and_keeps_its_op
 #[test]
 fn an_unbounded_selection_continues_after_or_before_the_boundary_with_its_aggregation() {
     let methods: AggregationMethods = "max,avg".parse().unwrap();
+    let period = "PT1M".parse().unwrap();
     let forwards = TemporalSelection::Unbounded {
         time_property: None,
         last_n: None,
         aggregation_methods: Some(&methods),
-        aggregation_period: Some("PT1M".parse().unwrap()),
+        aggregation_period: Some(&period),
     };
     assert_eq!(
         partial("DateTime 2018-08-01T12:00:00Z-2018-08-01T12:05:00Z/*").following_query(forwards),
         Some(
             TemporalQuery::after(time(T5))
                 .with_aggregation_methods(methods.clone())
-                .with_aggregation_period("PT1M".parse().unwrap())
+                .with_aggregation_period(period)
         )
     );
     let backwards = TemporalSelection::Unbounded {

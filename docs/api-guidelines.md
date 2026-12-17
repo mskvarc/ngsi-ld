@@ -62,6 +62,7 @@ Adding a public item is a decision, not a side effect. An item is private or `pu
 | Language tag | `langtag::LangTagBuf` |
 | Media type | `mediatype::MediaType` |
 | Timestamp, date, time | the `model` temporal types, built on `jiff` |
+| Duration | `model::Duration`, built on `tempora` |
 | Unit code | `cefact_units::UnitCode` |
 | Entity id, entity type, attribute name, scope, dataset id, compact term | a validated newtype in `model` |
 

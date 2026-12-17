@@ -223,7 +223,10 @@ impl<'a> ResultAssembly<'a> {
             ordering: self.ordering,
             split_entities: self.split_entities,
             entity_map: self.entity_map.map_or(EntityMapReturn::Unspecified, |entity_map| entity_map.returned),
-            entity_map_lifetime: self.entity_map.and_then(|entity_map| entity_map.lifetime).map(EntityMapLifetime::duration),
+            entity_map_lifetime: self
+                .entity_map
+                .and_then(|entity_map| entity_map.lifetime.as_ref())
+                .map(EntityMapLifetime::duration),
             ..members
         }
     }

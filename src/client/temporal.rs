@@ -150,7 +150,7 @@ impl SelectionArguments {
                 time_property: self.time_property,
                 last_n,
                 aggregation_methods: self.aggregation_methods.as_ref(),
-                aggregation_period: self.aggregation_period,
+                aggregation_period: self.aggregation_period.as_ref(),
             }),
         }
     }
