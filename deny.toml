@@ -20,13 +20,16 @@ allow = ["CDLA-Permissive-2.0"]
 [advisories]
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
-# proc-macro-error is a build-time proc-macro reached only through langtag 1.1.0 -> str-newtype 2.0.0 -> str-newtype-derive;
-# no released langtag avoids it. Unmaintained, not vulnerable.
+# An unmaintained crate is reported wherever it sits in the graph, a transitive one too. cargo-deny 0.22 narrowed the
+# default to direct dependencies of the workspace.
+unmaintained = "all"
+# proc-macro-error is a build-time proc-macro reached only through langtag 1.1.0, by its str-newtype-derive and
+# static-automata-macros proc-macros; no released langtag avoids it. Unmaintained, not vulnerable.
 # chrono is unmaintained, not vulnerable. The temporal types are built on jiff; chrono stays supported through the
 # optional `chrono` feature, off by default, because so many crates use it. The optional `linked-data` feature also
 # reaches it through jsonld's xsd-rs.
 ignore = [
-    { id = "RUSTSEC-2024-0370", reason = "build-time only, via langtag -> str-newtype; no maintained langtag release avoids it" },
+    { id = "RUSTSEC-2024-0370", reason = "build-time only, via langtag's proc-macros; no maintained langtag release avoids it" },
     { id = "RUSTSEC-2026-0543", reason = "jiff is the default; chrono stays an optional interoperability feature, off by default, because it is so widely used" },
 ]
 
