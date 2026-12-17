@@ -83,7 +83,7 @@ fn a_property_whose_value_looks_like_a_geometry_keeps_its_type_in_concise_form()
 fn a_property_whose_text_is_a_geometry_keeps_its_type_in_concise_form_with_or_without_a_language() {
     let point = r#"{"type":"Point","coordinates":[1,2]}"#;
     for value in [Value::from(point), Value::from(TaggedString::new(point, "en".parse().unwrap()))] {
-        let (normalized, concise) = both(Property::builder(value.clone()).observed_at(observed()).build().unwrap());
+        let (normalized, concise) = both(Property::builder(value).observed_at(observed()).build().unwrap());
         assert_eq!(concise, normalized);
         let read = Attribute::<Output>::parse(&concise, Lossless::Concise).unwrap();
         assert!(read.is_property(), "{concise}");

@@ -423,7 +423,7 @@ fn create_reports_already_exists_and_bad_request_data() {
         let error = CreateSubscription { subscription: &vehicles() }
             .decode(&context(), response(status, &[], &body))
             .unwrap_err();
-        assert!(matches!(error, ResponseError::Problem { details, .. } if details.error_type == Some(error_type.clone())));
+        assert!(matches!(error, ResponseError::Problem { details, .. } if details.error_type == Some(error_type)));
     }
 }
 

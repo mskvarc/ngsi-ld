@@ -23,4 +23,4 @@ note: required by a bound in `Head::<'a, O>::new`
    |             ^^^^^^^^^^^^^ required by this bound in `Head::<'a, O>::new`
 ...
    |     pub const fn new(operation: &'a O) -> Head<'a, O> {
-   |                  --- required by a bound in this associated function
+   |

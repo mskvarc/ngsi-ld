@@ -23,4 +23,4 @@ note: required by a bound in `OnSnapshot::<'a, O>::new`
    |             ^^^^^^^^^^^^^^^^^ required by this bound in `OnSnapshot::<'a, O>::new`
 ...
    |     pub const fn new(snapshot: &'a SnapshotId, operation: &'a O) -> OnSnapshot<'a, O> {
-   |                  --- required by a bound in this associated function
+   |

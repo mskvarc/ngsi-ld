@@ -17,7 +17,7 @@ use jsonld::{
     Process,
     context::BindingRef,
     context_processing::{Error as ContextProcessingError, Options},
-    rdfx::vocabulary::no_vocabulary_mut,
+    rdfx::vocabulary,
     syntax::{Context as SyntaxContext, ContextEntry, TryFromJson, context::definition::Key},
     warning::WarningBuf,
 };
@@ -195,7 +195,7 @@ impl ActiveContext {
         if let Some(user) = user {
             let syntax = SyntaxContext::try_from_json(&user.to_json()).map_err(|error| ProcessingError::Syntax(JsonLdError::syntax(error)))?;
             active = syntax
-                .process_full(no_vocabulary_mut(), &active, &loader, None, Options::default(), &mut warnings)
+                .process_full(vocabulary::no_vocabulary_mut(), &active, &loader, None, Options::default(), &mut warnings)
                 .await
                 .map_err(processing_error)?
                 .into_processed();
@@ -204,7 +204,7 @@ impl ActiveContext {
         // The core context is processed last and may replace a user definition, even a protected one: its
         // definitions take precedence wherever it sits (clauses 4.4 and C.9).
         let processed = core
-            .process_full(no_vocabulary_mut(), &active, &loader, None, Options::default().with_override(), &mut warnings)
+            .process_full(vocabulary::no_vocabulary_mut(), &active, &loader, None, Options::default().with_override(), &mut warnings)
             .await
             .map_err(processing_error)?
             .into_processed();
