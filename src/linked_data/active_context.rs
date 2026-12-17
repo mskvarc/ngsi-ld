@@ -204,7 +204,14 @@ impl ActiveContext {
         // The core context is processed last and may replace a user definition, even a protected one: its
         // definitions take precedence wherever it sits (clauses 4.4 and C.9).
         let processed = core
-            .process_full(vocabulary::no_vocabulary_mut(), &active, &loader, None, Options::default().with_override(), &mut warnings)
+            .process_full(
+                vocabulary::no_vocabulary_mut(),
+                &active,
+                &loader,
+                None,
+                Options::default().with_override(),
+                &mut warnings,
+            )
             .await
             .map_err(processing_error)?
             .into_processed();
