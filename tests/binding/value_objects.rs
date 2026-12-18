@@ -14,25 +14,18 @@ use crate::{
     query_vehicles,
 };
 use indexmap::IndexMap;
+use iri_rs::iri;
 use ngsi_ld::{
     http::operation::Operation,
     model::{
         Attribute,
-        AttributeKind,
         BaseDirection,
-        Change,
         CoreDatatype,
-        Deletion,
         DocumentErrorKind,
         Entity,
-        EntityFragment,
-        Input,
-        InstanceDeletion,
         Lossless,
         MemberError,
-        NullMember,
         Output,
-        Projected,
         RawJson,
         Representation,
         SimplifiedEntity,
@@ -44,7 +37,7 @@ use ngsi_ld::{
         evolution::{AggregatedTemporalEntity, AggregationMethod, SimplifiedTemporalEntity, TemporalValues},
     },
     query::SelectorType,
-    registration::{CSourceRegistration, ContextSourcePropertyName, RegistrationFragment},
+    registration::{CSourceRegistration, ContextSourcePropertyName},
     subscription::Notification,
 };
 use pretty_assertions::assert_eq;
@@ -285,61 +278,6 @@ fn a_context_source_property_of_a_registration_reads_as_a_value() {
     assert_eq!(property("label"), &Value::from(TaggedString::new("y", tag("de"))));
 }
 
-/// A Context Source Property takes any value, a string among them, so the URI of the NGSI-LD Null deletes it (clause
-/// 5.5.8); written as a value object with a language it is a tagged string, and no URI.
-#[test]
-fn a_registration_fragment_deletes_a_context_source_property_with_the_null_written_as_a_value_object_with_no_tag() {
-    let fragment = |null: &str| format!(r#"{{"note":{null}}}"#);
-    let read = reads_as(
-        &fragment(r#"{"@value":"urn:ngsi-ld:null"}"#),
-        &fragment(NULL),
-        RegistrationFragment::parse,
-        |fragment| fragment.render().to_string(),
-    );
-    assert_eq!(read.render().to_string(), fragment(NULL));
-    let tagged = fragment(r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#);
-    let kept = RegistrationFragment::parse(&tagged).unwrap();
-    assert_eq!(kept.render().to_string(), tagged);
-    assert_ne!(kept, read);
-}
-
-#[test]
-fn a_fragment_deletes_an_instance_with_the_null_written_as_a_value_object_as_with_the_bare_null() {
-    for (member, kind) in [
-        (r#""name":{"type":"Property","value":%}"#, AttributeKind::Property),
-        (r#""l":{"type":"ListProperty","valueList":[%]}"#, AttributeKind::ListProperty),
-    ] {
-        let fragment = |null: &str| format!("{{{}}}", member.replace('%', null));
-        let read = reads_as(
-            &fragment(r#"{"@value":"urn:ngsi-ld:null"}"#),
-            &fragment(NULL),
-            |text| EntityFragment::<Projected>::parse(text, Lossless::Normalized),
-            |fragment| fragment.render(Lossless::Normalized).to_string(),
-        );
-        let (_, instances) = read.attributes.iter().next().unwrap();
-        let change = instances.first();
-        assert_eq!(change, &Change::Delete(Deletion::Instance(InstanceDeletion::new(kind))), "{member}");
-    }
-}
-
-/// Clause 5.5.4 refuses the NGSI-LD Null as a member of a Property value in a request.
-#[test]
-fn a_request_refuses_the_null_written_as_a_value_object_inside_a_property_value_as_it_refuses_the_bare_null() {
-    for null in [NULL, r#"{"@value":"urn:ngsi-ld:null"}"#] {
-        let text = vehicle(&format!(r#""address":{{"type":"Property","value":{{"country":{null}}}}}"#));
-        let error = Entity::<Input>::parse(&text, Lossless::Normalized).unwrap_err();
-        assert!(
-            matches!(
-                error.kind,
-                DocumentErrorKind::NgsiLdNull {
-                    member: NullMember::ValueMember
-                }
-            ),
-            "{text}: {error:?}"
-        );
-    }
-}
-
 /// Clause 5.8.6 writes a deleted attribute as its name and the NGSI-LD Null; under a user term with no type mapping,
 /// compaction under a default language writes that string as a value object.
 #[test]
@@ -368,31 +306,24 @@ fn a_notification_of_a_deleted_user_term_attribute_reads_the_null_written_as_a_v
     assert!(simplified_value(vehicle, "speed").is_deleted());
 }
 
-#[test]
-fn a_fragment_deletes_a_user_term_attribute_with_the_null_written_as_a_value_object() {
-    for form in FORMS {
-        let read = reads_as(
-            r#"{"speed":{"@value":"urn:ngsi-ld:null"}}"#,
-            &format!(r#"{{"speed":{NULL}}}"#),
-            |text| EntityFragment::<Projected>::parse(text, form),
-            |fragment| fragment.render(form).to_string(),
-        );
-        let change = read.attributes.get(&attribute_name("speed")).unwrap().first();
-        assert_eq!(change, &Change::Delete(Deletion::Member), "{form:?}");
-    }
-}
-
 /// The NGSI-LD Null is a URI (clause 4.5.0); a string that carries a language is a language-tagged string whatever its
 /// text, so it neither deletes nor is refused, and as an attribute it is no attribute in normalized representation.
 #[test]
 fn a_tagged_string_holding_the_text_of_the_null_is_no_null() {
     let tagged = r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#;
-    let expected = Value::from(TaggedString::new("urn:ngsi-ld:null", tag("fr")));
-    let request = vehicle(&property(Lossless::Normalized, "name", tagged));
-    let read = Entity::<Input>::parse(&request, Lossless::Normalized).unwrap();
-    assert_eq!(read.render(Representation::Normalized).to_string(), request);
+    let expected = || Value::from(TaggedString::new("urn:ngsi-ld:null", tag("fr")));
+    let request = Entity::builder()
+        .id(iri!("urn:ngsi-ld:Vehicle:B9211"))
+        .entity_type("Vehicle")
+        .property("name", expected())
+        .build()
+        .unwrap();
+    assert_eq!(
+        request.render(Representation::Normalized).to_string(),
+        vehicle(&property(Lossless::Normalized, "name", tagged))
+    );
     let concise = entity(Lossless::Concise)(&vehicle(&format!(r#""speed":{tagged}"#))).unwrap();
-    assert_eq!(property_value(&concise, "speed"), &expected);
+    assert_eq!(property_value(&concise, "speed"), &expected());
     assert!(!attribute(&concise, "speed").is_deleted());
     assert!(entity(Lossless::Normalized)(&vehicle(&format!(r#""speed":{tagged}"#))).is_err());
 }

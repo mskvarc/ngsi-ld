@@ -1,5 +1,5 @@
-//! Golden tests: the project's v1.9.1 vehicle fixtures, the Annex C examples ETSI publishes (ETSI GS CIM 009
-//! v1.9.1) and the corrected copies of three of them read, written back, and converted between representations.
+//! Golden tests: the project's v1.9.1 vehicle fixtures, and Annex C examples ETSI publishes (ETSI GS CIM 009 v1.9.1),
+//! as published or in their corrected copy, read, written back, and converted between representations.
 //!
 //! A document in canonical form, its members in the order its `render` documents, is written back exactly: the comparisons are of the
 //! compact text, so they check the order of every member as well as its value.
@@ -10,18 +10,14 @@ use ngsi_ld::{
     model::{
         DocumentErrorKind,
         Entity,
-        Input,
         Lossless,
         MemberError,
         Output,
         Representation,
         SimplifiedEntity,
         evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalEntity},
-        geometry::Shape,
     },
-    query::geoquery::GeoQuery,
-    registration::CSourceRegistration,
-    subscription::{Notification, Subscription},
+    subscription::Notification,
 };
 
 /// Fixture loading and JSON comparison.
@@ -145,30 +141,6 @@ fn the_annex_query_answer_reads_as_simplified_entities_and_writes_back_unchanged
 }
 
 #[test]
-fn the_annex_subscription_reads_with_its_latitude_of_100_degrees() {
-    let subscription = Subscription::<Input>::parse(&fixture("etsi/Subscription_C.4.json")).unwrap();
-    let Some(Shape::Point(origin)) = subscription.geo_q().map(GeoQuery::geometry) else {
-        panic!("expected a point geoquery");
-    };
-    assert_eq!(origin.latitude().to_string(), "100");
-}
-
-#[test]
-fn the_corrected_copy_of_the_annex_subscription_reads_and_writes_back_unchanged() {
-    let text = fixture("etsi-corrected/subscription-c4.json");
-    let subscription = Subscription::<Input>::parse(&text).unwrap();
-    assert_eq!(subscription.entities()[0].selector_type().to_string(), "Vehicle");
-    assert_eq!(subscription.watched_attributes()[0].as_ref(), "speed");
-    assert_eq!(subscription.q().map(ToString::to_string).as_deref(), Some("speed>50"));
-    assert_eq!(
-        subscription.geo_q().map(|query| query.relation().to_string()).as_deref(),
-        Some("near;maxDistance==2000")
-    );
-    assert_eq!(subscription.notification().format(), Some(Representation::Simplified));
-    assert_canonical(&subscription.render().to_string(), &text);
-}
-
-#[test]
 fn the_project_vehicle_reads_and_writes_back_in_a_notification_of_each_form() {
     let normalized_text = fixture("authored/notification-normalized.json");
     let normalized = Notification::<Vec<Entity<Output>>>::parse(&normalized_text, Lossless::Normalized).unwrap();
@@ -222,29 +194,4 @@ fn the_annex_temporal_scope_is_refused_for_its_unwrapped_pair_and_the_corrected_
         assert_eq!(entity.scope.len(), 1);
         assert_eq!(entity.render().to_string(), text);
     }
-}
-
-#[test]
-fn the_annex_registration_reads_its_member_of_an_earlier_version_as_a_context_source_property() {
-    // `timestamp` is no member of Table 5.2.9-1 in this version, so it is a Context Source Property (clause 4.9).
-    let registration = CSourceRegistration::<Input>::parse(&fixture("etsi/ContextSourceRegistration_C.3.json")).unwrap();
-    let properties: Vec<(&str, String)> = registration
-        .properties()
-        .iter()
-        .map(|(name, value)| (name.as_ref(), value.to_string()))
-        .collect();
-    assert_eq!(properties, [("timestamp", r#"{"startAt":" 2017-11-29T14:53:15Z"}"#.to_owned())]);
-}
-
-#[test]
-fn the_corrected_copy_of_the_annex_registration_reads_and_writes_back_unchanged() {
-    let text = fixture("etsi-corrected/registration-c3.json");
-    let registration = CSourceRegistration::<Input>::parse(&text).unwrap();
-    assert_eq!(registration.information().len(), 2);
-    assert_eq!(registration.information()[1].entities().len(), 2);
-    assert_eq!(registration.information()[0].relationship_names()[0].as_ref(), "isParked");
-    assert_eq!(registration.endpoint().as_str(), "http://my.csource.org:1026/");
-    assert!(registration.location().is_some());
-    assert_eq!(registration.management_interval().map(|interval| interval.end_at()), Some(None));
-    assert_canonical(&registration.render().to_string(), &text);
 }

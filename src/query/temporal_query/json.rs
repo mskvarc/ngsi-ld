@@ -120,13 +120,6 @@ impl TemporalQueryParts {
         Ok(parts)
     }
 
-    /// Whether no member bounds the query in time: none of `timerel`, `timeAt` and `endTimeAt` is given; only the
-    /// received parameters of the HTTP binding ask.
-    #[cfg(feature = "http")]
-    pub(crate) const fn is_unbounded(&self) -> bool {
-        self.relation.is_none() && self.time_at.is_none() && self.end_time_at.is_none()
-    }
-
     /// The temporal query the members make: `timerel` and `timeAt` are required, and `endTimeAt` is given with
     /// `between` and only with it (clause 4.11).
     pub(crate) fn into_query(self) -> Result<TemporalQuery, DocumentError<TemporalQueryError>> {
@@ -155,10 +148,9 @@ impl TemporalQuery {
     /// Query Temporal Evolution carries it in its `temporalQ` member.
     ///
     /// ```
-    /// use ngsi_ld::query::temporal_query::{TemporalQuery, TimeRelation};
+    /// use ngsi_ld::query::temporal_query::TemporalQuery;
     ///
     /// let query = TemporalQuery::parse(r#"{"timerel": "before", "timeAt": "2017-12-13T14:20:00Z"}"#)?;
-    /// assert_eq!(query.relation(), TimeRelation::Before);
     /// assert_eq!(
     ///     query.render().to_string(),
     ///     r#"{"timerel":"before","timeAt":"2017-12-13T14:20:00Z"}"#

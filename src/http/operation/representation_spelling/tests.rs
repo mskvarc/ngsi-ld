@@ -1,20 +1,14 @@
-//! The spellings of Tables 6.3.7-1 and 6.3.12-1, written and read back.
+//! The spellings of Tables 6.3.7-1 and 6.3.12-1 a request writes.
 
 use crate::{
     http::{
-        QueryParameter,
         operation::{
             ArgumentError,
-            ParameterError,
             RepresentationSpelling,
             RepresentationToken,
             SystemAttributes,
             TemporalRepresentation,
-            received_parameters::ReceivedQuery,
-            representation_spelling::{
-                RepresentationFamily,
-                received::{ReceivedRepresentation, read_representation},
-            },
+            representation_spelling::RepresentationFamily,
         },
         query_string::QueryString,
     },
@@ -28,11 +22,6 @@ fn written<R: RepresentationFamily>(representation: R, spelling: RepresentationS
     spelling.push_format(&mut query, representation);
     spelling.push_options(&mut query, representation, system_attributes);
     query.to_string()
-}
-
-/// Reads the representation of a received query string, of the family `R`.
-fn read<R: RepresentationFamily>(query: &str) -> Result<ReceivedRepresentation<R>, ParameterError> {
-    read_representation(&ReceivedQuery::read(query, &[&[QueryParameter::Format, QueryParameter::Options]]).unwrap())
 }
 
 #[test]
@@ -78,7 +67,7 @@ fn every_spelling_of_tables_6_3_7_1_and_6_3_12_1_is_written() {
 }
 
 #[test]
-fn a_keyword_beside_the_format_never_changes_the_representation_read() {
+fn a_keyword_beside_the_format_is_written_after_it_and_needs_a_format() {
     let aggregated = RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues);
     assert_eq!(
         written(TemporalRepresentation::Simplified, aggregated, SystemAttributes::Omit),
@@ -100,72 +89,11 @@ fn a_keyword_beside_the_format_never_changes_the_representation_read() {
         written(TemporalRepresentation::Aggregated, values, SystemAttributes::Omit),
         "format=aggregatedValues&options=temporalValues"
     );
-    // Table 6.3.12-1 allows only `temporalValues` and `aggregatedValues` as a temporal `format`.
-    assert!(read::<TemporalRepresentation>("format=concise").is_err());
     let key_values = RepresentationSpelling::default().format_over_options(RepresentationToken::KeyValues);
     assert_eq!(
         written(Representation::Concise, key_values, SystemAttributes::Omit),
         "format=concise&options=keyValues"
     );
-    let read = read::<TemporalRepresentation>("format=temporalValues&options=aggregatedValues").unwrap();
-    assert_eq!(read.representation, TemporalRepresentation::Simplified);
-    assert_eq!(read.spelling, aggregated);
-}
-
-#[test]
-fn every_spelling_written_reads_back_as_written() {
-    let base = RepresentationSpelling::default();
-    let spellings = [
-        base,
-        base.explicit_normalized(),
-        base.key_values(),
-        base.in_options(),
-        base.in_options().key_values(),
-        base.format_over_options(RepresentationToken::Concise),
-    ];
-    for representation in [Representation::Normalized, Representation::Concise, Representation::Simplified] {
-        for spelling in spellings {
-            for system_attributes in [SystemAttributes::Omit, SystemAttributes::Include] {
-                let read = read::<Representation>(&written(representation, spelling, system_attributes)).unwrap();
-                assert_eq!(read.representation, representation);
-                assert_eq!(read.system_attributes, system_attributes);
-                let mut again = QueryString::default();
-                read.spelling.push_format(&mut again, representation);
-                read.spelling.push_options(&mut again, representation, system_attributes);
-                assert_eq!(again.to_string(), written(representation, spelling, system_attributes));
-            }
-        }
-    }
-}
-
-#[test]
-fn a_token_of_another_table_or_a_second_keyword_is_refused() {
-    assert!(matches!(
-        read::<Representation>("format=compact"),
-        Err(ParameterError::UnknownToken { parameter: QueryParameter::Format, token }) if token == "compact"
-    ));
-    assert!(matches!(
-        read::<Representation>("format=temporalValues"),
-        Err(ParameterError::UnknownToken {
-            parameter: QueryParameter::Format,
-            ..
-        })
-    ));
-    assert!(matches!(
-        read::<TemporalRepresentation>("options=keyValues"),
-        Err(ParameterError::UnknownToken { parameter: QueryParameter::Options, token }) if token == "keyValues"
-    ));
-    assert!(matches!(
-        read::<Representation>("options=noOverwrite"),
-        Err(ParameterError::UnknownToken {
-            parameter: QueryParameter::Options,
-            ..
-        })
-    ));
-    assert!(matches!(
-        read::<TemporalRepresentation>("options=temporalValues,aggregatedValues"),
-        Err(ParameterError::RepresentationTwice)
-    ));
 }
 
 #[test]

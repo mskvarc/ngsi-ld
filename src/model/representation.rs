@@ -17,7 +17,7 @@ use crate::model::{
     SimplifiedEntity,
     reader::parse_json,
     representation::{
-        read::{fragment::read_fragment, read_attribute_body, read_entity, read_lone_instance},
+        read::{read_entity, read_lone_instance},
         write::{
             Placement,
             direction::WriteEntityDirection,
@@ -150,18 +150,6 @@ impl Entity<Input> {
     pub fn render(&self, representation: Representation) -> RawJson {
         render_entity(self, representation)
     }
-
-    /// Reads an entity a client could send, in normalized or concise representation. A concise reader also reads
-    /// normalized attributes, as clause 4.5.2.3 requires. An `@context` member is kept (clause 4.5.1).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including any output-only member, any attribute
-    /// holding the NGSI-LD Null (clause 5.5.4), and any `location`, `observationSpace` or `operationSpace` that is
-    /// not a `GeoProperty` (clause 5.2.4).
-    pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError> {
-        read_entity(parse_json(text)?, form)
-    }
 }
 
 impl Entity<Output> {
@@ -248,20 +236,6 @@ impl Attribute<Output> {
     }
 }
 
-impl Attribute<Input> {
-    /// Reads one attribute instance a client could send. An attribute holds no `@context` of its own; the body of
-    /// Replace Attribute sent as JSON-LD, which carries one (clause 6.3.5), is read with
-    /// [`AttributeDocument`](crate::model::AttributeDocument).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] when the text is not one attribute in `form`, holds an output-only member or an
-    /// `@context`, or holds the NGSI-LD Null (clause 5.5.4).
-    pub fn parse_input(text: &str, form: Lossless) -> Result<Self, DocumentError> {
-        read_lone_instance::<Input>(parse_json(text)?, form)
-    }
-}
-
 impl<C: Completeness> EntityFragment<C> {
     /// Writes the fragment in normalized or concise representation (clause 5.4), with its own `@context` last when
     /// it has one. A request body is written without it, because the request pipeline delivers the endpoint's
@@ -271,42 +245,6 @@ impl<C: Completeness> EntityFragment<C> {
         let mut object = write_fragment(self, form);
         write_context(&mut object, self.context.as_ref());
         RawJson::from_json(Json::Object(object))
-    }
-
-    /// Reads a fragment in normalized or concise representation, as a broker forwards it to a context source for
-    /// Update Attributes, Append Attributes or Merge Entity (clauses 5.6.2, 5.6.3 and 5.6.17), keeping its
-    /// `@context` and the order of its attributes. An attribute written as the bare NGSI-LD Null, or an instance
-    /// whose payload is the Null in the shape of its kind, is read as a [`Change::Delete`]; every other attribute
-    /// as a [`Change::Set`] (clauses 5.4, 5.5.8 and 5.5.12). `EntityFragment::<Projected>::parse` reads a fragment
-    /// whose `id` and `type` are optional; `EntityFragment::<Complete>::parse` requires them, as a batch element holds
-    /// them.
-    ///
-    /// [`Change::Delete`]: crate::model::Change::Delete
-    /// [`Change::Set`]: crate::model::Change::Set
-    ///
-    /// ```
-    /// use ngsi_ld::model::{AttributeName, EntityFragment, Lossless, Projected};
-    ///
-    /// let fragment = EntityFragment::<Projected>::parse(
-    ///     r#"{"speed": {"type": "Property", "value": 0}, "isParked": "urn:ngsi-ld:null"}"#,
-    ///     Lossless::Normalized,
-    /// )?;
-    /// let parked: AttributeName = "isParked".parse()?;
-    /// assert!(
-    ///     fragment
-    ///         .attributes
-    ///         .get(&parked)
-    ///         .is_some_and(|instances| instances.first().is_delete())
-    /// );
-    /// # Ok::<(), anyhow::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including a system member (clause 5.2.2), an
-    /// output-only member, and an instance that holds the NGSI-LD Null besides other members.
-    pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError> {
-        read_fragment(parse_json(text)?, form)
     }
 }
 
@@ -320,46 +258,6 @@ impl AttributeFragment {
 }
 
 impl Change<AttributeFragment, InstanceDeletion> {
-    /// Reads the body of Partial Attribute Update (clauses 5.6.4 and 6.7.3.1): an attribute fragment, whose
-    /// sub-attributes and optional members may be deleted with the NGSI-LD Null and whose Property value may hold a
-    /// nested Null (clauses 5.5.8 and 5.5.12), or the deletion of the instance, an object whose payload is the Null
-    /// in the shape of its kind, with no member besides `type` and `datasetId` (clauses 4.5.2.2 and 4.5.3.2).
-    ///
-    /// An object that names no payload (`value`, `object`, `languageMap`, ...) is an [`AttributeMembers`](crate::model::AttributeMembers), in either
-    /// form: `{"value": 100}` sets the value, `{"observedAt": "2022-03-14T12:51:02Z"}` changes only the `observedAt`,
-    /// and `{}` changes nothing. The body sent as JSON-LD, which carries an `@context` (clause 6.3.5), is read with
-    /// [`AttributeDocument`](crate::model::AttributeDocument).
-    ///
-    /// ```
-    /// use ngsi_ld::model::{AttributeFragment, AttributeKind, Change, InstanceDeletion, Lossless};
-    ///
-    /// let deletion = Change::<AttributeFragment, InstanceDeletion>::parse(
-    ///     r#"{"type": "Property", "value": "urn:ngsi-ld:null"}"#,
-    ///     Lossless::Normalized,
-    /// )?;
-    /// assert_eq!(
-    ///     deletion,
-    ///     Change::Delete(InstanceDeletion::new(AttributeKind::Property))
-    /// );
-    /// let observed = Change::<AttributeFragment, InstanceDeletion>::parse(
-    ///     r#"{"observedAt": "2022-03-14T12:51:02Z"}"#,
-    ///     Lossless::Concise,
-    /// )?;
-    /// assert!(matches!(
-    ///     observed,
-    ///     Change::Set(AttributeFragment::WithoutPayload(_))
-    /// ));
-    /// # Ok::<(), anyhow::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] when the text is not one attribute object in `form`, holds an output-only member,
-    /// or is the bare NGSI-LD Null, which deletes a member of an entity and is no attribute object.
-    pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError> {
-        read_attribute_body(parse_json(text)?, form)
-    }
-
     /// Writes the body of Partial Attribute Update in normalized or concise representation (clause 6.7.3.1): always
     /// an object, which can carry an `@context`.
     #[must_use]

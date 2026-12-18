@@ -1,7 +1,7 @@
 //! The snapshot operations and the snapshot specification (clauses 5.16, 6.3.22 and 6.36 to 6.38).
 
 use crate::{
-    fixtures::{context, endpoint, endpoint_with, header_value, link_of, response, vehicle, vehicle_id},
+    fixtures::{context, endpoint, endpoint_with, header_value, link_of, response, vehicle, vehicle_id, vehicle_subscription},
     links::{context_link, link_field, link_value},
     query_vehicles,
     retrieve_entity,
@@ -35,10 +35,10 @@ use ngsi_ld::{
             UpdateSnapshot,
         },
     },
-    model::{ErrorType, Input, Lossless, MemberError, Output, Tenant},
-    query::{SelectorType, q},
-    snapshot::{SettledStatus, Snapshot, SnapshotClone, SnapshotFragment, SnapshotId, SnapshotMember, SnapshotStatus},
-    subscription::{ReadErrorKind, Subscription},
+    model::{ErrorType, Input, KeyValuePair, Lossless, MemberError, Output, Tenant},
+    query::{EntitySelector, SelectorType, q, temporal_query::TemporalQuery},
+    snapshot::{QueryDocument, SettledStatus, Snapshot, SnapshotClone, SnapshotFragment, SnapshotId, SnapshotMember, SnapshotStatus},
+    subscription::ReadErrorKind,
 };
 use pretty_assertions::assert_eq;
 use std::str;
@@ -71,7 +71,22 @@ const LONGER: &str = r#"{"type":"Snapshot","snapshotLifetime":"PT2H","endpoint":
 
 /// `SNAP`, as a client sends it.
 fn snap() -> Snapshot<Input> {
-    Snapshot::parse(SNAP).unwrap()
+    let vehicles = || EntitySelector::new("Vehicle".parse().unwrap());
+    let fast = QueryDocument::builder().entities([vehicles()]).q("speed>50".parse().unwrap()).build().unwrap();
+    let history = QueryDocument::temporal_builder(TemporalQuery::after("2024-05-01T10:00:00Z".parse().unwrap()))
+        .entities([vehicles()])
+        .build()
+        .unwrap();
+    Snapshot::builder()
+        .id(S.parse::<SnapshotId>().unwrap())
+        .query(fast)
+        .temporal_query(history)
+        .lifetime("PT1H".parse().unwrap())
+        .priority(7)
+        .endpoint("http://my.endpoint.org/snapshots")
+        .receiver_info([KeyValuePair::new("Authorization", "Bearer t")])
+        .build()
+        .unwrap()
 }
 
 /// A clone of `SNAP` as `C`, with its own lifetime and priority.
@@ -266,9 +281,7 @@ fn each_api_of_the_core_and_temporal_apis_can_be_aimed_at_a_snapshot() {
     let vehicle = vehicle();
     let vehicle_id = vehicle_id();
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let subscription: Subscription<Input> =
-        Subscription::parse(r#"{"type":"Subscription","entities":[{"type":"Vehicle"}],"notification":{"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#)
-            .unwrap();
+    let subscription = vehicle_subscription(None, None);
     let create = CreateEntity::builder().entity(&vehicle).build();
     let purge = PurgeEntities::builder().entity_type(&entity_type).build();
     let types = RetrieveEntityTypes::default();

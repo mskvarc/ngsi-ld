@@ -128,8 +128,8 @@ impl Property<Patch> {
     ///
     /// `build()` returns [`BuildError`] when a value the patch sets is, or holds as a member, the NGSI-LD Null, which
     /// only a deletion writes.
-    #[builder(start_fn = merge_builder, finish_fn = build)]
-    pub fn merge(
+    #[builder(builder_type(vis = "pub"), start_fn(name = merge_builder, vis = "pub"), finish_fn = build)]
+    fn merge(
         #[builder(start_fn)] patch: ValuePatch,
         unit_code: Option<UnitCode>,
         value_type: Option<VocabTerm>,

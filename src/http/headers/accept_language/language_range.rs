@@ -34,21 +34,15 @@ pub enum BasicLanguageRangeError {
 /// compares ranges without regard to case.
 ///
 /// A basic range need not be a language tag: `en-a-b` is a range, but no BCP 47 tag, since an extension subtag has at
-/// least two characters. Every language tag is a range, so every [`LanguageRange`] of a Language Filter (NGSI-LD
-/// clause 4.15) converts into one.
+/// least two characters. Every language tag is a range, so every preference of a Language Filter (NGSI-LD clause
+/// 4.15) converts into one.
 ///
 /// ```
-/// use ngsi_ld::{
-///     http::headers::{BasicLanguageRange, BasicLanguageRangeError},
-///     query::language_filter::LanguageRange,
-/// };
+/// use ngsi_ld::http::headers::{BasicLanguageRange, BasicLanguageRangeError};
 ///
 /// let range: BasicLanguageRange = "en-a-b".parse()?;
 /// assert_eq!(range.as_ref(), "en-a-b");
-/// assert_eq!(
-///     BasicLanguageRange::from(LanguageRange::Any).to_string(),
-///     "*"
-/// );
+/// assert_eq!(BasicLanguageRange::any().to_string(), "*");
 /// assert_eq!(
 ///     "en_US".parse::<BasicLanguageRange>(),
 ///     Err(BasicLanguageRangeError::FirstSubtag)
@@ -64,6 +58,15 @@ impl BasicLanguageRange {
     #[must_use]
     pub fn any() -> BasicLanguageRange {
         BasicLanguageRange(ANY.to_owned())
+    }
+
+    /// The range of a Language Filter preference (NGSI-LD clause 4.15). A BCP 47 tag (RFC 5646 section 2.1) is one
+    /// to eight letters followed by subtags of one to eight letters or digits, so it is a basic range as written.
+    pub(crate) fn from_filter_range(range: LanguageRange) -> BasicLanguageRange {
+        match range {
+            LanguageRange::Tag(tag) => BasicLanguageRange(tag.to_string()),
+            LanguageRange::Any => BasicLanguageRange::any(),
+        }
     }
 }
 
@@ -97,17 +100,6 @@ impl FromStr for BasicLanguageRange {
 
     fn from_str(text: &str) -> Result<BasicLanguageRange, BasicLanguageRangeError> {
         validate(text).map(|()| BasicLanguageRange(text.to_owned()))
-    }
-}
-
-/// The range of a Language Filter preference (NGSI-LD clause 4.15). A BCP 47 tag (RFC 5646 section 2.1) is one to
-/// eight letters followed by subtags of one to eight letters or digits, so it is a basic range as written.
-impl From<LanguageRange> for BasicLanguageRange {
-    fn from(range: LanguageRange) -> BasicLanguageRange {
-        match range {
-            LanguageRange::Tag(tag) => BasicLanguageRange(tag.to_string()),
-            LanguageRange::Any => BasicLanguageRange::any(),
-        }
     }
 }
 
@@ -151,10 +143,10 @@ mod tests {
     #[test]
     fn every_language_filter_range_converts_as_written() {
         for text in ["fr-CH", "en-GB-oed", "x-whatever", "zh-Hant-TW", "de-DE-u-co-phonebk"] {
-            let range = BasicLanguageRange::from(LanguageRange::Tag(text.parse().unwrap()));
+            let range = BasicLanguageRange::from_filter_range(LanguageRange::Tag(text.parse().unwrap()));
             assert_eq!(range.as_ref(), text);
             assert_eq!(text.parse::<BasicLanguageRange>(), Ok(range));
         }
-        assert_eq!(BasicLanguageRange::from(LanguageRange::Any), BasicLanguageRange::any());
+        assert_eq!(BasicLanguageRange::from_filter_range(LanguageRange::Any), BasicLanguageRange::any());
     }
 }

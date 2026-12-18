@@ -160,6 +160,13 @@ fn attribute_information_names_the_attribute_in_one_path_segment() {
 }
 
 #[test]
+fn attribute_information_takes_local() {
+    let speed: AttributeName = name("speed");
+    let distributed = RetrieveAttributeInfo::builder().attribute(&speed).locality(Locality::Distributed).build();
+    assert_eq!(built(&distributed).uri().query(), Some("local=false"));
+}
+
+#[test]
 fn every_discovery_request_names_its_tenant() {
     let tenant: Tenant = "t1".parse().unwrap();
     let vehicle: EntityTypeName = name("Vehicle");

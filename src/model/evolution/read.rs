@@ -58,8 +58,8 @@ pub(crate) fn read_temporal_entity<D: ReadEntityDirection, C: Completeness>(json
     })
 }
 
-/// Reads the attributes of a temporal evolution alone, the body of Add Attributes: each member an evolution, in the
-/// order written. An `@context` is checked and not kept, since the binding delivers it (clause 6.3.5).
+/// Reads the attributes of a temporal evolution alone: each member an evolution, in the order written. An `@context`
+/// is checked and not kept.
 pub(crate) fn read_temporal_attributes<D: ReadEntityDirection>(json: Json, form: Lossless) -> Result<TemporalAttributes<D>, DocumentError> {
     let mut attributes = TemporalAttributes::<D>::new();
     let mut attributes_context = None;

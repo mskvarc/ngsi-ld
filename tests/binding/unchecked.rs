@@ -1,9 +1,10 @@
 //! The unchecked path: documents and headers sent as given, as a negative test needs.
 
 use crate::{
-    fixtures::{context, endpoint, endpoint_with, header_value, json, link_of, response, vehicle},
+    context_sources::vehicle_source,
+    fixtures::{context, endpoint, endpoint_with, header_value, json, link_of, response, vehicle, vehicle_subscription},
     links::context_link,
-    registration_fixtures::{R, id, postpone, vehicle_source},
+    registration_fixtures::{R, id, postpone},
 };
 use bytes::Bytes;
 use http::{HeaderName, HeaderValue, Method, header};
@@ -26,9 +27,9 @@ use ngsi_ld::{
             UpdateSubscription,
         },
     },
-    model::{ErrorType, Input, Lossless, RawJson},
+    model::{ErrorType, Lossless, RawJson},
     query::{SelectorType, temporal_query::TemporalQuery},
-    subscription::{Activation, Subscription, SubscriptionFragment, SubscriptionId},
+    subscription::{Activation, SubscriptionFragment, SubscriptionId},
 };
 use pretty_assertions::assert_eq;
 use std::str;
@@ -104,9 +105,7 @@ fn a_document_replacing_an_ld_json_body_keeps_its_context() {
 
 #[test]
 fn a_subscription_without_its_notification_is_sent_with_the_headers_of_create() {
-    let subscription: Subscription<Input> =
-        Subscription::parse(r#"{"type":"Subscription","entities":[{"type":"Vehicle"}],"notification":{"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#)
-            .unwrap();
+    let subscription = vehicle_subscription(None, None);
     let create = CreateSubscription { subscription: &subscription };
     let broken = UncheckedDocument::try_from(subscription.render()).unwrap().remove_member("notification");
     let request = UncheckedRequest::try_from_operation(&create, &endpoint_with(ContextDelivery::LdJsonBody))

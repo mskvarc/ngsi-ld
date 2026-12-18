@@ -21,7 +21,6 @@ use jsonld::{
     syntax::{Context as SyntaxContext, ContextEntry, TryFromJson, context::definition::Key},
     warning::WarningBuf,
 };
-use std::sync::Arc;
 
 /// A term of a JSON-LD context.
 ///
@@ -156,10 +155,6 @@ pub struct ActiveContext {
     /// The processed context, whose term definitions the source already shows.
     #[debug(skip)]
     processed: jsonld::Context<IriBuf, BlankIdBuf>,
-    /// The bundled documents, which expansion and compaction load again for the core context's scoped
-    /// contexts; shared with the processor that built the active context and every clone of it.
-    #[debug(skip)]
-    bundled: Arc<BundledContexts>,
 }
 
 impl ActiveContext {
@@ -175,20 +170,15 @@ impl ActiveContext {
         &self.processed
     }
 
-    /// Returns the bundled documents.
-    pub(crate) fn bundled(&self) -> &BundledContexts {
-        &self.bundled
-    }
-
     /// Processes `user`, when there is one, then the core context over it, loading remote contexts with `loader`
     /// and answering the bundled ones from `bundled`.
     pub(crate) async fn build<L: RemoteContextLoader>(
         user: Option<&Context>,
         loader: &L,
-        bundled: Arc<BundledContexts>,
+        bundled: &BundledContexts,
     ) -> Result<Self, ProcessingError<L::Error>> {
         let core = bundled.core_context();
-        let loader = CoreContextLoader::new(&bundled, loader);
+        let loader = CoreContextLoader::new(bundled, loader);
         // Warnings report terms JSON-LD drops; the active context is what remains, so they are not surfaced.
         let mut warnings = WarningBuf::new();
         let mut active = jsonld::Context::new(None);
@@ -219,7 +209,6 @@ impl ActiveContext {
             // Clone: the active context keeps the user context it shows, while the caller keeps theirs.
             source: user.cloned(),
             processed,
-            bundled,
         })
     }
 }

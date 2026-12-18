@@ -7,9 +7,9 @@ use crate::{
         Expected,
         ParseError,
         Problem,
-        ordering::{self, OrderBy, OrderingKey, OrderingTerm, SortDirection, builders::EntityOrderingBuilder},
+        ordering::{self, OrderBy, OrderingKey, SortDirection, builders::EntityOrderingBuilder},
         projection::EntityMember,
-        q::{self, AttributePath},
+        q,
     },
 };
 use pretty_assertions::assert_eq;
@@ -30,7 +30,7 @@ fn point(longitude: f64, latitude: f64) -> Shape {
 fn or_01_one_attribute_ascending_by_default() {
     let order_by = round_trip("name");
     assert_eq!(ordering::by("name").build().unwrap().order_by(), &order_by);
-    assert!(matches!(order_by.terms(), [term] if term.direction().is_none()));
+    assert!(matches!(order_by.terms(), [term] if term.direction.is_none()));
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn or_02_terms_apply_in_turn() {
 fn or_03_a_term_takes_a_direction() {
     let order_by = round_trip("name,age;desc");
     assert_eq!(ordering::by("name").then_descending("age").build().unwrap().order_by(), &order_by);
-    assert_eq!(order_by.terms().get(1).and_then(OrderingTerm::direction), Some(SortDirection::Descending));
+    assert_eq!(order_by.terms().get(1).and_then(|term| term.direction), Some(SortDirection::Descending));
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn or_10_distance_from_a_line_string() {
 #[test]
 fn or_11_every_direction_and_entity_members() {
     let order_by = round_trip("id;asc,type;desc,scope,location;dist-asc,location;dist-desc");
-    let keys: Vec<&OrderingKey> = order_by.terms().iter().map(OrderingTerm::key).collect();
+    let keys: Vec<&OrderingKey> = order_by.terms().iter().map(|term| &term.key).collect();
     assert!(matches!(
         keys.as_slice(),
         [
@@ -131,14 +131,17 @@ fn or_13_invalid_keys_and_collations_are_all_reported() {
         .unwrap_err();
     assert!(matches!(
         error.problems(),
-        [
-            Problem::InvalidName { .. },
-            Problem::LinkedOrderingKey {
-                path: AttributePath::Linked(_)
-            },
-            Problem::InvalidCollation { .. }
-        ]
+        [Problem::InvalidName { .. }, Problem::LinkedOrderingKey { .. }, Problem::InvalidCollation { .. }]
     ));
+}
+
+#[test]
+fn a_linked_ordering_key_is_reported_with_its_printed_path() {
+    let error = ordering::by(q::attr("sensor").linked_typed(["Device"], "humidity")).build().unwrap_err();
+    let [Problem::LinkedOrderingKey { path }] = error.problems() else {
+        panic!("{error:?}");
+    };
+    assert_eq!(path.to_string(), "sensor{Device:humidity}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Architecture
 
-`ngsi-ld` is the client side of NGSI-LD v1.9.1 (ETSI GS CIM 009): its documents, its query languages and every operation of its HTTP API. It isn't a broker, and it isn't an MQTT client, although a notification receiver or a context source can use its types.
+`ngsi-ld` is the client side of NGSI-LD v1.9.1 (ETSI GS CIM 009): its documents, its query languages and every operation of its HTTP API. It also receives the notifications a broker sends, and scripts canned answers for tests, as a mock broker or as a static context source.
 
 ## The Specification Decides
 
@@ -22,9 +22,17 @@ Validated types can't hold invalid values. Builders take plain strings and numbe
 
 To test that a broker rejects bad input, the `http` module has a separate path that starts from a valid document or request and lets you break it. `client.send_unchecked` sends it. The strict API never accepts these values.
 
+## Scripted Answers
+
+A `mock::Script` lists the requests it expects and the answers it gives them. Each answer is the outcome of its operation, written as the inverse of how the operation reads it, so a client reads back what was scripted, but for what it takes from its own request, such as the tenant of a page, for the `Link` lines a page could not read, which are not written, and for the `@context` an answer gives a document. The `@context` of a body is the one of the request it answers: the `@context` of the request's body when a POST, PATCH or PUT sends it as `application/ld+json`, else the context link of its `Link`, else the core context. Where it goes depends on the body. A JSON body of documents, one or an array of them, carries it in a `Link` naming it alone, beside `application/json`; it carries it as the last member of each document instead, as `application/ld+json`, when the request's `Accept` prefers `application/ld+json`, when another document of the array carries an `@context` of its own, or when no `Link` can name it, and the documents read back keep it. A GeoJSON Feature or FeatureCollection carries it as its last member, unless the request's `Prefer` asks for `body=json` and a `Link` can name it, in which case the `Link` carries it; the Features of a FeatureCollection carry none of their own, and a script refuses a page whose Features do. A body with no place for an `@context`, an empty array, a value-only attribute fragment or the metadata of stored contexts, carries it in a `Link` naming it alone, or not at all when no `Link` can name it. A body that carries an `@context` of its own keeps it and gets no context link. A script is a `Transport`, so a `Client` sends through it with no socket. With `mock-server`, a `mock::Server` runs it on a socket, as a mock broker or as a static context source that a broker forwards requests to. `verify` reports the expectations not called as often as they ask and every request no expectation matched.
+
+## Receiving Notifications
+
+`http::NotificationDelivery` reads a notification request that the caller's own HTTP server received. With `notification-receiver`, a `receiver::Listener` serves a socket itself and yields each notification it reads, with the tenant, the `@context` and the `receiverInfo` headers of the request that carried it.
+
 ## Layers
 
-`model` is the data model, and `query` adds the query languages. `subscription`, `registration` and `snapshot` hold those documents. The `http` feature adds the HTTP binding and the client, and `linked-data` adds JSON-LD processing. Lower layers never depend on higher ones, so the data model knows nothing about HTTP.
+`model` is the data model, and `query` adds the query languages. `subscription`, `registration` and `snapshot` hold those documents. The `http` feature adds the HTTP binding and the client, `linked-data` adds JSON-LD processing, `mock` and `mock-server` add the scripted endpoint and its server, and `notification-receiver` adds the receiver of notifications. Lower layers never depend on higher ones, so the data model knows nothing about HTTP.
 
 All headers are set in one request pipeline. Every public item has exactly one path, `<module>::Item` or `<module>::builders::Item`, and the crate root re-exports nothing.
 

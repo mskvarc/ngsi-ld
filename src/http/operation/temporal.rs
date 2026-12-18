@@ -39,8 +39,6 @@ pub(super) mod delete_instance;
 pub(super) mod instance_paging;
 pub(super) mod interval_request;
 pub(super) mod modify_instance;
-pub(super) mod parameters;
-pub(super) mod post_parameters;
 pub(super) mod query;
 pub(super) mod retrieve;
 pub(super) mod selection;
@@ -216,22 +214,13 @@ pub enum TemporalRepresentation {
 }
 
 /// The representations of temporal entities. Table 6.3.12-1 writes `temporalValues` and `aggregatedValues`, and no
-/// token for the normalized default. Its `format` "shall be one of" those two, so the tokens of Table 6.3.7-1,
-/// `concise` among them, name no temporal representation.
+/// token for the normalized default.
 impl RepresentationFamily for TemporalRepresentation {
     fn table_token(self) -> Option<RepresentationToken> {
         match self {
             Self::Normalized => None,
             Self::Simplified => Some(RepresentationToken::TemporalValues),
             Self::Aggregated => Some(RepresentationToken::AggregatedValues),
-        }
-    }
-
-    fn from_token(token: RepresentationToken) -> Option<Self> {
-        match token {
-            RepresentationToken::TemporalValues => Some(Self::Simplified),
-            RepresentationToken::AggregatedValues => Some(Self::Aggregated),
-            RepresentationToken::Normalized | RepresentationToken::Concise | RepresentationToken::Simplified | RepresentationToken::KeyValues => None,
         }
     }
 }

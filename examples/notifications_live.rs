@@ -1,61 +1,53 @@
 //! Receives the notifications a broker sends: one change to a vehicle in the normalized, concise and simplified forms,
 //! a deleted attribute and the deleted vehicle, and the notifications of a context source registered and removed.
 //!
-//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --example notifications_live`.
+//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --features notification-receiver --example notifications_live`.
 
 use anyhow::Context;
-use axum::{
-    Router,
-    body,
-    extract::{Path, Request, State},
-    routing::post,
-};
-use http::StatusCode;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    http::NotificationDelivery,
-    model::{Entity, EntityFragment, EntityId, Lossless, Output, Representation, SimplifiedEntity},
-    registration::{CSourceNotification, CSourceRegistration, RegistrationInfo, TriggerReason},
+    model::{Entity, EntityFragment, EntityId, Lossless, Output, Representation},
+    receiver::{Delivered, Listener, ListenerError, Notifications},
+    registration::{CSourceRegistration, RegistrationInfo, TriggerReason},
     subscription::{Endpoint, Notification, NotificationParams, NotificationTrigger, Subscription},
 };
-use std::{env, slice, time::Duration};
-use tokio::{net::TcpListener, sync::mpsc, time};
+use std::{
+    env,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    slice,
+    time::Duration,
+};
+use tokio::{task::JoinHandle, time};
 use url::Url;
 
-/// A notification as received: the path it was sent to, which names the form of the subscription, and its body.
-type Received = (String, String);
+/// Every interface, on a port the system chooses, so the broker reaches the listeners from its container.
+const EVERY_INTERFACE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0);
 
-/// Hands the body of a notification sent to `/{form}` to the channel; `400` when the request is not a notification.
-async fn receive(State(sender): State<mpsc::Sender<Received>>, Path(form): Path<String>, request: Request) -> StatusCode {
-    let (head, body) = request.into_parts();
-    let Ok(body) = body::to_bytes(body, 1 << 20).await else {
-        return StatusCode::BAD_REQUEST;
-    };
-    let Ok(delivery) = NotificationDelivery::read(http::Request::from_parts(head, body)) else {
-        return StatusCode::BAD_REQUEST;
-    };
-    let Ok(text) = delivery.text() else {
-        return StatusCode::BAD_REQUEST;
-    };
-    match sender.send((form, text.to_owned())).await {
-        Ok(()) => StatusCode::NO_CONTENT,
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
-    }
+/// Serves `listener` on a task of its own, and returns the notification endpoint under which the broker reaches it
+/// on `host`.
+fn serve(listener: Listener, host: &str) -> anyhow::Result<(Endpoint, JoinHandle<Result<(), ListenerError>>)> {
+    let mut uri = listener.url().clone();
+    uri.set_host(Some(host))?;
+    let endpoint = Endpoint::builder(uri).build()?;
+    Ok((endpoint, tokio::spawn(listener.serve())))
 }
 
 /// Waits for the next notification, for at most ten seconds.
-async fn next(received: &mut mpsc::Receiver<Received>) -> anyhow::Result<Received> {
-    time::timeout(Duration::from_secs(10), received.recv())
+async fn next<N: Send>(notifications: &mut Notifications<N>) -> anyhow::Result<Delivered<N>> {
+    let received = time::timeout(Duration::from_secs(10), notifications.next())
         .await
         .context("no notification within ten seconds")?
-        .context("the receiver stopped")
+        .context("the listener stopped")?;
+    Ok(received?)
 }
 
-/// Prints what each notified vehicle reports: a deleted vehicle carries only `deletedAt`, and a deleted attribute is
-/// the NGSI-LD Null.
-fn report(vehicles: &[Entity<Output>]) {
-    for vehicle in vehicles {
+/// Prints what each vehicle of a notification in `form` reports: a deleted vehicle carries only `deletedAt`, and a
+/// deleted attribute is the NGSI-LD Null.
+fn report(form: &str, delivered: &Delivered<Notification<Vec<Entity<Output>>>>) {
+    let notification = delivered.notification();
+    println!("{form} notification at {}:", notification.notified_at());
+    for vehicle in notification.data() {
         if let Some(deleted_at) = &vehicle.output.deleted_at
             && vehicle.attributes.is_empty()
         {
@@ -74,27 +66,6 @@ fn report(vehicles: &[Entity<Output>]) {
     }
 }
 
-/// Reads an entity notification sent to the subscription of `form`.
-fn read(form: &str, text: &str) -> anyhow::Result<()> {
-    match form {
-        "normalized" | "concise" => {
-            let lossless = if form == "normalized" { Lossless::Normalized } else { Lossless::Concise };
-            let notification = Notification::<Vec<Entity<Output>>>::parse(text, lossless)?;
-            println!("{form} notification at {}:", notification.notified_at());
-            report(notification.data());
-        }
-        "simplified" => {
-            let notification = Notification::<Vec<SimplifiedEntity>>::parse(text)?;
-            println!("{form} notification at {}:", notification.notified_at());
-            for vehicle in notification.data() {
-                println!("  {}", vehicle.render());
-            }
-        }
-        other => println!("a notification sent to /{other}"),
-    }
-    Ok(())
-}
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let base_url: Url = env::var("NGSI_LD_BROKER_URL")
@@ -103,11 +74,14 @@ async fn main() -> anyhow::Result<()> {
     let host = env::var("NGSI_LD_CALLBACK_HOST").context("set NGSI_LD_CALLBACK_HOST to the host under which the broker reaches this machine")?;
     let client = Client::builder().base_url(base_url).transport(ReqwestTransport::try_default()?).build()?;
 
-    let listener = TcpListener::bind("0.0.0.0:0").await?;
-    let callback = format!("http://{host}:{}", listener.local_addr()?.port());
-    let (sender, mut received) = mpsc::channel(16);
-    let router = Router::new().route("/{form}", post(receive)).with_state(sender);
-    tokio::spawn(async move { axum::serve(listener, router).await });
+    let (listener, mut normalized) = Listener::entities(EVERY_INTERFACE, Lossless::Normalized).await?;
+    let (normalized_endpoint, normalized_serving) = serve(listener, &host)?;
+    let (listener, mut concise) = Listener::entities(EVERY_INTERFACE, Lossless::Concise).await?;
+    let (concise_endpoint, concise_serving) = serve(listener, &host)?;
+    let (listener, mut simplified) = Listener::simplified(EVERY_INTERFACE).await?;
+    let (simplified_endpoint, simplified_serving) = serve(listener, &host)?;
+    let (listener, mut sources) = Listener::registrations(EVERY_INTERFACE).await?;
+    let (sources_endpoint, sources_serving) = serve(listener, &host)?;
 
     let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:N4001"));
     client.entities().batch_delete(slice::from_ref(&id)).send().await?;
@@ -115,7 +89,7 @@ async fn main() -> anyhow::Result<()> {
     // The normalized subscription also hears about deletions; the other two only about changed attributes.
     let forms = [
         (
-            "normalized",
+            normalized_endpoint,
             Representation::Normalized,
             &[
                 NotificationTrigger::AttributeUpdated,
@@ -123,12 +97,11 @@ async fn main() -> anyhow::Result<()> {
                 NotificationTrigger::EntityDeleted,
             ][..],
         ),
-        ("concise", Representation::Concise, &[NotificationTrigger::AttributeUpdated][..]),
-        ("simplified", Representation::Simplified, &[NotificationTrigger::AttributeUpdated][..]),
+        (concise_endpoint, Representation::Concise, &[NotificationTrigger::AttributeUpdated][..]),
+        (simplified_endpoint, Representation::Simplified, &[NotificationTrigger::AttributeUpdated][..]),
     ];
     let mut subscriptions = Vec::new();
-    for (form, representation, triggers) in forms {
-        let endpoint = Endpoint::builder(format!("{callback}/{form}")).build()?;
+    for (endpoint, representation, triggers) in forms {
         let subscription = Subscription::builder()
             .entities(["Vehicle"])
             .notification_triggers(triggers.iter().copied())
@@ -147,23 +120,27 @@ async fn main() -> anyhow::Result<()> {
     client.entities().create(&vehicle).send().await?;
     let moving = EntityFragment::builder().property("speed", 55).build()?;
     client.entities().update_attributes(&id, &moving).send().await?;
-    for _ in 0..3 {
-        let (form, text) = next(&mut received).await?;
-        read(&form, &text)?;
+    let delivered = next(&mut normalized).await?;
+    report("normalized", &delivered);
+    if let Some(context) = delivered.delivery().context() {
+        println!("  its terms are compacted with {context}");
+    }
+    report("concise", &next(&mut concise).await?);
+    let delivered = next(&mut simplified).await?;
+    println!("simplified notification at {}:", delivered.notification().notified_at());
+    for vehicle in delivered.notification().data() {
+        println!("  {}", vehicle.render());
     }
 
     let parked = "isParked".parse()?;
     client.entities().delete_attribute(&id, &parked).send().await?;
-    let (form, text) = next(&mut received).await?;
-    read(&form, &text)?;
+    report("normalized", &next(&mut normalized).await?);
     client.entities().delete(&id).send().await?;
-    let (form, text) = next(&mut received).await?;
-    read(&form, &text)?;
+    report("normalized", &next(&mut normalized).await?);
 
-    let endpoint = Endpoint::builder(format!("{callback}/sources")).build()?;
     let watch = Subscription::registration_builder()
         .entities(["Truck"])
-        .notification(NotificationParams::builder(endpoint).build()?)
+        .notification(NotificationParams::builder(sources_endpoint).build()?)
         .build()?;
     let created = client.registration_subscriptions().create(&watch).send().await?;
     let watch_id = created.id().context("the broker named no subscription in the Location of its answer")?;
@@ -175,8 +152,8 @@ async fn main() -> anyhow::Result<()> {
     let source_id = registered.id().context("the broker named no registration in the Location of its answer")?;
     client.registrations().delete(&source_id).send().await?;
     for _ in 0..2 {
-        let (_, text) = next(&mut received).await?;
-        let notification = CSourceNotification::parse(&text)?;
+        let delivered = next(&mut sources).await?;
+        let notification = delivered.notification();
         let reason = notification.trigger_reason();
         for registration in notification.data() {
             match reason {
@@ -193,5 +170,11 @@ async fn main() -> anyhow::Result<()> {
         client.subscriptions().delete(subscription).send().await?;
     }
     client.entities().batch_delete(slice::from_ref(&id)).send().await?;
+
+    // Dropping the notifications stops each listener.
+    drop((normalized, concise, simplified, sources));
+    for serving in [normalized_serving, concise_serving, simplified_serving, sources_serving] {
+        serving.await??;
+    }
     Ok(())
 }

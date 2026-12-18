@@ -1,5 +1,5 @@
-//! The JSON form of a geoquery: the `GeoQuery` object of NGSI-LD clause 5.2.13, which the `Query` body of Query
-//! Entities (clause 5.2.23) and a subscription carry as their `geoQ` member.
+//! The JSON form of a geoquery: the `GeoQuery` object of NGSI-LD clause 5.2.13, which the `Query` data type (clause
+//! 5.2.23) and a subscription carry as their `geoQ` member.
 
 use crate::{
     model::{
@@ -79,8 +79,8 @@ fn read_coordinates(json: Json) -> Result<Json, DocumentError<GeoQueryError>> {
 }
 
 impl GeoQuery {
-    /// Reads the text of a `GeoQuery` object (NGSI-LD clause 5.2.13), as a subscription or a `Query` body carries it
-    /// in its `geoQ` member. `coordinates` is a JSON array or, for JSON-LD compatibility, a string holding one
+    /// Reads the text of a `GeoQuery` object (NGSI-LD clause 5.2.13), the JSON form of the `geoQ` member of a
+    /// subscription or a query. `coordinates` is a JSON array or, for JSON-LD compatibility, a string holding one
     /// (clauses 5.2.13 and 4.7.2).
     ///
     /// ```

@@ -16,7 +16,6 @@ use crate::model::{
     Value,
     entity::member::SystemMember,
     evolution::{ScopeValue, TemporalAttributes, TemporalInstanceMembers},
-    member_change::NullShape,
     null::{self, NGSI_LD_NULL},
     reader::{date_time, duplicate, empty, identifier, once, unexpected},
     representation::{
@@ -25,7 +24,6 @@ use crate::model::{
     },
 };
 use jstrict::Value as Json;
-use std::fmt::Debug;
 
 /// A member of an attribute only a broker writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString, strum::IntoStaticStr)]
@@ -44,16 +42,9 @@ pub(crate) enum OutputMember {
     InstanceId,
 }
 
-/// How each readable direction treats the members only a broker writes, and the NGSI-LD Null.
-pub(crate) trait ReadDirection: Direction {
-    /// Reads an optional member of an attribute with `read`, or, in a fragment, the NGSI-LD Null in `shape` that
-    /// deletes it (clause 5.5.8).
-    fn read_member<T: Debug + Clone + PartialEq + Eq>(
-        json: Option<Json>,
-        shape: NullShape,
-        read: impl FnOnce(Json) -> Result<T, DocumentError>,
-    ) -> Result<Self::Member<T>, DocumentError>;
-
+/// How each readable direction treats the members only a broker writes, and the NGSI-LD Null. Each instance of an
+/// attribute it reads is the attribute itself.
+pub(crate) trait ReadDirection: Direction<Slot = Attribute<Self>> {
     /// Reads an output-only attribute member, or refuses it.
     fn read_attribute_output(output: &mut Self::AttributeOutput, member: OutputMember, json: Json) -> Result<(), DocumentError>;
 
@@ -62,9 +53,6 @@ pub(crate) trait ReadDirection: Direction {
 
     /// Admits an attribute instance read in this direction, or refuses it.
     fn admit(attribute: &Attribute<Self>) -> Result<(), DocumentError>;
-
-    /// Reads one instance of an attribute member: the attribute, or in a fragment a change to it.
-    fn read_slot(json: Json, form: Lossless) -> Result<Self::Slot, DocumentError>;
 }
 
 /// How each entity direction treats the entity members only a broker writes.
@@ -94,14 +82,6 @@ pub(crate) trait ReadEntityDirection: ReadDirection + EntityDirection {
 }
 
 impl ReadDirection for Input {
-    fn read_member<T: Debug + Clone + PartialEq + Eq>(
-        json: Option<Json>,
-        _: NullShape,
-        read: impl FnOnce(Json) -> Result<T, DocumentError>,
-    ) -> Result<Option<T>, DocumentError> {
-        json.map(read).transpose()
-    }
-
     fn read_attribute_output((): &mut Self::AttributeOutput, member: OutputMember, _: Json) -> Result<(), DocumentError> {
         Err(unexpected(<&str>::from(member)))
     }
@@ -113,10 +93,6 @@ impl ReadDirection for Input {
     /// Clause 5.5.4 refuses the NGSI-LD Null in a request outside fragments.
     fn admit(attribute: &Attribute<Self>) -> Result<(), DocumentError> {
         null::check_attribute(attribute).map_err(|member| DocumentError::top(DocumentErrorKind::NgsiLdNull { member }))
-    }
-
-    fn read_slot(json: Json, form: Lossless) -> Result<Self::Slot, DocumentError> {
-        read_instance::<Self>(json, form)
     }
 }
 
@@ -177,14 +153,6 @@ fn take_member<T>(instance: &mut Json, name: &'static str, read: impl FnOnce(Jso
 }
 
 impl ReadDirection for Output {
-    fn read_member<T: Debug + Clone + PartialEq + Eq>(
-        json: Option<Json>,
-        _: NullShape,
-        read: impl FnOnce(Json) -> Result<T, DocumentError>,
-    ) -> Result<Option<T>, DocumentError> {
-        json.map(read).transpose()
-    }
-
     fn read_attribute_output(output: &mut Self::AttributeOutput, member: OutputMember, json: Json) -> Result<(), DocumentError> {
         let name = <&str>::from(member);
         match member {
@@ -206,10 +174,6 @@ impl ReadDirection for Output {
     /// (clause 4.5.0), so a response may hold it.
     fn admit(_: &Attribute<Self>) -> Result<(), DocumentError> {
         Ok(())
-    }
-
-    fn read_slot(json: Json, form: Lossless) -> Result<Self::Slot, DocumentError> {
-        read_instance::<Self>(json, form)
     }
 }
 

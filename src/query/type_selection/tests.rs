@@ -35,7 +35,7 @@ fn single_conjunction_of_example_2_round_trips() {
 fn uris_and_prefixed_names_are_entity_types() {
     let selection: TypeSelection = "https://example.org/Building|ex:House".parse().unwrap();
     assert_eq!(selection.to_string(), "https://example.org/Building|ex:House");
-    assert_eq!(selection.alternatives().count(), 2);
+    assert_eq!(selection.alternatives.len(), 2);
 }
 
 #[test]

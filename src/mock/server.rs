@@ -1,0 +1,146 @@
+//! A script on a socket: a mock broker or a static context source that a client or a broker reaches over HTTP.
+
+use crate::{
+    http::Endpoint,
+    listener::{Responder, Socket},
+    mock::{Script, ServerError},
+};
+use bytes::Bytes;
+use http::{Request, Response};
+use std::{future, net::SocketAddr, sync::Arc};
+
+pub(super) mod error;
+
+/// The path of the API root below the server's address, `/ngsi-ld/v1/`, which the resource paths of NGSI-LD clause 6.2
+/// are relative to.
+const API_ROOT: &str = "/ngsi-ld/v1/";
+
+/// A [`Script`] on a socket: a mock broker for a client under test, or a mock or static context source that a broker
+/// forwards requests to (NGSI-LD clause 4.3.6).
+///
+/// [`Server::bind`] binds the socket, [`Server::endpoint`] names the API root under it, `http://{address}/ngsi-ld/v1/`,
+/// for the script to answer as, and [`Server::serve`] answers every request with [`Script::respond`]. The server speaks
+/// HTTP/1.1 and, to a client that starts with it, HTTP/2, and each response has the HTTP version of the request it
+/// answers. It collects each request body whole, up to 16 MiB, and answers a larger body with 413 Payload Too Large.
+///
+/// Serving is a future that runs until it is dropped: every connection is a task it owns, so dropping or aborting it
+/// closes the socket and every connection, and no code of the script runs on a later poll. A request another worker
+/// thread is handling at that moment may still be answered, and take its call. A connection that fails, such as one a
+/// client broke off, concerns that connection alone.
+///
+/// ```
+/// # #[cfg(not(feature = "reqwest"))]
+/// # fn main() {}
+/// # #[cfg(feature = "reqwest")]
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() -> anyhow::Result<()> {
+/// use iri_rs::iri;
+/// use ngsi_ld::{
+///     client::{Client, ReqwestTransport},
+///     http::{BatchOutcome, operation::DeleteEntity},
+///     mock::{Answer, Expectation, Script, Server},
+///     model::EntityId,
+/// };
+/// use std::{net::SocketAddr, sync::Arc};
+///
+/// let server = Server::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await?;
+/// let endpoint = server.endpoint()?;
+/// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
+/// let delete = DeleteEntity::builder().id(&id).build();
+/// let script = Arc::new(
+///     Script::builder()
+///         .endpoint(endpoint.clone())
+///         .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done)))
+///         .build()?,
+/// );
+/// let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+///
+/// let client = Client::builder()
+///     .base_url(endpoint.base_url().clone())
+///     .transport(ReqwestTransport::try_default()?)
+///     .build()?;
+/// assert_eq!(
+///     client.entities().delete(&id).send().await?,
+///     BatchOutcome::Done
+/// );
+/// script.verify()?;
+/// serving.abort();
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug)]
+pub struct Server {
+    /// The bound socket.
+    socket: Socket,
+}
+
+impl Server {
+    /// Binds a server to `address`; port 0 asks the system for a free port, which
+    /// [`local_addr`](Server::local_addr) reads back.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServerError::Bind`] when the socket cannot be bound to `address`, or its address cannot be read back.
+    pub async fn bind(address: SocketAddr) -> Result<Server, ServerError> {
+        Socket::bind(address)
+            .await
+            .map(|socket| Server { socket })
+            .map_err(|source| ServerError::Bind { address, source })
+    }
+
+    /// The address the server is bound to.
+    #[must_use]
+    pub const fn local_addr(&self) -> SocketAddr {
+        self.socket.local_addr()
+    }
+
+    /// The endpoint whose API root is `/ngsi-ld/v1/` under the server's address, on the default tenant: the endpoint
+    /// for the script to answer as, and the one a client sends to or a registration names (clause 6.2).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServerError::Url`] when the address names no URL, as an IPv6 address with a zone index does, and
+    /// [`ServerError::Endpoint`] when the URL cannot be an API root.
+    pub fn endpoint(&self) -> Result<Endpoint, ServerError> {
+        let base_url = self.socket.url(API_ROOT).map_err(|source| ServerError::Url {
+            address: self.local_addr(),
+            source,
+        })?;
+        Endpoint::builder().base_url(base_url).build().map_err(ServerError::Endpoint)
+    }
+
+    /// Serves every request with `script` until the future is dropped.
+    ///
+    /// The future owns the socket and every connection: dropping it, or aborting the task that runs it, closes them
+    /// all, and no code of the script runs on a later poll. A request another worker thread is handling at that moment
+    /// may still be answered, and take its call. A connection that fails, such as one the client broke off, concerns
+    /// that connection alone.
+    ///
+    /// An accept that fails is read by its error number on Unix, where accept(2) gives the number a meaning of its
+    /// own, and otherwise by its [`io::ErrorKind`](std::io::ErrorKind):
+    ///
+    /// - one that fails for the connection being accepted alone is skipped: `EPROTO`, `ENOPROTOOPT`, `EHOSTDOWN` or
+    ///   `EOPNOTSUPP`, on Linux and Android also `ENONET`, `ENOSR`, `ESOCKTNOSUPPORT` or `EPROTONOSUPPORT`, or an error
+    ///   of the kind `ConnectionAborted`, `ConnectionRefused`, `ConnectionReset`, `HostUnreachable`, `Interrupted`,
+    ///   `NetworkDown`, `NetworkUnreachable`, `PermissionDenied` or `TimedOut`; once more than 64 accepts in a row
+    ///   have failed so, the server yields to the runtime before each further accept, until an accept succeeds;
+    /// - one on a socket that is not listening or is no open socket, or whose address argument is not writable, ends
+    ///   serving: `EINVAL`, `EBADF`, `ENOTSOCK` or `EFAULT`, or an error of the kind `InvalidInput` or `Unsupported`;
+    /// - any other, such as one for want of file descriptors (`EMFILE`, `ENFILE`), buffers or memory, is tried again
+    ///   once one of the server's connections has ended, and ends serving when none is open.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServerError::Accept`] with the error of an accept that ends serving, and with the error of an accept
+    /// that is tried again once a connection has ended while no connection is open.
+    pub async fn serve(self, script: Arc<Script>) -> Result<(), ServerError> {
+        self.socket.serve(script, future::pending()).await.map_err(ServerError::Accept)
+    }
+}
+
+impl Responder for Script {
+    // A script answers at once, so its future is ready when made.
+    fn answer(&self, request: Request<Bytes>) -> impl Future<Output = Response<Bytes>> + Send {
+        future::ready(self.respond(&request))
+    }
+}

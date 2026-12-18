@@ -4,18 +4,25 @@ use crate::{
     model::{
         AttributeName,
         BuildError,
+        DocumentError,
         EntityId,
         MemberError,
         MemberProblem,
         evolution::{AggregationMethod, TemporalAttributeName},
+        reader::parse_json,
     },
     query::{EntityMapReturn, EntitySelector, EntitySplitting, Join, temporal_query::TemporalQuery},
-    snapshot::{EntityQuery, Problem, QueryDocument, QueryMember, SnapshotField, TemporalEvolutionQuery},
+    snapshot::{EntityQuery, Problem, QueryDocument, QueryKind, QueryMember, SnapshotField, TemporalEvolutionQuery, query_document::reader::read_query},
     subscription::ReadErrorKind,
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
 use std::num::NonZeroU32;
+
+/// Reads a query of kind `K`.
+fn read<K: QueryKind>(text: &str) -> Result<QueryDocument<K>, DocumentError<ReadErrorKind<Problem>>> {
+    read_query(parse_json(text)?)
+}
 
 /// An entity query holding every member of Table 5.2.23-1, in canonical order.
 const EVERY_MEMBER: &str = concat!(
@@ -30,7 +37,7 @@ const EVERY_MEMBER: &str = concat!(
 
 #[test]
 fn an_entity_query_with_every_member_round_trips_typed() {
-    let query = QueryDocument::<EntityQuery>::parse(EVERY_MEMBER).unwrap();
+    let query = read::<EntityQuery>(EVERY_MEMBER).unwrap();
     assert_eq!(query.render().to_string(), EVERY_MEMBER);
     assert_eq!(query.entities().len(), 2);
     assert_eq!(query.join(), Some(Join::Inline));
@@ -44,14 +51,17 @@ fn an_entity_query_with_every_member_round_trips_typed() {
 #[test]
 fn a_temporal_query_carries_its_aggregation() {
     let text = r#"{"type":"Query","entities":[{"type":"Vehicle"}],"temporalQ":{"timerel":"before","timeAt":"2030-01-01T00:00:00Z"},"aggrParams":{"aggrMethods":"min,max","aggrPeriodDuration":"PT1H"}}"#;
-    let query = QueryDocument::<TemporalEvolutionQuery>::parse(text).unwrap();
+    let query = read::<TemporalEvolutionQuery>(text).unwrap();
     assert_eq!(query.render().to_string(), text);
-    assert_eq!(query.temporal_q().time_at().to_string(), "2030-01-01T00:00:00Z");
+    assert_eq!(
+        query.temporal_q().render().to_string(),
+        r#"{"timerel":"before","timeAt":"2030-01-01T00:00:00Z"}"#
+    );
     assert_eq!(
         query.aggr_params().map(|params| params.methods().as_slice().to_vec()),
         Some(vec![AggregationMethod::Min, AggregationMethod::Max])
     );
-    let error = QueryDocument::<TemporalEvolutionQuery>::parse(&text.replace(r#"{"aggrMethods":"min,max","aggrPeriodDuration":"PT1H"}"#, "{}")).unwrap_err();
+    let error = read::<TemporalEvolutionQuery>(&text.replace(r#"{"aggrMethods":"min,max","aggrPeriodDuration":"PT1H"}"#, "{}")).unwrap_err();
     assert!(
         matches!(error.kind, ReadErrorKind::Member(MemberError::MissingMember { member: "aggrMethods" })),
         "{error:?}"
@@ -65,13 +75,13 @@ fn a_temporal_query_orders_by_id_under_a_collation_and_needs_order_by_to_be_an_a
         r#"{"type":"Query","entities":[{"type":"Vehicle"}],"temporalQ":{"timerel":"after","timeAt":"2020-01-01T00:00:00Z"},"#,
         r#""ordering":{"orderBy":["id;desc"],"collation":"und-u-kn-true"}}"#
     );
-    let query = QueryDocument::<TemporalEvolutionQuery>::parse(text).unwrap();
+    let query = read::<TemporalEvolutionQuery>(text).unwrap();
     assert_eq!(query.render().to_string(), text);
     assert_eq!(
         query.ordering().and_then(|ordering| ordering.collation()).map(ToString::to_string).as_deref(),
         Some("und-u-kn-true")
     );
-    let bare = QueryDocument::<TemporalEvolutionQuery>::parse(&text.replace(r#"["id;desc"]"#, r#""id;desc""#)).unwrap_err();
+    let bare = read::<TemporalEvolutionQuery>(&text.replace(r#"["id;desc"]"#, r#""id;desc""#)).unwrap_err();
     assert_eq!(bare.path.to_string(), "ordering.orderBy");
 }
 
@@ -80,14 +90,14 @@ fn a_query_builder_refuses_only_what_the_tables_forbid() {
     let problems = |build: Result<QueryDocument<EntityQuery>, BuildError<Problem>>| build.unwrap_err().problems().to_vec();
     let levelled = QueryDocument::<EntityQuery>::builder().join_level(2).build().unwrap();
     assert_eq!(levelled.join_level(), NonZeroU32::new(2));
-    let empty = QueryDocument::<EntityQuery>::parse(r#"{"type":"Query","containedBy":[]}"#).unwrap_err();
+    let empty = read::<EntityQuery>(r#"{"type":"Query","containedBy":[]}"#).unwrap_err();
     assert_eq!(empty.path.to_string(), "containedBy");
     let contained = QueryDocument::<EntityQuery>::builder()
         .contained_by([EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"))])
         .build()
         .unwrap();
     assert_eq!(contained.contained_by().len(), 1);
-    let forwarded = QueryDocument::<EntityQuery>::parse(r#"{"type":"Query","containedBy":["urn:ngsi-ld:Vehicle:A4567"]}"#).unwrap();
+    let forwarded = read::<EntityQuery>(r#"{"type":"Query","containedBy":["urn:ngsi-ld:Vehicle:A4567"]}"#).unwrap();
     assert_eq!(forwarded, contained);
     assert_eq!(
         problems(QueryDocument::builder().entities(Vec::<EntitySelector>::new()).build()),
@@ -143,7 +153,7 @@ fn only_a_temporal_query_names_the_scope_in_attrs() {
         text,
         r#"{"type":"Query","temporalQ":{"timerel":"after","timeAt":"2018-08-01T12:00:00Z"},"attrs":["speed","scope"]}"#
     );
-    assert_eq!(QueryDocument::<TemporalEvolutionQuery>::parse(&text).unwrap(), temporal);
+    assert_eq!(read::<TemporalEvolutionQuery>(&text).unwrap(), temporal);
     let error = QueryDocument::<EntityQuery>::builder().attrs(["speed", "scope"]).build().unwrap_err();
     assert!(
         matches!(
@@ -156,16 +166,16 @@ fn only_a_temporal_query_names_the_scope_in_attrs() {
         ),
         "{error:?}"
     );
-    assert!(QueryDocument::<EntityQuery>::parse(r#"{"type":"Query","attrs":["scope"]}"#).is_err());
+    assert!(read::<EntityQuery>(r#"{"type":"Query","attrs":["scope"]}"#).is_err());
 }
 
 #[test]
 fn an_empty_dataset_id_list_round_trips_and_differs_from_none() {
     let text = r#"{"type":"Query","datasetId":[]}"#;
-    let query = QueryDocument::<EntityQuery>::parse(text).unwrap();
+    let query = read::<EntityQuery>(text).unwrap();
     assert_eq!(query.dataset_ids().map(<[_]>::len), Some(0));
     assert_eq!(query.render().to_string(), text);
-    assert_eq!(QueryDocument::<EntityQuery>::parse(r#"{"type":"Query"}"#).unwrap().dataset_ids(), None);
+    assert_eq!(read::<EntityQuery>(r#"{"type":"Query"}"#).unwrap().dataset_ids(), None);
 }
 
 #[test]
@@ -190,5 +200,5 @@ fn an_entity_type_given_as_text_selects_that_type_and_is_checked_when_built() {
 fn a_query_may_write_the_keywords_for_its_type_and_the_types_of_its_selectors() {
     let aliased = r#"{"@type":"Query","entities":[{"@type":"Building"}]}"#;
     let terms = r#"{"type":"Query","entities":[{"type":"Building"}]}"#;
-    assert_eq!(QueryDocument::<EntityQuery>::parse(aliased).unwrap().render().to_string(), terms);
+    assert_eq!(read::<EntityQuery>(aliased).unwrap().render().to_string(), terms);
 }

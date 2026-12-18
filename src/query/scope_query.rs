@@ -19,7 +19,7 @@
 //!
 //! # Scope queries
 //!
-//! [`ScopeQuery`], [`ScopeAlternative`], [`ScopeConjunction`], [`ScopePattern`], [`LevelPattern`].
+//! [`ScopeQuery`].
 //!
 //! # Start functions
 //!
@@ -29,12 +29,11 @@
 //!
 //! The builders of these types are in [`builders`].
 
-pub use crate::query::scope_query::pattern::{LevelPattern, ScopePattern};
 use crate::query::{
     Expected,
     ParseError,
     grammar::{self, write_separated},
-    scope_query::builders::ScopeQueryBuilder,
+    scope_query::{builders::ScopeQueryBuilder, pattern::ScopePattern},
 };
 use std::{fmt, str::FromStr};
 
@@ -44,17 +43,9 @@ mod pattern;
 
 /// A parenthesised conjunction of scope patterns: the entities within all of them.
 ///
-/// It is the first `OrScopeQ` production of NGSI-LD clause 4.19.
+/// It is the first `OrScopeQ` production of NGSI-LD clause 4.19; there is at least one pattern.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ScopeConjunction(Vec<ScopePattern>);
-
-impl ScopeConjunction {
-    /// Returns the patterns; there is at least one.
-    #[must_use]
-    pub fn patterns(&self) -> &[ScopePattern] {
-        &self.0
-    }
-}
+struct ScopeConjunction(Vec<ScopePattern>);
 
 // The patterns are parenthesised and joined with `;`, which a derive cannot express.
 impl fmt::Display for ScopeConjunction {
@@ -67,22 +58,9 @@ impl fmt::Display for ScopeConjunction {
 
 /// One alternative of a scope query.
 ///
-/// It is the `OrScopeQ` production of NGSI-LD clause 4.19.
-///
-/// The enum is exhaustive: clause 4.19 defines these three forms.
-///
-/// ```
-/// use ngsi_ld::query::scope_query::{ScopeAlternative, ScopeQuery};
-///
-/// let query: ScopeQuery = "/Madrid/Gardens/#".parse()?;
-/// assert!(matches!(
-///     query.alternatives(),
-///     [ScopeAlternative::Subtree(_)]
-/// ));
-/// # Ok::<(), anyhow::Error>(())
-/// ```
+/// It is the `OrScopeQ` production of NGSI-LD clause 4.19, which defines these three forms.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
-pub enum ScopeAlternative {
+enum ScopeAlternative {
     /// The entities within a scope the pattern matches.
     #[display("{_0}")]
     Scope(ScopePattern),
@@ -111,32 +89,12 @@ enum Selection {
 /// use ngsi_ld::query::scope_query::ScopeQuery;
 ///
 /// let query: ScopeQuery = "(/Madrid/Districts;/CompanyA),/CompanyB".parse()?;
-/// assert_eq!(query.alternatives().len(), 2);
 /// assert_eq!(query.to_string(), "(/Madrid/Districts;/CompanyA)|/CompanyB");
+/// assert!("/Madrid;/CompanyA".parse::<ScopeQuery>().is_err());
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScopeQuery(Selection);
-
-impl ScopeQuery {
-    /// Whether the query is `/#`, which selects every entity with a scope.
-    #[must_use]
-    pub const fn is_any_scope(&self) -> bool {
-        match self.0 {
-            Selection::AnyScope => true,
-            Selection::Alternatives(_) => false,
-        }
-    }
-
-    /// Returns the alternatives; none for `/#`.
-    #[must_use]
-    pub fn alternatives(&self) -> &[ScopeAlternative] {
-        match &self.0 {
-            Selection::AnyScope => &[],
-            Selection::Alternatives(alternatives) => alternatives,
-        }
-    }
-}
 
 // Alternatives are joined with `|`, which a derive cannot express.
 impl fmt::Display for ScopeQuery {

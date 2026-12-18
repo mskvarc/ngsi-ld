@@ -15,16 +15,41 @@
 //! [`subscription`](crate::subscription): the dependency runs from registrations to subscriptions, never back.
 //!
 //! ```
-//! use ngsi_ld::{model::Input, registration::CSourceRegistration};
+//! use ngsi_ld::{
+//!     model::{EntityTypeName, Output},
+//!     registration::{CSourceRegistration, EntityInfo, RegistrationInfo},
+//! };
 //!
-//! let text = concat!(
-//!     r#"{"type":"ContextSourceRegistration","#,
-//!     r#""information":[{"entities":[{"type":"Vehicle"}],"#,
-//!     r#""propertyNames":["speed"]}],"#,
-//!     r#""endpoint":"http://my.csource.org:1026/"}"#
+//! let vehicle_speed = RegistrationInfo::builder()
+//!     .entities([EntityInfo::new("Vehicle".parse::<EntityTypeName>()?)])
+//!     .property_names(["speed"])
+//!     .build()?;
+//! let registration = CSourceRegistration::builder("http://my.csource.org:1026/")
+//!     .information([vehicle_speed])
+//!     .build()?;
+//! assert_eq!(
+//!     registration.render().to_string(),
+//!     concat!(
+//!         r#"{"type":"ContextSourceRegistration","#,
+//!         r#""information":[{"entities":[{"type":"Vehicle"}],"propertyNames":["speed"]}],"#,
+//!         r#""endpoint":"http://my.csource.org:1026/"}"#
+//!     )
 //! );
-//! let registration = CSourceRegistration::<Input>::parse(text)?;
-//! assert_eq!(registration.render().to_string(), text);
+//! let returned = CSourceRegistration::<Output>::parse(concat!(
+//!     r#"{"id":"urn:ngsi-ld:ContextSourceRegistration:csr1","#,
+//!     r#""type":"ContextSourceRegistration","#,
+//!     r#""information":[{"entities":[{"type":"Vehicle"}],"propertyNames":["speed"]}],"#,
+//!     r#""endpoint":"http://my.csource.org:1026/","status":"ok","createdAt":"2024-04-01T10:00:00Z"}"#
+//! ))?;
+//! assert_eq!(
+//!     returned.into_input().render().to_string(),
+//!     concat!(
+//!         r#"{"id":"urn:ngsi-ld:ContextSourceRegistration:csr1","#,
+//!         r#""type":"ContextSourceRegistration","#,
+//!         r#""information":[{"entities":[{"type":"Vehicle"}],"propertyNames":["speed"]}],"#,
+//!         r#""endpoint":"http://my.csource.org:1026/"}"#
+//!     )
+//! );
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 //!
@@ -380,19 +405,6 @@ impl<D: RegistrationDirection> CSourceRegistration<D> {
         RawJson::from_json(Json::Object(object))
     }
 
-    /// Reads a registration in direction `D`, checking the rules of Tables 5.2.8-1 to 5.2.11-1 and 5.2.34-1 and of
-    /// clause 4.3.6, and keeping its `@context`. A member the tables do not define is a Context Source Property
-    /// (clause 4.9), read with its value in order.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including a member that is neither defined by the
-    /// tables nor a valid Context Source Property name, an output-only member in an [`Input`] document, a property
-    /// value holding `null`, and the broken rules.
-    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
-        read_registration(text)
-    }
-
     /// Reads a registration from JSON already parsed, such as an element of an array.
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
         reader::read_registration_json(json)
@@ -415,6 +427,18 @@ impl CSourceRegistration<Input> {
 }
 
 impl CSourceRegistration<Output> {
+    /// Reads a registration as a broker returns it, checking the rules of Tables 5.2.8-1 to 5.2.11-1 and 5.2.34-1
+    /// and of clause 4.3.6, and keeping its `@context`. A member the tables do not define is a Context Source
+    /// Property (clause 4.9), read with its value in order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError`] naming the member at fault, including a member that is neither defined by the
+    /// tables nor a valid Context Source Property name, a property value holding `null`, and the broken rules.
+    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
+        read_registration(text)
+    }
+
     /// Returns the identifier (`id`).
     #[must_use]
     pub const fn id(&self) -> &RegistrationId {

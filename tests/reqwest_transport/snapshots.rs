@@ -18,8 +18,8 @@ use ngsi_ld::{
         operation::CreateEntity,
     },
     model::{Entity, EntityId, ErrorType, Input, Lossless},
-    query::q,
-    snapshot::{SettledStatus, Snapshot, SnapshotClone, SnapshotFragment, SnapshotId, SnapshotMember, SnapshotStatus},
+    query::{EntitySelector, q},
+    snapshot::{QueryDocument, SettledStatus, Snapshot, SnapshotClone, SnapshotFragment, SnapshotId, SnapshotMember, SnapshotStatus},
 };
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -109,7 +109,11 @@ async fn every_snapshot_operation_reaches_the_wire_and_reads_its_answer() {
         .mount(&server)
         .await;
     let client = client(&server.uri());
-    let snapshot: Snapshot<Input> = Snapshot::parse(&vehicles_json().to_string()).unwrap();
+    let vehicles = QueryDocument::builder()
+        .entities([EntitySelector::new("Vehicle".parse().unwrap())])
+        .build()
+        .unwrap();
+    let snapshot: Snapshot<Input> = Snapshot::builder().query(vehicles).lifetime("PT1H".parse().unwrap()).build().unwrap();
     let snapshots = client.snapshots();
     let created = snapshots.create(&snapshot).send().await.unwrap();
     assert_eq!(created.id(), Some(s()));

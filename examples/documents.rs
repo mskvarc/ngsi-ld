@@ -1,5 +1,6 @@
 //! Builds, writes and reads the documents of the data model without any feature: an entity in each representation,
-//! a received entity turned into one a client sends, invalid documents refused, and two fragments.
+//! a received entity turned into one a client sends, invalid documents refused, and two fragments in both lossless
+//! forms.
 //!
 //! Run it with `cargo run --example documents`.
 
@@ -17,7 +18,6 @@ use ngsi_ld::model::{
     Lossless,
     Output,
     PatchMember,
-    Projected,
     Property,
     Representation,
 };
@@ -71,19 +71,14 @@ fn main() -> anyhow::Result<()> {
     }
 
     let fragment = EntityFragment::builder().property("speed", 0).delete("isParked").build()?;
-    let text = fragment.render(Lossless::Normalized).to_string();
-    println!("a fragment setting speed and deleting isParked:\n{text}");
-    let parsed = EntityFragment::<Projected>::parse(&text, Lossless::Normalized)?;
-    println!("read back, concise:\n{}", parsed.render(Lossless::Concise));
+    println!("a fragment setting speed and deleting isParked:\n{}", fragment.render(Lossless::Normalized));
+    println!("concise:\n{}", fragment.render(Lossless::Concise));
 
     let speed = Attribute::from(Property::builder(90).observed_at(observed_at).build()?)
         .into_patch()
         .delete_member(PatchMember::UnitCode)?;
-    let text = speed.render(Lossless::Normalized).to_string();
-    println!("a fragment of speed deleting its unitCode:\n{text}");
-    match Change::<AttributeFragment, InstanceDeletion>::parse(&text, Lossless::Normalized)? {
-        Change::Set(fragment) => println!("read back, concise:\n{}", fragment.render(Lossless::Concise)),
-        Change::Delete(deletion) => println!("read back as a deletion: {deletion:?}"),
-    }
+    let update = Change::<AttributeFragment, InstanceDeletion>::from(speed);
+    println!("a fragment of speed deleting its unitCode:\n{}", update.render(Lossless::Normalized));
+    println!("concise:\n{}", update.render(Lossless::Concise));
     Ok(())
 }

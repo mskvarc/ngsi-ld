@@ -1,5 +1,5 @@
-//! The names of the URL parameters of the HTTP binding, the one spelling the crate writes into a request and reads
-//! from a received one.
+//! The names of the URL parameters of the HTTP binding, in the one spelling the crate writes into a request and parses
+//! back from a query string.
 
 /// A URL parameter of the HTTP binding, spelled as the specification writes it.
 ///

@@ -1,16 +1,16 @@
-//! Moves a vehicle and a query between two `@context`s that name the same things differently: expands names and the
-//! document, compacts it under the other context, and re-contextualises the vehicle and a query. Nothing is fetched.
+//! Moves a vehicle and a query between two `@context`s that name the same things differently: expands names under
+//! both contexts, and re-contextualises the vehicle and a query. Nothing is fetched.
 //!
 //! Run it with `cargo run --features linked-data --example linked_data`.
 
 use anyhow::Context as _;
 use ngsi_ld::{
     linked_data::{ActiveContext, ContextProcessor},
-    model::{AttributeName, Entity, Input, Lossless, Representation},
+    model::{AttributeName, Entity, Lossless, Output, Representation},
     query::q::Query,
 };
 
-/// The vehicle as the fleet writes it, under the fleet's context.
+/// The vehicle as the fleet's broker returns it, under the fleet's context.
 const FLEET_VEHICLE: &str = r#"{
     "id": "urn:ngsi-ld:Vehicle:A4567",
     "type": "Vehicle",
@@ -24,8 +24,8 @@ const FLEET_VEHICLE: &str = r#"{
     }
 }"#;
 
-/// The same vehicle as the garage writes it, under the garage's context: `fleet:` is a prefix, not a term, of the
-/// license plate.
+/// The same vehicle as the garage's broker returns it, under the garage's context: `fleet:` is a prefix, not a term,
+/// of the license plate.
 const GARAGE_VEHICLE: &str = r#"{
     "id": "urn:ngsi-ld:Vehicle:A4567",
     "type": "Car",
@@ -39,9 +39,9 @@ const GARAGE_VEHICLE: &str = r#"{
     }
 }"#;
 
-/// Reads a vehicle and processes the `@context` it carries.
-async fn read(processor: &ContextProcessor, text: &str) -> anyhow::Result<(Entity<Input>, ActiveContext)> {
-    let vehicle = Entity::<Input>::parse(text, Lossless::Normalized)?;
+/// Reads a vehicle a broker returns and processes the `@context` it carries.
+async fn read(processor: &ContextProcessor, text: &str) -> anyhow::Result<(Entity<Output>, ActiveContext)> {
+    let vehicle = Entity::<Output>::parse(text, Lossless::Normalized)?;
     let context = vehicle.context.as_ref().context("the vehicle carries no @context")?;
     let active = processor.process_offline(context).await?;
     Ok((vehicle, active))
@@ -55,17 +55,14 @@ async fn main() -> anyhow::Result<()> {
 
     let vehicle_type = fleet_vehicle.entity_type.as_one().context("the vehicle has several types")?;
     println!("{vehicle_type} expands to {}", fleet.expand(vehicle_type)?);
+    let car_type = garage_vehicle.entity_type.as_one().context("the car has several types")?;
+    println!("{car_type} expands to {} for the garage", garage.expand(car_type)?);
     // brandName is in neither context, so it expands under the core context's default vocabulary.
     for name in ["speed", "plate", "brandName"] {
         let name: AttributeName = name.parse()?;
         println!("{name} expands to {}", fleet.expand(&name)?);
     }
 
-    let expanded = fleet.expand_document(&fleet_vehicle).await?;
-    println!("the fleet's vehicle as JSON-LD: {}", expanded.render());
-    println!("the garage's vehicle as JSON-LD: {}", garage.expand_document(&garage_vehicle).await?.render());
-    let compacted: Entity<Input> = garage.compact_document(&expanded).await?;
-    println!("compacted under the garage's context: {}", compacted.render(Representation::Normalized));
     let recontextualized = garage.recontextualize(fleet_vehicle, &fleet)?;
     println!("re-contextualised for the garage: {}", recontextualized.render(Representation::Normalized));
 

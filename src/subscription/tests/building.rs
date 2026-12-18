@@ -21,6 +21,7 @@ use crate::{
         ChangeReporting,
         Endpoint,
         EndpointMember,
+        EntitySubscription,
         NotificationMember,
         NotificationParams,
         NotificationTrigger,
@@ -31,6 +32,7 @@ use crate::{
         SubscriptionFragment,
         SubscriptionMember,
         SystemAttributeReporting,
+        reader::read_subscription,
         tests::{endpoint, notification, problems, round_trip, vehicles},
         writer::notification_params,
     },
@@ -39,8 +41,8 @@ use iri_rs::iri;
 use pretty_assertions::assert_eq;
 use url::Url;
 
-/// A subscription with every member set.
-pub(super) fn full_subscription() -> Subscription<Input> {
+/// Notification parameters with every member set.
+pub(super) fn full_notification() -> NotificationParams<Input> {
     let endpoint = Endpoint::builder("http://my.endpoint.org/notify")
         .accept(NgsiLdMediaType::JsonLd)
         .timeout(2000)
@@ -49,7 +51,7 @@ pub(super) fn full_subscription() -> Subscription<Input> {
         .notifier_info("MQTT-Version", "mqtt5.0")
         .build()
         .unwrap();
-    let notification = NotificationParams::builder(endpoint)
+    NotificationParams::builder(endpoint)
         .attributes(["speed"])
         .pick("speed,brandName".parse().unwrap())
         .omit("owner".parse().unwrap())
@@ -59,21 +61,30 @@ pub(super) fn full_subscription() -> Subscription<Input> {
         .join(Join::Inline)
         .join_level(2)
         .build()
-        .unwrap();
+        .unwrap()
+}
+
+/// The vehicles a subscription with every member set selects: two by id, and the ones whose id matches a pattern.
+pub(super) fn full_selectors() -> [EntitySelector; 2] {
+    [
+        vehicles().with_ids(
+            OneOrMany::try_from(vec![
+                EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567")),
+                EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211")),
+            ])
+            .unwrap(),
+        ),
+        vehicles().with_id_pattern("urn:ngsi-ld:Vehicle:.*".parse().unwrap()),
+    ]
+}
+
+/// A subscription with every member set.
+pub(super) fn full_subscription() -> Subscription<Input> {
     Subscription::builder()
         .id(iri!("urn:ngsi-ld:Subscription:full"))
         .subscription_name("Speed watch")
         .description("Vehicles above 50")
-        .entities([
-            vehicles().with_ids(
-                OneOrMany::try_from(vec![
-                    EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567")),
-                    EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211")),
-                ])
-                .unwrap(),
-            ),
-            vehicles().with_id_pattern("urn:ngsi-ld:Vehicle:.*".parse().unwrap()),
-        ])
+        .entities(full_selectors())
         .watched_attributes(["speed"])
         .notification_triggers([NotificationTrigger::AttributeUpdated, NotificationTrigger::EntityCreated])
         .throttling(5)
@@ -87,7 +98,7 @@ pub(super) fn full_subscription() -> Subscription<Input> {
         .json_keys(["parkingTickets"])
         .locality(Locality::Distributed)
         .split_entities(EntitySplitting::Split)
-        .notification(notification)
+        .notification(full_notification())
         .activation(Activation::Paused)
         .expires_at("2024-05-01T10:00:00Z".parse().unwrap())
         .jsonld_context("https://example.org/context.jsonld")
@@ -97,7 +108,7 @@ pub(super) fn full_subscription() -> Subscription<Input> {
 }
 
 /// The canonical text of `full_subscription`.
-pub(super) const FULL: &str = concat!(
+const FULL: &str = concat!(
     r#"{"id":"urn:ngsi-ld:Subscription:full","type":"Subscription","subscriptionName":"Speed watch","description":"Vehicles above 50","#,
     r#""entities":[{"type":"Vehicle","id":["urn:ngsi-ld:Vehicle:A4567","urn:ngsi-ld:Vehicle:B9211"]},{"type":"Vehicle","idPattern":"urn:ngsi-ld:Vehicle:.*"}],"#,
     r#""watchedAttributes":["speed"],"notificationTrigger":["entityCreated","attributeUpdated"],"throttling":5,"q":"speed>50","#,
@@ -124,7 +135,7 @@ fn a_subscription_of_vehicles_holds_the_entities_and_the_endpoint() {
 fn every_member_is_written_in_canonical_order() {
     let subscription = full_subscription();
     assert_eq!(subscription.render().to_string(), FULL);
-    assert_eq!(Subscription::<Input>::parse(FULL).unwrap(), subscription);
+    assert_eq!(read_subscription::<Input, EntitySubscription>(FULL).unwrap(), subscription);
 }
 
 #[test]

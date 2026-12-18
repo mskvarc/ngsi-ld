@@ -55,8 +55,8 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
     /// greater than 0, an empty list Table 5.2.12-1 forbids, a repeated trigger, a member both set and deleted, a
     /// deleted member of the other kind of subscription, and `watchedAttributes` or `throttling` set together with
     /// `timeInterval`.
-    #[builder(start_fn(name = kind_builder, vis = "pub(crate)"))]
-    pub fn new(
+    #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = "pub(crate)"))]
+    fn new(
         #[builder(field)] deletions: Vec<SubscriptionMember>,
         #[builder(field)] kind_members: <K::Members as KindMembers>::Changes,
         #[builder(into)] subscription_name: Option<String>,

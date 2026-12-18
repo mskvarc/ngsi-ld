@@ -14,6 +14,7 @@ use ngsi_ld::{
         operation::{ArgumentError, SystemAttributes},
     },
     model::{APPLICATION_JSON, DateTime, Input, Representation, SimplifiedSpelling},
+    query::EntitySelector,
     subscription::{Activation, Endpoint, NotificationParams, Subscription, SubscriptionFragment, SubscriptionId},
 };
 use pretty_assertions::assert_eq;
@@ -37,9 +38,14 @@ fn vehicles_json() -> Value {
     })
 }
 
-/// `vehicles_json` as a subscription.
+/// The subscription of `vehicles_json`, built.
 fn vehicles() -> Subscription<Input> {
-    Subscription::parse(&vehicles_json().to_string()).unwrap()
+    let endpoint = Endpoint::builder("http://my.endpoint.org/notify").build().unwrap();
+    Subscription::builder()
+        .entities([EntitySelector::new("Vehicle".parse().unwrap())])
+        .notification(NotificationParams::builder(endpoint).build().unwrap())
+        .build()
+        .unwrap()
 }
 
 /// A retrieved subscription with the id `id`.

@@ -43,7 +43,7 @@ use std::sync::Arc;
 /// ```
 #[derive(Clone, derive_more::Debug)]
 pub struct ContextProcessor {
-    /// The bundled documents, shared with every active context the processor builds.
+    /// The bundled documents, shared by every clone of the processor.
     #[debug(skip)]
     bundled: Arc<BundledContexts>,
 }
@@ -67,7 +67,7 @@ impl ContextProcessor {
     /// Returns [`ProcessingError::Processing`] if the bundled core context does not process, a defect of the
     /// build.
     pub async fn core(&self) -> Result<ActiveContext, ProcessingError<RequiresLoader>> {
-        ActiveContext::build(None, &OfflineLoader, Arc::clone(&self.bundled)).await
+        ActiveContext::build(None, &OfflineLoader, &self.bundled).await
     }
 
     /// Processes `context` without loading anything: every remote context it references must be the core
@@ -78,7 +78,7 @@ impl ContextProcessor {
     /// Returns [`ProcessingError::Loading`] carrying [`RequiresLoader`] for a remote context other than the core
     /// context, and the errors of [`ContextProcessor::process`].
     pub async fn process_offline(&self, context: &Context) -> Result<ActiveContext, ProcessingError<RequiresLoader>> {
-        ActiveContext::build(Some(context), &OfflineLoader, Arc::clone(&self.bundled)).await
+        ActiveContext::build(Some(context), &OfflineLoader, &self.bundled).await
     }
 
     /// Processes `context`, loading the remote contexts it references with `loader`; the core context is always
@@ -91,7 +91,7 @@ impl ContextProcessor {
     /// [`ProcessingError::Loading`] for a remote context `loader` cannot load, and [`ProcessingError::Processing`]
     /// when JSON-LD context processing fails.
     pub async fn process<L: RemoteContextLoader>(&self, context: &Context, loader: &L) -> Result<ActiveContext, ProcessingError<L::Error>> {
-        ActiveContext::build(Some(context), loader, Arc::clone(&self.bundled)).await
+        ActiveContext::build(Some(context), loader, &self.bundled).await
     }
 }
 

@@ -1,37 +1,64 @@
 //! A receiver of notifications in the test process, which the broker reaches from its container (clause 6.3.8).
 
-use std::{env, net::TcpListener, str, time::Duration};
-use tokio::time::sleep;
-use wiremock::{Mock, MockServer, Request, ResponseTemplate, matchers::method};
+use ngsi_ld::receiver::{Delivered, Listener, ListenerError, Notifications};
+use std::{
+    env,
+    fmt::Debug,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    time::Duration,
+};
+use tokio::time::{Instant, timeout_at};
+use url::Url;
 
 /// The environment variable naming the host under which the broker reaches the test process.
 const NOTIFICATION_HOST_VARIABLE: &str = "NGSI_LD_TEST_NOTIFICATION_HOST";
 
-/// A receiver of notifications listening on every interface, so the broker reaches it from its container.
-pub(crate) async fn receiver() -> MockServer {
-    let listener = TcpListener::bind("0.0.0.0:0").unwrap();
-    let server = MockServer::builder().listener(listener).start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200)).mount(&server).await;
-    server
+/// Every interface, on a port the system chooses, so the broker reaches the receiver from its container.
+const EVERY_INTERFACE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0);
+
+/// How long a test waits for the notification it expects.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// A listener serving on a task of its own, and the notifications of kind `N` it received.
+pub(crate) struct Receiver<N> {
+    /// The notification endpoint URI under which the broker reaches the listener.
+    uri: Url,
+    /// The notifications the listener received; dropping them stops the listener.
+    notifications: Notifications<N>,
 }
 
-/// The URL under which the broker reaches `receiver`.
-pub(crate) fn notification_uri(receiver: &MockServer) -> String {
+/// Opens a listener with `open` on every interface and serves it on a task of its own.
+pub(crate) async fn receiver<N, F>(open: impl FnOnce(SocketAddr) -> F) -> Receiver<N>
+where
+    N: Send + 'static,
+    F: Future<Output = Result<(Listener, Notifications<N>), ListenerError>>,
+{
     let host = env::var(NOTIFICATION_HOST_VARIABLE).expect("NGSI_LD_TEST_NOTIFICATION_HOST names the host under which the broker reaches the tests");
-    format!("http://{host}:{}/notify", receiver.address().port())
+    let (listener, notifications) = open(EVERY_INTERFACE).await.unwrap();
+    let mut uri = listener.url().clone();
+    uri.set_host(Some(&host)).unwrap();
+    tokio::spawn(async move { listener.serve().await.unwrap() });
+    Receiver { uri, notifications }
 }
 
-/// Waits up to 30 seconds for a notification `read` accepts, and returns it with its request; or, when none
-/// arrives, the bodies of every request the receiver got.
-pub(crate) async fn notification<T>(receiver: &MockServer, read: impl Fn(&str) -> Option<T>) -> Result<(T, Request), Vec<String>> {
-    for _ in 0..60 {
-        for request in receiver.received_requests().await.unwrap_or_default() {
-            if let Some(found) = str::from_utf8(&request.body).ok().and_then(&read) {
-                return Ok((found, request));
+impl<N: Debug + Send> Receiver<N> {
+    /// The notification endpoint URI under which the broker reaches the receiver.
+    pub(crate) fn uri(&self) -> &str {
+        self.uri.as_str()
+    }
+
+    /// Waits up to 30 seconds for a notification `accept` takes, and returns it with the request that carried it; or,
+    /// when none arrives, every other notification and refused request the receiver got.
+    pub(crate) async fn notification(&mut self, accept: impl Fn(&N) -> bool) -> Result<Delivered<N>, Vec<String>> {
+        let deadline = Instant::now() + PATIENCE;
+        let mut others = Vec::new();
+        loop {
+            match timeout_at(deadline, self.notifications.next()).await {
+                Ok(Some(Ok(delivered))) if accept(delivered.notification()) => return Ok(delivered),
+                Ok(Some(Ok(delivered))) => others.push(format!("{:?}", delivered.notification())),
+                Ok(Some(Err(error))) => others.push(format!("{error:?}")),
+                Ok(None) | Err(_) => return Err(others),
             }
         }
-        sleep(Duration::from_millis(500)).await;
     }
-    let requests = receiver.received_requests().await.unwrap_or_default();
-    Err(requests.iter().map(|request| String::from_utf8_lossy(&request.body).into_owned()).collect())
 }

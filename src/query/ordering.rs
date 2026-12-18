@@ -15,13 +15,16 @@
 //!     .then_descending("age")
 //!     .collation("de-u-co-phonebk")
 //!     .build()?;
-//! assert_eq!(ordering.order_by().to_string(), "name,age;desc");
+//! assert_eq!(
+//!     ordering.render().to_string(),
+//!     r#"{"orderBy":["name","age;desc"],"collation":"de-u-co-phonebk"}"#
+//! );
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 //!
 //! # Orderings
 //!
-//! [`EntityOrdering`], [`OrderBy`], [`OrderingTerm`], [`OrderingKey`], [`SortDirection`].
+//! [`EntityOrdering`], [`OrderBy`].
 //!
 //! # Start functions
 //!
@@ -61,21 +64,9 @@ mod parser;
 
 /// The direction of one ordering term.
 ///
-/// It is the `directionOp` production of NGSI-LD clause 4.23.3.
-///
-/// The enum is exhaustive: clause 4.23.1 defines four sort orders.
-///
-/// ```
-/// use ngsi_ld::query::ordering::SortDirection;
-///
-/// assert_eq!(SortDirection::DistanceAscending.to_string(), "dist-asc");
-/// assert_eq!(
-///     "desc".parse::<SortDirection>(),
-///     Ok(SortDirection::Descending)
-/// );
-/// ```
+/// It is the `directionOp` production of NGSI-LD clause 4.23.3; clause 4.23.1 defines four sort orders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
-pub enum SortDirection {
+pub(crate) enum SortDirection {
     /// `asc`: ascending by value, the default when a term names no direction.
     #[strum(serialize = "asc")]
     Ascending,
@@ -92,8 +83,7 @@ pub enum SortDirection {
 
 impl SortDirection {
     /// Whether the direction sorts by distance, which needs an origin.
-    #[must_use]
-    pub const fn is_distance(self) -> bool {
+    const fn is_distance(self) -> bool {
         match self {
             Self::Ascending | Self::Descending => false,
             Self::DistanceAscending | Self::DistanceDescending => true,
@@ -103,19 +93,10 @@ impl SortDirection {
 
 /// What an ordering term sorts by: an entity member or an attribute path.
 ///
-/// It keys a term of the `orderBy` parameter (NGSI-LD clause 6.4.3.2).
-///
-/// The enum is exhaustive: clause 6.4.3.2 names `id`, `type`, `scope` or an attribute.
-///
-/// ```
-/// use ngsi_ld::query::{ordering::OrderingKey, projection::EntityMember, q::ValuePath};
-///
-/// let id = OrderingKey::from(ValuePath::new("id".parse()?));
-/// assert_eq!(id, OrderingKey::Member(EntityMember::Id));
-/// # Ok::<(), anyhow::Error>(())
-/// ```
+/// It keys a term of the `orderBy` parameter (NGSI-LD clause 6.4.3.2), which names `id`, `type`, `scope` or an
+/// attribute.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
-pub enum OrderingKey {
+pub(crate) enum OrderingKey {
     /// `id`, `type` or `scope`.
     #[display("{_0}")]
     Member(EntityMember),
@@ -140,20 +121,8 @@ impl From<ValuePath> for OrderingKey {
 /// One term of an ordering: what it sorts by and, optionally, in which direction.
 ///
 /// It is the `OrderingTerm` production of NGSI-LD clause 4.23.3, without its list.
-///
-/// ```
-/// use ngsi_ld::query::{
-///     ordering::{OrderingKey, OrderingTerm, SortDirection},
-///     q::ValuePath,
-/// };
-///
-/// let term = OrderingTerm::new(OrderingKey::from(ValuePath::new("age".parse()?)))
-///     .with_direction(SortDirection::Descending);
-/// assert_eq!(term.to_string(), "age;desc");
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OrderingTerm {
+pub(crate) struct OrderingTerm {
     /// What the term sorts by.
     key: OrderingKey,
     /// The direction, when one is written; ascending otherwise (clause 4.23.3).
@@ -162,14 +131,12 @@ pub struct OrderingTerm {
 
 impl OrderingTerm {
     /// A term sorting by `key`, without a written direction.
-    #[must_use]
-    pub const fn new(key: OrderingKey) -> OrderingTerm {
+    const fn new(key: OrderingKey) -> OrderingTerm {
         OrderingTerm { key, direction: None }
     }
 
     /// Writes the direction `direction`.
-    #[must_use]
-    pub fn with_direction(self, direction: SortDirection) -> Self {
+    fn with_direction(self, direction: SortDirection) -> Self {
         Self {
             direction: Some(direction),
             ..self
@@ -177,14 +144,14 @@ impl OrderingTerm {
     }
 
     /// Returns what the term sorts by.
-    #[must_use]
-    pub const fn key(&self) -> &OrderingKey {
+    #[cfg(feature = "http")]
+    pub(crate) const fn key(&self) -> &OrderingKey {
         &self.key
     }
 
     /// Returns the written direction; `None` sorts ascending (clause 4.23.3).
-    #[must_use]
-    pub const fn direction(&self) -> Option<SortDirection> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn direction(&self) -> Option<SortDirection> {
         self.direction
     }
 
@@ -204,14 +171,15 @@ impl fmt::Display for OrderingTerm {
 
 /// The value of the `orderBy` parameter: a non-empty list of terms, applied in turn.
 ///
-/// It is written in the NGSI-LD Entity Ordering Language of clause 4.23.3.
+/// It is written in the NGSI-LD Entity Ordering Language of clause 4.23.3. [`EntityOrderingBuilder`] completes it
+/// into an [`EntityOrdering`].
 ///
 /// ```
 /// use ngsi_ld::query::ordering::OrderBy;
 ///
 /// let order_by: OrderBy = "name,age;desc".parse()?;
-/// assert_eq!(order_by.terms().len(), 2);
 /// assert_eq!(order_by.to_string(), "name,age;desc");
+/// assert!("name;up".parse::<OrderBy>().is_err());
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -219,8 +187,7 @@ pub struct OrderBy(Vec<OrderingTerm>);
 
 impl OrderBy {
     /// Returns the terms, in the order they apply; there is at least one.
-    #[must_use]
-    pub fn terms(&self) -> &[OrderingTerm] {
+    pub(crate) fn terms(&self) -> &[OrderingTerm] {
         &self.0
     }
 }
@@ -258,7 +225,10 @@ impl FromStr for OrderBy {
 ///
 /// let origin = Shape::Point(Position::try_new(8.0, 40.0)?);
 /// let nearest = ordering::nearest("location").origin(origin).build()?;
-/// assert_eq!(nearest.order_by().to_string(), "location;dist-asc");
+/// assert_eq!(
+///     nearest.render().to_string(),
+///     r#"{"orderBy":["location;dist-asc"],"coordinates":[8,40]}"#
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -273,20 +243,17 @@ pub struct EntityOrdering {
 
 impl EntityOrdering {
     /// Returns the terms (`orderBy`).
-    #[must_use]
-    pub const fn order_by(&self) -> &OrderBy {
+    pub(crate) const fn order_by(&self) -> &OrderBy {
         &self.order_by
     }
 
     /// Returns the collation (`collation`), a BCP 47 tag with a `-u-` extension such as `de-u-co-phonebk`.
-    #[must_use]
-    pub const fn collation(&self) -> Option<&LangTagBuf> {
+    pub(crate) const fn collation(&self) -> Option<&LangTagBuf> {
         self.collation.as_ref()
     }
 
     /// Returns the geometry distances are measured from (`orderFrom` and `orderGeometry`).
-    #[must_use]
-    pub const fn origin(&self) -> Option<&Shape> {
+    pub(crate) const fn origin(&self) -> Option<&Shape> {
         self.origin.as_ref()
     }
 }
@@ -300,7 +267,10 @@ impl EntityOrdering {
 /// use ngsi_ld::query::{ordering, q};
 ///
 /// let ordering = ordering::by(q::attr("address").member("city")).build()?;
-/// assert_eq!(ordering.order_by().to_string(), "address[city]");
+/// assert_eq!(
+///     ordering.render().to_string(),
+///     r#"{"orderBy":["address[city]"]}"#
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[must_use]

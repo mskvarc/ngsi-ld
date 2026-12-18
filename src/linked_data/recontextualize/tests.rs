@@ -6,16 +6,55 @@ use crate::{
         TranslationError,
         fixtures::{A, B, active, core},
     },
-    model::{AttributesError, DocumentError, Entity, Input, Lossless, Output, discovery::EntityTypeInfo, evolution::TemporalEntity},
-    registration::{CSourceRegistration, RegistrationFragment},
-    snapshot::{EntityQuery, QueryDocument, Snapshot},
-    subscription::{Notification, Subscription},
+    model::{
+        AttributesError,
+        Complete,
+        DocumentError,
+        DocumentErrorKind,
+        Entity,
+        EntityTypeName,
+        Input,
+        Lossless,
+        Output,
+        Value,
+        discovery::EntityTypeInfo,
+        evolution::read::read_temporal_entity,
+        reader::parse_json,
+        representation::read::read_entity,
+    },
+    registration::{CSourceRegistration, EntityInfo, RegistrationFragment, RegistrationInfo},
+    snapshot::{EntityQuery, QueryDocument, Snapshot, query_document::reader::read_query},
+    subscription::{EntitySubscription, Notification, Subscription, reader::read_subscription},
 };
+use indexmap::IndexMap;
 use pretty_assertions::assert_eq;
 
 /// `text` with the `@context` `context` added as its last member.
 fn with_context(text: &str, context: &str) -> String {
     format!("{},\"@context\":{context}}}", text.strip_suffix('}').unwrap())
+}
+
+/// Reads an entity a client sends, in normalized form.
+fn entity(text: &str) -> Entity<Input> {
+    read_entity(parse_json::<DocumentErrorKind>(text).unwrap(), Lossless::Normalized).unwrap()
+}
+
+/// Reads a subscription a client sends.
+fn subscription(text: &str) -> Subscription<Input> {
+    read_subscription::<Input, EntitySubscription>(text).unwrap()
+}
+
+/// Reads an entity query.
+fn query(text: &str) -> QueryDocument<EntityQuery> {
+    read_query(parse_json::<DocumentErrorKind>(text).unwrap()).unwrap()
+}
+
+/// The endpoint of the registrations below.
+const CSOURCE: &str = "http://my.csource.org:1026/";
+
+/// Information on the `speed` of the entities of every type.
+fn speed() -> RegistrationInfo {
+    RegistrationInfo::builder().property_names(["speed"]).build().unwrap()
 }
 
 /// The path of `error`, written `a.b.0`.
@@ -33,10 +72,8 @@ async fn an_entity_takes_the_spelling_of_the_target_context_and_its_context() {
     let a = active(A).await;
     let b = active(B).await;
     let text = r#"{"id":"urn:ngsi-ld:Vehicle:A1","type":"Vehicle","speed":{"type":"Property","value":55,"ex:accuracy":{"type":"Property","value":0.9}},"towedBy":{"type":"Relationship","object":"urn:ngsi-ld:Vehicle:B2","objectType":"Vehicle"},"color":{"type":"VocabProperty","vocab":"ex:red"}}"#;
-    let entity = Entity::<Input>::parse(text, Lossless::Normalized).unwrap();
     let expected = r#"{"id":"urn:ngsi-ld:Vehicle:A1","type":"Car","velocity":{"type":"Property","value":55,"https://example.org/accuracy":{"type":"Property","value":0.9}},"towedBy":{"type":"Relationship","object":"urn:ngsi-ld:Vehicle:B2","objectType":"Car"},"color":{"type":"VocabProperty","vocab":"https://example.org/red"}}"#;
-    let expected = Entity::<Input>::parse(&with_context(expected, B), Lossless::Normalized).unwrap();
-    assert_eq!(b.recontextualize(entity, &a).unwrap(), expected);
+    assert_eq!(b.recontextualize(entity(text), &a).unwrap(), entity(&with_context(expected, B)));
 }
 
 /// Clauses 4.9 and 5.2.12: a subscription's names, its query-language members included.
@@ -44,20 +81,19 @@ async fn an_entity_takes_the_spelling_of_the_target_context_and_its_context() {
 async fn a_subscription_translates_its_selectors_attributes_and_queries() {
     let a = active(A).await;
     let b = active(B).await;
-    let subscription = Subscription::<Input>::parse(SUBSCRIPTION).unwrap();
     let expected = SUBSCRIPTION.replace("Vehicle", "Car").replace("speed", "velocity");
-    let expected = Subscription::<Input>::parse(&with_context(&expected, B)).unwrap();
-    let translated = b.recontextualize(subscription, &a).unwrap();
+    let expected = subscription(&with_context(&expected, B));
+    let translated = b.recontextualize(subscription(SUBSCRIPTION), &a).unwrap();
     assert_eq!(translated.q.as_ref().map(ToString::to_string).as_deref(), Some("velocity>50"));
     assert_eq!(translated, expected);
     let picked =
         r#"{"type":"Subscription","entities":[{"type":"Vehicle"}],"notification":{"pick":["speed"],"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#;
-    let translated = b.recontextualize(Subscription::<Input>::parse(picked).unwrap(), &a).unwrap();
+    let translated = b.recontextualize(subscription(picked), &a).unwrap();
     let expected = with_context(&picked.replace("Vehicle", "Car").replace("speed", "velocity"), B);
-    assert_eq!(translated, Subscription::<Input>::parse(&expected).unwrap());
+    assert_eq!(translated, subscription(&expected));
     // The core context has no term for `https://example.org/speed`, and a projection holds bare terms only.
     let core = core().await;
-    let error = core.recontextualize(Subscription::<Input>::parse(picked).unwrap(), &a).unwrap_err();
+    let error = core.recontextualize(subscription(picked), &a).unwrap_err();
     assert_eq!(path(&error), "notification.pick");
 }
 
@@ -66,13 +102,14 @@ async fn a_subscription_translates_its_selectors_attributes_and_queries() {
 async fn a_registration_translates_its_information() {
     let a = active(A).await;
     let b = active(B).await;
-    let text = r#"{"type":"ContextSourceRegistration","information":[{"entities":[{"type":"Vehicle"}],"propertyNames":["speed"]}],"endpoint":"http://my.csource.org:1026"}"#;
-    let registration = CSourceRegistration::<Input>::parse(text).unwrap();
-    let expected = with_context(&text.replace("Vehicle", "Car").replace("speed", "velocity"), B);
-    assert_eq!(
-        b.recontextualize(registration, &a).unwrap(),
-        CSourceRegistration::<Input>::parse(&expected).unwrap()
-    );
+    let vehicle_speed = RegistrationInfo::builder()
+        .entities([EntityInfo::new("Vehicle".parse::<EntityTypeName>().unwrap())])
+        .property_names(["speed"])
+        .build()
+        .unwrap();
+    let registration = CSourceRegistration::builder(CSOURCE).information([vehicle_speed]).build().unwrap();
+    let expected = r#"{"type":"ContextSourceRegistration","information":[{"entities":[{"type":"Car"}],"propertyNames":["velocity"]}],"endpoint":"http://my.csource.org:1026/"}"#;
+    assert_eq!(b.recontextualize(registration, &a).unwrap().render().to_string(), with_context(expected, B));
 }
 
 /// Clauses 5.2.23 and 5.2.41: a query document, and a snapshot through its queries.
@@ -80,16 +117,16 @@ async fn a_registration_translates_its_information() {
 async fn a_query_document_and_a_snapshot_translate_their_queries() {
     let a = active(A).await;
     let b = active(B).await;
-    let query = r#"{"type":"Query","entities":[{"type":"Vehicle"}],"q":"speed>50","pick":["speed"]}"#;
-    let translated = b.recontextualize(QueryDocument::<EntityQuery>::parse(query).unwrap(), &a).unwrap();
+    let text = r#"{"type":"Query","entities":[{"type":"Vehicle"}],"q":"speed>50","pick":["speed"]}"#;
+    let translated = b.recontextualize(query(text), &a).unwrap();
+    let expected = text.replace("Vehicle", "Car").replace("speed", "velocity");
+    assert_eq!(translated, query(&expected));
+    let snapshot = Snapshot::builder().query(query(text)).build().unwrap();
+    let translated = b.recontextualize(snapshot, &a).unwrap();
     assert_eq!(
-        translated,
-        QueryDocument::<EntityQuery>::parse(&query.replace("Vehicle", "Car").replace("speed", "velocity")).unwrap()
+        translated.render().to_string(),
+        with_context(&format!(r#"{{"type":"Snapshot","snapshotQueries":[{expected}]}}"#), B)
     );
-    let snapshot = format!(r#"{{"type":"Snapshot","snapshotQueries":[{query}]}}"#);
-    let translated = b.recontextualize(Snapshot::<Input>::parse(&snapshot).unwrap(), &a).unwrap();
-    let expected = with_context(&snapshot.replace("Vehicle", "Car").replace("speed", "velocity"), B);
-    assert_eq!(translated, Snapshot::<Input>::parse(&expected).unwrap());
 }
 
 /// Clause 5.2.30: the names of a discovery document are translated, its `id`, an IRI, is kept.
@@ -114,7 +151,7 @@ async fn an_entity_type_information_translates_its_names_and_keeps_its_ids() {
 async fn a_query_term_with_no_counterpart_is_refused_at_its_member() {
     let a = active(A).await;
     let core = core().await;
-    let error = core.recontextualize(Subscription::<Input>::parse(SUBSCRIPTION).unwrap(), &a).unwrap_err();
+    let error = core.recontextualize(subscription(SUBSCRIPTION), &a).unwrap_err();
     assert_eq!(path(&error), "q");
     assert!(matches!(
         error.kind,
@@ -152,9 +189,7 @@ async fn two_attributes_translated_onto_one_name_are_refused() {
     let from = active(TWO_SPELLINGS).await;
     let b = active(B).await;
     let text = r#"{"id":"urn:ngsi-ld:Vehicle:A1","type":"Vehicle","speed":{"type":"Property","value":55},"velocity":{"type":"Property","value":56}}"#;
-    let error = b
-        .recontextualize(Entity::<Input>::parse(text, Lossless::Normalized).unwrap(), &from)
-        .unwrap_err();
+    let error = b.recontextualize(entity(text), &from).unwrap_err();
     assert_eq!(path(&error), "velocity");
     assert!(matches!(error.kind, NameMappingError::Attributes(AttributesError::NameTaken { name }) if name.as_ref() == "velocity"));
 }
@@ -165,16 +200,11 @@ async fn two_temporal_evolutions_translated_onto_one_name_are_refused() {
     let from = active(TWO_SPELLINGS).await;
     let b = active(B).await;
     let text = r#"{"id":"urn:ngsi-ld:Vehicle:A1","type":"Vehicle","speed":[{"type":"Property","value":55,"observedAt":"2024-01-01T00:00:00Z"}],"velocity":[{"type":"Property","value":56,"observedAt":"2024-01-01T00:00:00Z"}]}"#;
-    let error = b
-        .recontextualize(TemporalEntity::<Input>::parse(text, Lossless::Normalized).unwrap(), &from)
-        .unwrap_err();
+    let temporal = read_temporal_entity::<Input, Complete>(parse_json::<DocumentErrorKind>(text).unwrap(), Lossless::Normalized).unwrap();
+    let error = b.recontextualize(temporal, &from).unwrap_err();
     assert_eq!(path(&error), "velocity");
     assert!(matches!(error.kind, NameMappingError::Attributes(AttributesError::NameTaken { name }) if name.as_ref() == "velocity"));
 }
-
-/// A registration under `A` whose Context Source Properties are `speed`, `csourceProperty1` and `ex:brand`; the
-/// value of `speed` holds a key `speed`, which is data.
-const PROPERTIES: &str = r#"{"type":"ContextSourceRegistration","information":[{"propertyNames":["speed"]}],"endpoint":"http://my.csource.org:1026/","speed":{"speed":1},"csourceProperty1":"aValue","ex:brand":["Mercedes"]}"#;
 
 /// Clauses 4.9 and 5.5.7: the names of a registration's Context Source Properties are translated as
 /// attribute names, in order, and their values are kept as written.
@@ -182,10 +212,17 @@ const PROPERTIES: &str = r#"{"type":"ContextSourceRegistration","information":[{
 async fn a_registration_translates_the_names_of_its_properties_and_keeps_their_values() {
     let a = active(A).await;
     let b = active(B).await;
-    let registration = CSourceRegistration::<Input>::parse(PROPERTIES).unwrap();
+    // The value of `speed` holds a key `speed`, which is data.
+    let registration = CSourceRegistration::builder(CSOURCE)
+        .information([speed()])
+        .property("speed", Value::Object(IndexMap::from([("speed".to_owned(), Value::from(1))])))
+        .property("csourceProperty1", "aValue")
+        .property("ex:brand", vec!["Mercedes"])
+        .build()
+        .unwrap();
     let translated = b.recontextualize(registration, &a).unwrap();
     let expected = r#"{"type":"ContextSourceRegistration","information":[{"propertyNames":["velocity"]}],"endpoint":"http://my.csource.org:1026/","velocity":{"speed":1},"csourceProperty1":"aValue","https://example.org/brand":["Mercedes"]}"#;
-    assert_eq!(translated, CSourceRegistration::<Input>::parse(&with_context(expected, B)).unwrap());
+    assert_eq!(translated.render().to_string(), with_context(expected, B));
     let names: Vec<&str> = translated.properties().keys().map(AsRef::as_ref).collect();
     assert_eq!(names, ["velocity", "csourceProperty1", "https://example.org/brand"]);
 }
@@ -196,17 +233,23 @@ async fn a_registration_translates_the_names_of_its_properties_and_keeps_their_v
 async fn a_property_translated_onto_a_taken_name_is_refused() {
     let from = active(TWO_SPELLINGS).await;
     let b = active(B).await;
-    let two =
-        r#"{"type":"ContextSourceRegistration","information":[{"propertyNames":["speed"]}],"endpoint":"http://my.csource.org:1026/","speed":1,"velocity":2}"#;
-    let error = b.recontextualize(CSourceRegistration::<Input>::parse(two).unwrap(), &from).unwrap_err();
+    let two = CSourceRegistration::builder(CSOURCE)
+        .information([speed()])
+        .property("speed", 1)
+        .property("velocity", 2)
+        .build()
+        .unwrap();
+    let error = b.recontextualize(two, &from).unwrap_err();
     assert_eq!(path(&error), "velocity");
     assert!(matches!(error.kind, NameMappingError::Attributes(AttributesError::NameTaken { name }) if name.as_ref() == "velocity"));
     let aliased = active(r#"{"origin":"https://uri.etsi.org/ngsi-ld/endpoint"}"#).await;
     let core = core().await;
-    let member = r#"{"type":"ContextSourceRegistration","information":[{"propertyNames":["speed"]}],"endpoint":"http://my.csource.org:1026/","origin":"x"}"#;
-    let error = core
-        .recontextualize(CSourceRegistration::<Input>::parse(member).unwrap(), &aliased)
-        .unwrap_err();
+    let member = CSourceRegistration::builder(CSOURCE)
+        .information([speed()])
+        .property("origin", "x")
+        .build()
+        .unwrap();
+    let error = core.recontextualize(member, &aliased).unwrap_err();
     assert_eq!(path(&error), "origin");
     assert!(matches!(error.kind, NameMappingError::Attributes(AttributesError::NameTaken { name }) if name.as_ref() == "endpoint"));
 }

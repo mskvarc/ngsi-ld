@@ -1,8 +1,8 @@
 //! Unit tests of snapshots, their changes and snapshot notifications.
 
 use crate::{
-    model::{DocumentError, MemberError},
-    snapshot::Problem as SnapshotProblem,
+    model::{DocumentError, Input, MemberError, reader::parse_json},
+    snapshot::{Problem as SnapshotProblem, Snapshot, reader::read_snapshot},
     subscription::ReadErrorKind,
 };
 use std::fmt::Debug;
@@ -31,6 +31,11 @@ fn without(text: &str, member: &str) -> String {
     let start = text.find(&format!("\"{member}\":")).unwrap();
     let value_end = start + text[start..].find(",\"").unwrap() + 1;
     format!("{}{}", &text[..start], &text[value_end..])
+}
+
+/// Reads a snapshot a client sends.
+fn read_request(text: &str) -> Result<Snapshot<Input>, DocumentError<ReadErrorKind<SnapshotProblem>>> {
+    read_snapshot(parse_json(text)?)
 }
 
 /// The error of a read that must fail.

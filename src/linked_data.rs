@@ -12,7 +12,6 @@
 //!   with the core context always applied last, as clauses 4.4 and C.9 require, and remote contexts loaded by a
 //!   [`RemoteContextLoader`];
 //! - [`LinkedName`] is a name an active context expands, compacts and translates;
-//! - [`LinkedDocument`] is a document that is expanded to JSON-LD and compacted back;
 //! - [`Recontextualize`] is a document whose every name, query-language members included, is
 //!   rewritten from one context into another.
 //!
@@ -53,17 +52,9 @@
 //!
 //! # Documents
 //!
-//! A document is expanded from its canonical normalized JSON under the active context (clause 5.5.7, after JSON-LD 1.1
-//! API sections 4.1 and 4.2): an entity read in concise representation expands exactly as the same entity read in
-//! normalized representation, and the document's own `@context` member is not used. Compaction writes the active
-//! context's user `@context` as the document's `@context`, and the result is read normalized. The query-language
-//! members (`q`, `scopeQ`, `csf`, `pick`, `omit`, ...) come through as written; [`ActiveContext::recontextualize`]
-//! rewrites them from one context to another. Compaction writes a one-element array as its element, and where a data
-//! type allows one value or an array (an entity's `type` and `scope`, a Relationship's `object`, a `VocabProperty`'s
-//! `vocab`, a Property's `value`) nothing is put back: an entity written with `"type": ["Vehicle"]` comes back with
-//! `"type": "Vehicle"`, equal as JSON-LD, not as written.
+//! [`ActiveContext::recontextualize`] rewrites a document, query-language members (`q`, `scopeQ`, `csf`, `pick`,
+//! `omit`, ...) included, from one context to another (clause 5.5.7).
 //!
-//! [`LinkedDocument`], [`ExpandedDocument`], [`DocumentExpansionError`], [`DocumentCompactionError`],
 //! [`Recontextualize`], [`NameMappingError`].
 //!
 //! # Errors
@@ -74,7 +65,6 @@ pub use crate::linked_data::{
     active_context::{ActiveContext, ContextTerm, ProcessingError},
     context_processor::ContextProcessor,
     core_context::{BundledContextError, RequiresLoader},
-    document::{DocumentCompactionError, DocumentExpansionError, ExpandedDocument, LinkedDocument},
     json_ld_error::JsonLdError,
     name::{CompactionError, ExpansionError, LinkedName, TranslationError},
     recontextualize::{NameMappingError, Recontextualize},
@@ -84,7 +74,6 @@ pub use crate::linked_data::{
 mod active_context;
 mod context_processor;
 mod core_context;
-mod document;
 #[cfg(test)]
 mod fixtures;
 mod json_ld_error;

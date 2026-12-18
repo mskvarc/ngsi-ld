@@ -11,8 +11,6 @@ use crate::{
     model::{Representation, SimplifiedSpelling},
 };
 
-pub(crate) mod received;
-
 /// A representation token, as written in `format` or `options`.
 ///
 /// NGSI-LD Tables 6.3.7-1 and 6.3.12-1 define the tokens.
@@ -48,10 +46,7 @@ pub enum RepresentationToken {
 
 /// A family of representations a request asks for with the tokens of one table: the entities of Table 6.3.7-1, or
 /// the temporal entities of Table 6.3.12-1.
-pub(crate) trait RepresentationFamily: Copy + Default {
-    /// The representation `token` names, `None` when the table of the family has no such token.
-    fn from_token(token: RepresentationToken) -> Option<Self>;
-
+pub(crate) trait RepresentationFamily: Copy {
     /// The token the table of the family writes for this representation, `None` when it writes none.
     fn table_token(self) -> Option<RepresentationToken>;
 }
@@ -64,15 +59,6 @@ impl RepresentationFamily for Representation {
             Self::Concise => RepresentationToken::Concise,
             Self::Simplified => RepresentationToken::Simplified,
         })
-    }
-
-    fn from_token(token: RepresentationToken) -> Option<Self> {
-        match token {
-            RepresentationToken::Normalized => Some(Self::Normalized),
-            RepresentationToken::Concise => Some(Self::Concise),
-            RepresentationToken::Simplified | RepresentationToken::KeyValues => Some(Self::Simplified),
-            RepresentationToken::TemporalValues | RepresentationToken::AggregatedValues => None,
-        }
     }
 }
 
@@ -117,8 +103,7 @@ pub enum NormalizedSpelling {
 /// only some of them, so a client chooses.
 ///
 /// Each choice applies only to the representation it names: a request for concise entities writes `concise`
-/// whatever [`SimplifiedSpelling`] says, and a request read back keeps the default for the choices its
-/// representation does not use.
+/// whatever [`SimplifiedSpelling`] says.
 ///
 /// ```
 /// use ngsi_ld::http::operation::{RepresentationSpelling, RepresentationToken};

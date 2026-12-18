@@ -17,15 +17,38 @@
 //! [`registration`](crate::registration), which are read and checked the same way.
 //!
 //! ```
-//! use ngsi_ld::{model::Input, subscription::Subscription};
+//! use ngsi_ld::{
+//!     model::Output,
+//!     query::EntitySelector,
+//!     subscription::{Endpoint, NotificationParams, Subscription},
+//! };
 //!
-//! let text = concat!(
-//!     r#"{"type":"Subscription","entities":[{"type":"Vehicle"}],"#,
-//!     r#""notification":{"endpoint":{"uri":"http://my.endpoint.org"#,
-//!     r#"/notify"}}}"#
+//! let endpoint = Endpoint::builder("http://my.endpoint.org/notify").build()?;
+//! let subscription = Subscription::builder()
+//!     .entities([EntitySelector::new("Vehicle".parse()?)])
+//!     .notification(NotificationParams::builder(endpoint).build()?)
+//!     .build()?;
+//! assert_eq!(
+//!     subscription.render().to_string(),
+//!     concat!(
+//!         r#"{"type":"Subscription","entities":[{"type":"Vehicle"}],"#,
+//!         r#""notification":{"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#
+//!     )
 //! );
-//! let subscription = Subscription::<Input>::parse(text)?;
-//! assert_eq!(subscription.render().to_string(), text);
+//! let returned = Subscription::<Output>::parse(concat!(
+//!     r#"{"id":"urn:ngsi-ld:Subscription:mySubscription","type":"Subscription","#,
+//!     r#""entities":[{"type":"Vehicle"}],"#,
+//!     r#""notification":{"endpoint":{"uri":"http://my.endpoint.org/notify"}},"#,
+//!     r#""status":"active","createdAt":"2024-04-01T10:00:00Z"}"#
+//! ))?;
+//! assert_eq!(
+//!     returned.into_input().render().to_string(),
+//!     concat!(
+//!         r#"{"id":"urn:ngsi-ld:Subscription:mySubscription","type":"Subscription","#,
+//!         r#""entities":[{"type":"Vehicle"}],"#,
+//!         r#""notification":{"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#
+//!     )
+//! );
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 //!
@@ -386,19 +409,8 @@ impl<D: SubscriptionDirection, K: SubscriptionKind> Subscription<D, K> {
         RawJson::from_json(Json::Object(object))
     }
 
-    /// Reads a subscription of kind `K` in direction `D`, checking the rules of Tables 5.2.12-1, 5.2.14.1-1 and
-    /// 5.2.15-1 and keeping its `@context`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including a member the tables do not define, a member of
-    /// the other kind of subscription, an output-only member in an [`Input`] document, and the broken rules.
-    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
-        read_subscription(text)
-    }
-
-    /// Reads a subscription from JSON already parsed, as [`parse`](Self::parse) reads its text.
-    #[cfg(any(feature = "http", feature = "linked-data"))]
+    /// Reads a subscription from JSON already parsed, such as a response body.
+    #[cfg(feature = "http")]
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
         reader::read_subscription_json(json)
     }
@@ -429,6 +441,17 @@ impl<K: SubscriptionKind> Subscription<Input, K> {
 }
 
 impl<K: SubscriptionKind> Subscription<Output, K> {
+    /// Reads a subscription of kind `K` as a broker returns it, checking the rules of Tables 5.2.12-1, 5.2.14.1-1
+    /// and 5.2.15-1 and keeping its `@context`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError`] naming the member at fault, including a member the tables do not define, a member of
+    /// the other kind of subscription, and the broken rules.
+    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
+        read_subscription(text)
+    }
+
     /// Returns the identifier (`id`).
     #[must_use]
     pub const fn id(&self) -> &SubscriptionId {

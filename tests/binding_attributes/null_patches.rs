@@ -18,13 +18,10 @@ use ngsi_ld::{
         DatasetId,
         EntityFragment,
         EntityId,
-        Input,
         InstanceDeletion,
         Lossless,
-        MemberChange,
         Patch,
         PatchMember,
-        Projected,
         Property,
         Relationship,
         Value,
@@ -80,8 +77,6 @@ fn a_partial_update_deletes_the_instance_with_the_null_in_the_shape_of_its_kind(
     ] {
         let deletion = Change::from(InstanceDeletion::new(kind));
         assert_eq!(body("name", &deletion, Lossless::Normalized), json(expected.as_bytes()), "{kind}");
-        let read = Change::<AttributeFragment, InstanceDeletion>::parse(expected, Lossless::Normalized).unwrap();
-        assert_eq!(read, deletion, "{kind}");
     }
 }
 
@@ -139,16 +134,17 @@ fn a_partial_update_deletes_a_sub_relationship_with_the_null_as_its_object() {
 }
 
 #[test]
-fn a_partial_update_body_that_deletes_members_reads_back_as_the_fragment_sent() {
-    let text = r#"{"type":"Relationship","object":"urn:ngsi-ld:Sensor:1","objectType":"urn:ngsi-ld:null","observedAt":"urn:ngsi-ld:null"}"#;
-    let Change::Set(AttributeFragment::WithPayload(Attribute::Relationship(relationship))) =
-        Change::<AttributeFragment, InstanceDeletion>::parse(text, Lossless::Normalized).unwrap()
-    else {
-        panic!("a Relationship fragment");
-    };
-    assert_eq!(relationship.object_type(), Some(MemberChange::Delete));
-    assert_eq!(relationship.meta().observed_at, Some(MemberChange::Delete));
-    assert!(Change::<AttributeFragment, InstanceDeletion>::parse(r#""urn:ngsi-ld:null""#, Lossless::Normalized).is_err());
+fn a_partial_update_deletes_the_object_type_and_the_observation_time_of_a_relationship() {
+    let sensor = Relationship::builder(EntityId::from(iri!("urn:ngsi-ld:Sensor:1"))).build().unwrap();
+    let fragment = Attribute::from(sensor)
+        .into_patch()
+        .delete_member(PatchMember::ObjectType)
+        .and_then(|sensor| sensor.delete_member(PatchMember::ObservedAt))
+        .unwrap();
+    assert_eq!(
+        body("providedBy", &Change::from(fragment), Lossless::Normalized),
+        json(br#"{"type":"Relationship","objectType":"urn:ngsi-ld:null","object":"urn:ngsi-ld:Sensor:1","observedAt":"urn:ngsi-ld:null"}"#)
+    );
 }
 
 #[test]
@@ -172,23 +168,23 @@ fn a_merge_fragment_deletes_the_unit_code_of_a_property_it_names() {
 }
 
 #[test]
-fn a_fragment_that_deletes_members_round_trips_through_its_reader() {
-    let text = r#"{"airQualityLevel":{"type":"Property","value":4,"unitCode":"urn:ngsi-ld:null","observedAt":"urn:ngsi-ld:null","hasWeatherObserved":{"type":"Relationship","object":"urn:ngsi-ld:null"}}}"#;
-    for form in [Lossless::Normalized, Lossless::Concise] {
-        let fragment = EntityFragment::<Projected>::parse(text, Lossless::Normalized).unwrap();
-        let rendered = fragment.render(form).to_string();
-        assert_eq!(EntityFragment::<Projected>::parse(&rendered, form).unwrap(), fragment, "{rendered}");
-    }
-    let fragment = EntityFragment::<Projected>::parse(text, Lossless::Normalized).unwrap();
-    assert_eq!(fragment.render(Lossless::Normalized).to_string(), text);
-}
-
-#[test]
-fn a_request_attribute_never_holds_the_null_as_an_optional_member() {
-    let text = r#"{"type":"Property","value":4,"observedAt":"urn:ngsi-ld:null"}"#;
-    assert!(Attribute::<Input>::parse_input(text, Lossless::Normalized).is_err());
-    let sensor = Relationship::builder(EntityId::from(iri!("urn:ngsi-ld:Sensor:1"))).build().unwrap();
-    assert!(Attribute::from(sensor).into_patch().delete_member(PatchMember::UnitCode).is_err());
+fn a_fragment_deletes_optional_members_and_a_sub_relationship_in_both_forms() {
+    let level = Attribute::from(Property::builder(4).build().unwrap())
+        .into_patch()
+        .delete_member(PatchMember::UnitCode)
+        .and_then(|level| level.delete_member(PatchMember::ObservedAt))
+        .unwrap()
+        .delete_sub_attribute("hasWeatherObserved", InstanceDeletion::new(AttributeKind::Relationship))
+        .unwrap();
+    let fragment = EntityFragment::builder().patch("airQualityLevel", level).build().unwrap();
+    insta::assert_snapshot!(
+        fragment.render(Lossless::Normalized),
+        @r#"{"airQualityLevel":{"type":"Property","value":4,"unitCode":"urn:ngsi-ld:null","observedAt":"urn:ngsi-ld:null","hasWeatherObserved":{"type":"Relationship","object":"urn:ngsi-ld:null"}}}"#
+    );
+    insta::assert_snapshot!(
+        fragment.render(Lossless::Concise),
+        @r#"{"airQualityLevel":{"value":4,"unitCode":"urn:ngsi-ld:null","observedAt":"urn:ngsi-ld:null","hasWeatherObserved":{"object":"urn:ngsi-ld:null"}}}"#
+    );
 }
 
 /// The Merge Entity of `fragment` into the entity it names, in normalized form.
@@ -236,19 +232,17 @@ fn a_merge_removes_a_member_alone_and_one_nested_at_any_depth() {
 }
 
 #[test]
-fn a_merged_value_reads_back_as_the_fragment_sent() {
-    let address = || {
-        let patch = ValuePatch::new().set("street", "Pariser Platz").delete("country");
-        Attribute::from(Property::merge_builder(patch).unit_code(UnitCode::C62).build().unwrap())
-    };
-    for form in [Lossless::Normalized, Lossless::Concise] {
-        let text = address().render(form).to_string();
-        assert_eq!(
-            Change::<AttributeFragment, InstanceDeletion>::parse(&text, form).unwrap(),
-            Change::Set(address().into()),
-            "{text}"
-        );
-    }
+fn a_merged_value_is_written_with_its_deletion_and_its_unit_code_in_both_forms() {
+    let patch = ValuePatch::new().set("street", "Pariser Platz").delete("country");
+    let address = Attribute::from(Property::merge_builder(patch).unit_code(UnitCode::C62).build().unwrap());
+    insta::assert_snapshot!(
+        address.render(Lossless::Normalized),
+        @r#"{"type":"Property","value":{"street":"Pariser Platz","country":"urn:ngsi-ld:null"},"unitCode":"C62"}"#
+    );
+    insta::assert_snapshot!(
+        address.render(Lossless::Concise),
+        @r#"{"value":{"street":"Pariser Platz","country":"urn:ngsi-ld:null"},"unitCode":"C62"}"#
+    );
 }
 
 #[test]

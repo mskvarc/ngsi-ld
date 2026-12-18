@@ -58,6 +58,23 @@ pub enum MediaRangeError {
 #[display("{_0}")]
 pub struct MediaRange(MediaTypeBuf);
 
+/// The `profile` parameter, the one parameter `application/ld+json` defines (JSON-LD 1.1 section C.1).
+#[cfg(feature = "mock")]
+const PROFILE: Name<'static> = Name::new_unchecked("profile");
+
+/// How specifically a media range includes a media type: a more specific range overrides a less specific one (RFC 9110
+/// section 12.5.1).
+#[cfg(feature = "mock")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Specificity {
+    /// `*/*`.
+    AnyType,
+    /// `type/*`.
+    AnySubtype,
+    /// The media type itself.
+    Exact,
+}
+
 impl MediaRange {
     /// `*/*`: any media type.
     #[must_use]
@@ -86,6 +103,37 @@ impl MediaRange {
     #[must_use]
     pub fn ngsi_ld_media_type(&self) -> Option<NgsiLdMediaType> {
         NgsiLdMediaType::from_media_type(&self.0.essence())
+    }
+
+    /// How specifically the range includes `media_type`, or `None` when it does not include it (RFC 9110 section
+    /// 12.5.1).
+    ///
+    /// A parameter of the range that the registration of `media_type` does not define is ignored, such as `charset`.
+    /// A parameter it defines, the `profile` of `application/ld+json`, includes only a media type carrying it, and
+    /// the NGSI-LD media types carry none, so a range with a `profile` includes no `application/ld+json`.
+    #[cfg(feature = "mock")]
+    pub(crate) fn specificity_for(&self, media_type: NgsiLdMediaType) -> Option<Specificity> {
+        let range = self.media_type();
+        let defined = defined_parameters(media_type);
+        if range.params().any(|(name, _)| defined.contains(&name)) {
+            None
+        } else if range.ty == names::_STAR {
+            Some(Specificity::AnyType)
+        } else if range.subty == names::_STAR {
+            (range.ty == media_type.media_type().ty).then_some(Specificity::AnySubtype)
+        } else {
+            (self.ngsi_ld_media_type() == Some(media_type)).then_some(Specificity::Exact)
+        }
+    }
+}
+
+/// The parameters the registration of `media_type` defines: none for `application/json` (RFC 8259 section 11) and
+/// `application/geo+json` (RFC 7946 section 12), `profile` for `application/ld+json` (JSON-LD 1.1 section C.1).
+#[cfg(feature = "mock")]
+const fn defined_parameters(media_type: NgsiLdMediaType) -> &'static [Name<'static>] {
+    match media_type {
+        NgsiLdMediaType::Json | NgsiLdMediaType::GeoJson => &[],
+        NgsiLdMediaType::JsonLd => &[PROFILE],
     }
 }
 
@@ -136,6 +184,8 @@ impl From<NgsiLdMediaType> for MediaRange {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "mock")]
+    use crate::http::headers::media_range::Specificity;
     use crate::{
         http::headers::{MediaRange, MediaRangeError},
         model::NgsiLdMediaType,
@@ -212,5 +262,56 @@ mod tests {
             "application/json; charset=utf-8".parse::<MediaRange>().unwrap().ngsi_ld_media_type(),
             Some(NgsiLdMediaType::Json)
         );
+    }
+
+    /// How specifically the range `text` includes `media_type`.
+    #[cfg(feature = "mock")]
+    fn specificity(text: &str, media_type: NgsiLdMediaType) -> Option<Specificity> {
+        text.parse::<MediaRange>().unwrap().specificity_for(media_type)
+    }
+
+    #[cfg(feature = "mock")]
+    #[test]
+    fn a_range_includes_a_media_type_as_specifically_as_it_names_it() {
+        assert_eq!(specificity("*/*", NgsiLdMediaType::JsonLd), Some(Specificity::AnyType));
+        assert_eq!(specificity("application/*", NgsiLdMediaType::JsonLd), Some(Specificity::AnySubtype));
+        assert_eq!(specificity("application/ld+json", NgsiLdMediaType::JsonLd), Some(Specificity::Exact));
+        assert_eq!(specificity("text/*", NgsiLdMediaType::JsonLd), None);
+        assert_eq!(specificity("application/json", NgsiLdMediaType::JsonLd), None);
+        assert_eq!(specificity("application/ld+json", NgsiLdMediaType::Json), None);
+    }
+
+    #[cfg(feature = "mock")]
+    #[test]
+    fn a_parameter_the_media_type_does_not_define_is_ignored() {
+        for (range, media_type, included) in [
+            ("application/ld+json; charset=utf-8", NgsiLdMediaType::JsonLd, Specificity::Exact),
+            ("application/json; charset=utf-8", NgsiLdMediaType::Json, Specificity::Exact),
+            ("application/geo+json; charset=utf-8", NgsiLdMediaType::GeoJson, Specificity::Exact),
+            ("application/json; profile=\"https://example.org/p\"", NgsiLdMediaType::Json, Specificity::Exact),
+            ("*/*; a=b", NgsiLdMediaType::JsonLd, Specificity::AnyType),
+            ("application/*; a=b", NgsiLdMediaType::JsonLd, Specificity::AnySubtype),
+            ("*/*; profile=\"https://example.org/p\"", NgsiLdMediaType::Json, Specificity::AnyType),
+            (
+                "application/*; profile=\"https://example.org/p\"",
+                NgsiLdMediaType::GeoJson,
+                Specificity::AnySubtype,
+            ),
+        ] {
+            assert_eq!(specificity(range, media_type), Some(included), "{range} {media_type}");
+        }
+    }
+
+    #[cfg(feature = "mock")]
+    #[test]
+    fn a_profile_parameter_includes_no_json_ld_media_type() {
+        for range in [
+            "application/ld+json; profile=\"https://example.org/p\"",
+            "application/ld+json; charset=utf-8; PROFILE=\"https://example.org/p\"",
+            "application/*; profile=\"https://example.org/p\"",
+            "*/*; profile=\"https://example.org/p\"",
+        ] {
+            assert_eq!(specificity(range, NgsiLdMediaType::JsonLd), None, "{range}");
+        }
     }
 }

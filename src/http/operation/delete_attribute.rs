@@ -23,8 +23,6 @@ use crate::{
 use bytes::Bytes;
 use http::{Method, Request, Response};
 
-pub(super) mod parameters;
-
 /// Which instances of an attribute a deletion removes.
 ///
 /// It selects the instances Delete Attribute removes (NGSI-LD clause 6.7.3.2), and the instances whose evolution Delete

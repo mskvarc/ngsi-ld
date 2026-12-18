@@ -30,7 +30,7 @@
 //!
 //! # Temporal queries
 //!
-//! [`TemporalQuery`], [`TimeRelation`], [`TemporalProperty`], [`AggregationMethods`], [`AggregationMethodsError`].
+//! [`TemporalQuery`], [`TemporalProperty`], [`AggregationMethods`], [`AggregationMethodsError`].
 //!
 //! # Start functions
 //!
@@ -56,20 +56,10 @@ pub(crate) mod json;
 
 /// The temporal relationship a temporal query tests.
 ///
-/// It is the `timerel` production of NGSI-LD clause 4.11.
-///
-/// The enum is exhaustive: clause 4.11 closes the set.
-///
-/// ```
-/// use ngsi_ld::query::temporal_query::TimeRelation;
-///
-/// assert_eq!("between".parse::<TimeRelation>(), Ok(TimeRelation::Between));
-/// assert_eq!(TimeRelation::Before.to_string(), "before");
-/// assert!("during".parse::<TimeRelation>().is_err());
-/// ```
+/// It is the `timerel` production of NGSI-LD clause 4.11, which closes the set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "camelCase")]
-pub enum TimeRelation {
+pub(crate) enum TimeRelation {
     /// `before`: the Temporal Property is before `timeAt`, an exclusive bound.
     Before,
     /// `after`: the Temporal Property is at or after `timeAt`, an inclusive bound.
@@ -192,11 +182,13 @@ impl fmt::Display for AggregationMethods {
 /// [`TemporalQuery::before`] and the other constructors.
 ///
 /// ```
-/// use ngsi_ld::query::temporal_query::{TemporalQuery, TimeRelation};
+/// use ngsi_ld::query::temporal_query::TemporalQuery;
 ///
 /// let query = TemporalQuery::after("2018-08-01T12:00:00Z".parse()?);
-/// assert_eq!(query.relation(), TimeRelation::After);
-/// assert!(query.end_time_at().is_none());
+/// assert_eq!(
+///     query.render().to_string(),
+///     r#"{"timerel":"after","timeAt":"2018-08-01T12:00:00Z"}"#
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -283,44 +275,44 @@ impl TemporalQuery {
     }
 
     /// Returns the relation (`timerel`).
-    #[must_use]
-    pub const fn relation(&self) -> TimeRelation {
+    #[cfg(feature = "http")]
+    pub(crate) const fn relation(&self) -> TimeRelation {
         self.relation
     }
 
     /// Returns the point in time compared against, the start of the range for `between` (`timeAt`).
-    #[must_use]
-    pub const fn time_at(&self) -> &DateTime {
+    #[cfg(feature = "http")]
+    pub(crate) const fn time_at(&self) -> &DateTime {
         &self.time_at
     }
 
     /// Returns the end of the range of `between` (`endTimeAt`); `None` for the other relations.
-    #[must_use]
-    pub const fn end_time_at(&self) -> Option<&DateTime> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn end_time_at(&self) -> Option<&DateTime> {
         self.end_time_at.as_ref()
     }
 
     /// Returns the Temporal Property the query is applied to (`timeproperty`); `None` applies it to `observedAt`.
-    #[must_use]
-    pub const fn time_property(&self) -> Option<TemporalProperty> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn time_property(&self) -> Option<TemporalProperty> {
         self.time_property
     }
 
     /// Returns how many of the last instances are kept (`lastN`).
-    #[must_use]
-    pub const fn last_n(&self) -> Option<NonZeroU64> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn last_n(&self) -> Option<NonZeroU64> {
         self.last_n
     }
 
     /// Returns the aggregation methods (`aggrMethods`).
-    #[must_use]
-    pub const fn aggregation_methods(&self) -> Option<&AggregationMethods> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn aggregation_methods(&self) -> Option<&AggregationMethods> {
         self.aggregation_methods.as_ref()
     }
 
     /// Returns the duration of each aggregation period (`aggrPeriodDuration`).
-    #[must_use]
-    pub const fn aggregation_period(&self) -> Option<&Duration> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn aggregation_period(&self) -> Option<&Duration> {
         self.aggregation_period.as_ref()
     }
 }

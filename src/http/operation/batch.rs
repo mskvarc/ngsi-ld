@@ -15,7 +15,6 @@ use jstrict::Object;
 pub(super) mod create;
 pub(super) mod delete;
 pub(super) mod merge;
-pub(super) mod parameters;
 pub(super) mod update;
 pub(super) mod upsert;
 

@@ -29,6 +29,9 @@ geojson = { version = "1.0.0", default-features = false, optional = true }
 hashbrown = { version = "0.17.2", default-features = false }
 headers = { version = "0.4.2", optional = true }
 http = { version = "1.6.0", optional = true }
+http-body-util = { version = "0.1.5", default-features = false, optional = true }
+hyper = { version = "1.13.1", default-features = false, features = ["http1", "http2", "server"], optional = true }
+hyper-util = { version = "0.1.22", default-features = false, features = ["server-auto", "tokio"], optional = true }
 indexmap = "2.15.0"
 iri-rs = { version = "4.1.1", features = ["static", "serde"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
@@ -38,16 +41,21 @@ langtag = { version = "1.1.0", features = ["serde"] }
 mediatype = "0.23.0"
 nutype = { version = "0.8.1", features = ["serde"] }
 percent-encoding = { version = "2.3.2", optional = true }
+pin-project-lite = { version = "0.2.19", optional = true }
 reqwest = { version = "0.13.5", default-features = false, optional = true }
 serde = { version = "1.0.230", features = ["derive"] }
 stacker = "0.1.25"
 strum = { version = "0.28.0", features = ["derive"] }
 tempora = "0.1.0"
 thiserror = "2.0.21"
+tokio = { version = "1.54.2", default-features = false, features = ["net", "rt", "sync"], optional = true }
 unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
 url = { version = "2.5.9", features = ["serde"] }
 urn-rs = { version = "1.0.0", features = ["serde"] }
 winnow = { version = "1.0.5", default-features = false, features = ["std", "parser"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2.191", default-features = false, optional = true }
 
 [features]
 default = ["reqwest", "reqwest-rustls", "reqwest-http2", "reqwest-system-proxy"]
@@ -56,6 +64,9 @@ geo-types = ["dep:geo-types"]
 geojson = ["dep:geojson"]
 http = ["dep:bytes", "dep:headers", "dep:http", "dep:percent-encoding"]
 linked-data = ["dep:jsonld"]
+mock = ["http"]
+mock-server = ["mock", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio"]
+notification-receiver = ["http", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio"]
 reqwest = ["http", "dep:reqwest"]
 reqwest-http2 = ["reqwest", "reqwest/http2"]
 reqwest-native-tls = ["reqwest", "reqwest/native-tls"]
@@ -64,7 +75,7 @@ reqwest-system-proxy = ["reqwest", "reqwest/system-proxy"]
 
 [dev-dependencies]
 anyhow = "1.0.105"
-axum = "0.8.9"
+insta = { version = "1.49.0", default-features = false }
 pretty_assertions = "1.4.1"
 serde_json = "1.0.157"
 tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
@@ -198,7 +209,7 @@ name = "notifications"
 
 [[example]]
 name = "notifications_live"
-required-features = ["reqwest"]
+required-features = ["notification-receiver", "reqwest"]
 
 [[example]]
 name = "linked_data"
@@ -209,20 +220,20 @@ name = "linked_data_live"
 required-features = ["linked-data", "reqwest"]
 
 [[example]]
-name = "context_source"
-required-features = ["http"]
-
-[[example]]
-name = "context_source_live"
-required-features = ["reqwest"]
-
-[[example]]
 name = "sans_io"
 required-features = ["http"]
 
 [[example]]
 name = "sans_io_live"
 required-features = ["http"]
+
+[[example]]
+name = "mock"
+required-features = ["mock"]
+
+[[example]]
+name = "static_source_live"
+required-features = ["mock-server", "reqwest"]
 
 [[example]]
 name = "conversions"
@@ -235,4 +246,19 @@ required-features = ["chrono", "geo-types", "geojson", "reqwest"]
 [[test]]
 name = "live"
 path = "tests/live.rs"
-required-features = ["reqwest"]
+required-features = ["notification-receiver", "reqwest"]
+
+[[test]]
+name = "mock"
+path = "tests/mock.rs"
+required-features = ["mock"]
+
+[[test]]
+name = "mock_server"
+path = "tests/mock_server.rs"
+required-features = ["mock-server", "reqwest-http2"]
+
+[[test]]
+name = "notification_receiver"
+path = "tests/notification_receiver.rs"
+required-features = ["notification-receiver", "reqwest-http2"]

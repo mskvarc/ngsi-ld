@@ -12,9 +12,22 @@ use jstrict::{Print, Unordered, Value as Json};
 use ngsi_ld::{
     http::{
         BodyError,
+        RequestError,
         ResponseError,
         headers::{NgsiLdEntityMap, OptionalHeader, PreferenceApplied},
-        operation::{EntityMapRequest, InlineJoin, Operation, QueryEntities, QueryMethod, RetrieveEntity, Simplified},
+        operation::{
+            ArgumentError,
+            EntityMapRequest,
+            InlineJoin,
+            Operation,
+            QueryEntities,
+            QueryMethod,
+            RepresentationSpelling,
+            ResultsCount,
+            RetrieveEntity,
+            Simplified,
+            SystemAttributes,
+        },
     },
     model::{
         AttributeName,
@@ -23,7 +36,21 @@ use ngsi_ld::{
         Lossless,
         geometry::{LineString, Position, Shape},
     },
-    query::{EntitySplitting, Join, SelectorType, language_filter::LanguageFilter, ordering},
+    query::{
+        EntitySelector,
+        EntitySplitting,
+        IdPattern,
+        Join,
+        Locality,
+        SelectorType,
+        geoquery::{self, GeoQuery},
+        language_filter::LanguageFilter,
+        ordering::{self, EntityOrdering},
+        projection::Projection,
+        q::{self, Query},
+        scope_query::ScopeQuery,
+        type_selection::TypeSelection,
+    },
 };
 use pretty_assertions::assert_eq;
 use std::num::NonZeroU32;
@@ -46,6 +73,85 @@ fn building() -> [EntityId; 1] {
 /// The query string of the request `operation` builds.
 fn query_string(operation: &impl Operation) -> Option<String> {
     operation.to_request(&endpoint()).unwrap().uri().query().map(str::to_owned)
+}
+
+/// A value for every parameter of a query, each in a form its grammar makes non-trivial, owned so that a request can
+/// borrow them.
+struct EveryParameter {
+    entity_type: SelectorType,
+    ids: [EntityId; 2],
+    id_pattern: IdPattern,
+    attrs: [AttributeName; 1],
+    q: Query,
+    geo_q: GeoQuery,
+    scope_q: ScopeQuery,
+    csf: Query,
+    pick: Projection,
+    omit: Projection,
+    expand_values: [AttributeName; 1],
+    json_keys: [AttributeName; 1],
+    dataset_ids: [DatasetId; 2],
+    lang: LanguageFilter,
+    contained_by: [EntityId; 1],
+    ordering: EntityOrdering,
+    entity_map: EntityMapRequest,
+}
+
+/// A value for every parameter of a query: an id holding a comma, an id pattern with a top-level alternation, a
+/// language filter with weights and an ordering from a line, among others.
+fn every_parameter() -> EveryParameter {
+    let point = Shape::Point(Position::try_new(8.0, 40.0).unwrap());
+    let positions = vec![Position::try_new(13.3986, 52.5547).unwrap(), Position::try_new(13.4, 52.6).unwrap()];
+    let line = Shape::LineString(LineString::try_new(positions).unwrap());
+    EveryParameter {
+        entity_type: "(Home;Vehicle)|Motorhome".parse().unwrap(),
+        ids: [vehicle_id(), "urn:ngsi-ld:Vehicle:B,9211".parse().unwrap()],
+        id_pattern: "^urn:ngsi-ld:Vehicle:A.*$|^urn:ngsi-ld:Vehicle:B.*$".parse().unwrap(),
+        attrs: ["speed".parse().unwrap()],
+        q: q::attr("speed").gt(50).and(q::attr("brandName").ne("Mercedes")).build().unwrap(),
+        geo_q: geoquery::near_max(2000, point).geoproperty("observationSpace").build().unwrap(),
+        scope_q: "(/Madrid/Districts;/CompanyA)|/Madrid/+/ParqueNorte".parse().unwrap(),
+        csf: r#"provider=="urn:ngsi-ld:Provider:1""#.parse().unwrap(),
+        pick: "id,type,speed,isParked{name}".parse().unwrap(),
+        omit: "brandName".parse().unwrap(),
+        expand_values: ["gender".parse().unwrap()],
+        json_keys: ["parkingTickets".parse().unwrap()],
+        dataset_ids: dataset_ids(),
+        lang: "fr-CH,fr;q=0.9,*;q=0.5".parse().unwrap(),
+        contained_by: building(),
+        ordering: ordering::nearest("location").origin(line).collation("de-u-co-phonebk").build().unwrap(),
+        entity_map: EntityMapRequest::returned_for("PT1H".parse().unwrap()),
+    }
+}
+
+/// A query in `format` with every parameter of `sent`, the system attributes, a page, a count and `local=true`.
+fn query_with_every_parameter<F>(sent: &EveryParameter, format: F) -> QueryEntities<'_, F> {
+    QueryEntities {
+        ids: &sent.ids,
+        id_pattern: Some(&sent.id_pattern),
+        attrs: &sent.attrs,
+        geo_q: Some(&sent.geo_q),
+        scope_q: Some(&sent.scope_q),
+        csf: Some(&sent.csf),
+        pick: Some(&sent.pick),
+        omit: Some(&sent.omit),
+        expand_values: &sent.expand_values,
+        json_keys: &sent.json_keys,
+        dataset_ids: &sent.dataset_ids,
+        lang: Some(&sent.lang),
+        join: Some(Join::Inline),
+        join_level: NonZeroU32::new(2),
+        contained_by: &sent.contained_by,
+        ordering: Some(&sent.ordering),
+        split_entities: EntitySplitting::Split,
+        entity_map: Some(&sent.entity_map),
+        system_attributes: SystemAttributes::Include,
+        limit: Some(20),
+        offset: Some(40),
+        count: ResultsCount::Include,
+        locality: Locality::Local,
+        ..query_vehicles(Some(&sent.entity_type), Some(&sent.q), format)
+    }
 }
 
 #[test]
@@ -133,6 +239,36 @@ fn reusing_an_entity_map_sends_its_location_in_the_header_only() {
 }
 
 #[test]
+fn a_retrieve_sends_every_parameter_of_its_table() {
+    let sent = every_parameter();
+    let id = vehicle_id();
+    let entity_type: TypeSelection = "Vehicle".parse().unwrap();
+    let retrieve = RetrieveEntity {
+        entity_type: Some(&entity_type),
+        attrs: &sent.attrs,
+        pick: Some(&sent.pick),
+        omit: Some(&sent.omit),
+        dataset_ids: &sent.dataset_ids,
+        lang: Some(&sent.lang),
+        join: Some(InlineJoin::Inline),
+        join_level: NonZeroU32::new(3),
+        contained_by: &sent.contained_by,
+        entity_map: Some(&sent.entity_map),
+        system_attributes: SystemAttributes::Include,
+        spelling: RepresentationSpelling::default().in_options(),
+        ..retrieve_entity(&id, Lossless::Concise)
+    };
+    assert_eq!(
+        query_string(&retrieve).as_deref(),
+        Some(concat!(
+            "type=Vehicle&attrs=speed&pick=id,type,speed,isParked%7Bname%7D&omit=brandName",
+            "&datasetId=%40none,urn%3Angsi-ld%3Adataset%3Agps&lang=fr-CH,fr;q=0.9,*;q=0.5&join=inline&joinLevel=3",
+            "&containedBy=urn%3Angsi-ld%3ABuilding%3A1&entityMap=true&entityMapLifetime=PT1H&options=concise,sysAttrs",
+        ))
+    );
+}
+
+#[test]
 fn a_join_level_without_a_linking_join_and_contained_by_without_a_level_are_sent() {
     let id = vehicle_id();
     let contained_by = building();
@@ -181,6 +317,31 @@ fn a_get_query_sends_every_parameter_with_its_encoding() {
             "type=Vehicle&expandValues=gender&jsonKeys=parkingTickets&datasetId=%40none,urn%3Angsi-ld%3Adataset%3Agps",
             "&lang=en&join=flat&joinLevel=2&containedBy=urn%3Angsi-ld%3ABuilding%3A1",
             "&orderBy=name,age;desc&collation=de-u-co-phonebk&splitEntities=true&entityMap=true",
+        ))
+    );
+}
+
+#[test]
+fn a_get_query_sends_every_parameter_of_its_table() {
+    let sent = every_parameter();
+    let query = QueryEntities {
+        spelling: RepresentationSpelling::default().in_options().key_values(),
+        ..query_with_every_parameter(&sent, Simplified)
+    };
+    assert_eq!(
+        query_string(&query).as_deref(),
+        Some(concat!(
+            "type=(Home;Vehicle)%7CMotorhome&id=urn%3Angsi-ld%3AVehicle%3AA4567,urn%3Angsi-ld%3AVehicle%3AB%2C9211",
+            "&idPattern=%5Eurn%3Angsi-ld%3AVehicle%3AA.%2A%24%7C%5Eurn%3Angsi-ld%3AVehicle%3AB.%2A%24&attrs=speed",
+            "&q=speed%3E50%3BbrandName%21%3D%22Mercedes%22",
+            "&georel=near;maxDistance==2000&geometry=Point&coordinates=%5B8%2C40%5D&geoproperty=observationSpace",
+            "&scopeQ=(/Madrid/Districts;/CompanyA)%7C/Madrid/%2B/ParqueNorte",
+            "&csf=provider%3D%3D%22urn%3Angsi-ld%3AProvider%3A1%22&pick=id,type,speed,isParked%7Bname%7D&omit=brandName",
+            "&expandValues=gender&jsonKeys=parkingTickets&datasetId=%40none,urn%3Angsi-ld%3Adataset%3Agps",
+            "&lang=fr-CH,fr;q=0.9,*;q=0.5&join=inline&joinLevel=2&containedBy=urn%3Angsi-ld%3ABuilding%3A1",
+            "&orderBy=location;dist-asc&collation=de-u-co-phonebk&orderGeometry=LineString",
+            "&orderFrom=%5B%5B13.3986%2C52.5547%5D%2C%5B13.4%2C52.6%5D%5D&splitEntities=true&entityMap=true",
+            "&entityMapLifetime=PT1H&options=keyValues,sysAttrs&limit=20&offset=40&count=true&local=true",
         ))
     );
 }
@@ -292,6 +453,62 @@ fn a_post_query_reusing_an_entity_map_sends_the_header_and_no_flag() {
     assert_eq!(
         Unordered(json(sent.body())),
         Unordered(json(br#"{"type": "Query", "entities": [{"type": "Vehicle"}]}"#))
+    );
+}
+
+#[test]
+fn a_post_query_with_every_parameter_sends_what_its_body_cannot_hold_in_the_query_string() {
+    let sent = every_parameter();
+    let both = QueryEntities {
+        method: QueryMethod::Post,
+        ..query_with_every_parameter(&sent, Lossless::Normalized)
+    };
+    assert!(matches!(
+        both.to_request(&endpoint()),
+        Err(RequestError::Argument(ArgumentError::IdsWithIdPatternInSelector))
+    ));
+    let selectors = [EntitySelector::new("Car".parse().unwrap()).with_id_pattern("^a$|^b$".parse().unwrap())];
+    let query = QueryEntities {
+        id_pattern: None,
+        selectors: &selectors,
+        ..both
+    };
+    let request = query.to_request(&endpoint()).unwrap();
+    assert_eq!(request.uri().query(), Some("options=sysAttrs&limit=20&offset=40&count=true&local=true"));
+    assert_eq!(
+        Unordered(json(request.body())),
+        Unordered(json(
+            br#"{
+                "type": "Query",
+                "entities": [
+                    {"type": "(Home;Vehicle)|Motorhome", "id": ["urn:ngsi-ld:Vehicle:A4567", "urn:ngsi-ld:Vehicle:B,9211"]},
+                    {"type": "Car", "idPattern": "^a$|^b$"}
+                ],
+                "q": "speed>50;brandName!=\"Mercedes\"",
+                "geoQ": {"georel": "near;maxDistance==2000", "geometry": "Point", "coordinates": [8, 40], "geoproperty": "observationSpace"},
+                "scopeQ": "(/Madrid/Districts;/CompanyA)|/Madrid/+/ParqueNorte",
+                "attrs": ["speed"],
+                "pick": ["id", "type", "speed", "isParked{name}"],
+                "omit": ["brandName"],
+                "csf": "provider==\"urn:ngsi-ld:Provider:1\"",
+                "containedBy": ["urn:ngsi-ld:Building:1"],
+                "datasetId": ["@none", "urn:ngsi-ld:dataset:gps"],
+                "expandValues": "gender",
+                "entityMap": true,
+                "entityMapLifetime": "PT1H",
+                "jsonKeys": "parkingTickets",
+                "join": "inline",
+                "joinLevel": 2,
+                "lang": "fr-CH,fr;q=0.9,*;q=0.5",
+                "ordering": {
+                    "orderBy": ["location;dist-asc"],
+                    "collation": "de-u-co-phonebk",
+                    "geometry": "LineString",
+                    "coordinates": [[13.3986, 52.5547], [13.4, 52.6]]
+                },
+                "splitEntities": true
+            }"#
+        ))
     );
 }
 

@@ -12,7 +12,8 @@ use crate::{
         SubscriptionDirection,
         SubscriptionFragment,
         SubscriptionMember,
-        tests::{notification, problems, round_trip, vehicles},
+        reader::read_subscription,
+        tests::{notification, problems, read_error, round_trip, vehicles},
     },
 };
 use pretty_assertions::assert_eq;
@@ -39,14 +40,14 @@ fn registration_text(member: &str) -> String {
 
 /// Reads a registration subscription in direction `D` and checks that it is written back as the same text.
 fn registration_round_trip<D: SubscriptionDirection>(text: &str) -> Subscription<D, RegistrationSubscription> {
-    let subscription = Subscription::<D, RegistrationSubscription>::parse(text).unwrap();
+    let subscription = read_subscription::<D, RegistrationSubscription>(text).unwrap();
     assert_eq!(subscription.render().to_string(), text);
     subscription
 }
 
 /// The error of a registration subscription read that must fail.
 fn registration_read_error(text: &str) -> DocumentError<ReadErrorKind<SubscriptionProblem>> {
-    Subscription::<Input, RegistrationSubscription>::parse(text).unwrap_err()
+    read_subscription::<Input, RegistrationSubscription>(text).unwrap_err()
 }
 
 #[test]
@@ -135,15 +136,11 @@ fn a_registration_subscription_fragment_sets_or_deletes_the_context_source_filte
     );
     let deleted = SubscriptionFragment::registration_builder().delete(SubscriptionMember::Csf).build().unwrap();
     assert_eq!(deleted.render().to_string(), r#"{"type":"Subscription","csf":"urn:ngsi-ld:null"}"#);
-    assert_eq!(
-        SubscriptionFragment::<RegistrationSubscription>::parse(r#"{"csf":"owner"}"#).unwrap(),
-        SubscriptionFragment::registration_builder().csf("owner".parse().unwrap()).build().unwrap()
-    );
 }
 
 #[test]
 fn a_reader_refuses_the_temporal_query_of_an_entity_subscription() {
-    let error = Subscription::<Input>::parse(&registration_text(&TEMPORAL_Q.replace("\\\"", "\""))).unwrap_err();
+    let error = read_error::<Input>(&registration_text(&TEMPORAL_Q.replace("\\\"", "\"")));
     assert!(
         matches!(error.kind, ReadErrorKind::Member(MemberError::UnexpectedMember { ref member }) if member == "temporalQ"),
         "{error}"

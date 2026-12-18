@@ -1,7 +1,7 @@
 //! The subscription operations (clauses 5.8, 6.10 and 6.11).
 
 use crate::{
-    fixtures::{context, endpoint, endpoint_with, header_value, link_of, response},
+    fixtures::{context, endpoint, endpoint_with, header_value, link_of, response, vehicle_subscription},
     links::{context_link, link_field, link_value},
 };
 use bytes::Bytes;
@@ -30,7 +30,7 @@ use ngsi_ld::{
             UpdateSubscription,
         },
     },
-    model::{DateTime, DocumentError, ErrorType, Input, MemberError, Output, Tenant, UrlDraft},
+    model::{Context, DateTime, DocumentError, ErrorType, Input, MemberError, Output, Tenant, UrlDraft},
     subscription::{
         Activation,
         Endpoint,
@@ -66,7 +66,7 @@ const PAUSED: &str = r#"{"id":"urn:ngsi-ld:Subscription:mySubscription","type":"
 
 /// `vehicles`.
 fn vehicles() -> Subscription<Input> {
-    Subscription::parse(VEHICLES).unwrap()
+    vehicle_subscription(None, None)
 }
 
 /// `pause`: a fragment that pauses the subscription and sets its expiry.
@@ -151,12 +151,9 @@ fn under_ld_json_body_the_subscription_carries_the_context_last() {
 }
 
 #[test]
-fn the_context_a_subscription_was_read_with_is_not_sent() {
-    let subscription = Subscription::<Input>::parse(&format!(
-        r#"{{"id":"{S}",{},"@context":"https://example.org/other.jsonld"}}"#,
-        VEHICLES.strip_prefix('{').unwrap().strip_suffix('}').unwrap()
-    ))
-    .unwrap();
+fn the_context_a_subscription_carries_is_not_sent() {
+    let other = Context::from(IriRefBuf::new("https://example.org/other.jsonld").unwrap());
+    let subscription = vehicle_subscription(Some(id(S)), Some(other));
     let request = CreateSubscription { subscription: &subscription }.to_request(&endpoint()).unwrap();
     assert_eq!(body_text(&request), format!(r#"{{"id":"{S}",{}"#, VEHICLES.strip_prefix('{').unwrap()));
     assert_eq!(link_of(&request), Some(context_link()));

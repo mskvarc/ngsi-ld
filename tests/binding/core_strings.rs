@@ -16,20 +16,13 @@ use ngsi_ld::{
     http::operation::Operation,
     model::{
         Attribute,
-        AttributeFragment,
-        Change,
         DocumentErrorKind,
         Entity,
-        EntityFragment,
-        InstanceDeletion,
         JsonType,
         Lossless,
-        MemberChange,
         MemberError,
         Output,
-        Projected,
         Representation,
-        ScopeChange,
         SimplifiedEntity,
         SimplifiedValue,
         Value,
@@ -254,44 +247,7 @@ fn a_deleted_core_geometry_attribute_reads_the_null_in_either_spelling_in_each_r
             panic!("expected one entity")
         };
         assert!(vehicle.attributes.get(&attribute_name(name)).is_some_and(SimplifiedValue::is_deleted), "{name}");
-        let fragment = reads_as_bare(
-            &format!("{{{member}}}"),
-            NULL,
-            |text| EntityFragment::<Projected>::parse(text, Lossless::Normalized),
-            |fragment| fragment.render(Lossless::Normalized).to_string(),
-        );
-        let change = fragment.attributes.get(&attribute_name(name)).unwrap().first();
-        assert!(matches!(change, Change::Delete(_)), "{name}: {change:?}");
     }
-}
-
-#[test]
-fn a_fragment_deletes_unit_code_and_scope_with_the_null_in_either_spelling() {
-    let read = reads_as_bare(
-        r#"{"speed":{"type":"Property","value":80,"unitCode":%}}"#,
-        NULL,
-        |text| EntityFragment::<Projected>::parse(text, Lossless::Normalized),
-        |fragment| fragment.render(Lossless::Normalized).to_string(),
-    );
-    let speed = read.attributes.get(&"speed".parse().unwrap()).unwrap().first();
-    let Change::Set(Attribute::Property(speed)) = speed else {
-        panic!("expected a Property set, got {speed:?}")
-    };
-    assert_eq!(speed.unit_code(), Some(MemberChange::Delete));
-    let body = reads_as_bare(
-        r#"{"unitCode":%}"#,
-        NULL,
-        |text| Change::<AttributeFragment, InstanceDeletion>::parse(text, Lossless::Normalized),
-        |body| body.render(Lossless::Normalized).to_string(),
-    );
-    assert!(matches!(body, Change::Set(AttributeFragment::WithoutPayload(_))));
-    let scope = reads_as_bare(
-        r#"{"scope":%}"#,
-        NULL,
-        |text| EntityFragment::<Projected>::parse(text, Lossless::Normalized),
-        |fragment| fragment.render(Lossless::Normalized).to_string(),
-    );
-    assert_eq!(scope.scope, Some(ScopeChange::Delete));
 }
 
 /// Whether reading `text` fails because `member` is not a string.

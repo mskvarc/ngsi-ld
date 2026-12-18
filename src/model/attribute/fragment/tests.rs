@@ -1,18 +1,28 @@
 use crate::model::{
+    Attribute,
     AttributeFragment,
     AttributeKind,
     AttributeMembers,
     Change,
     DateTime,
+    Deletion,
+    EntityId,
+    Input,
     InstanceDeletion,
+    JsonProperty,
+    LanguageMap,
+    LanguageProperty,
     Lossless,
     MemberChange,
     MemberOfOtherKind,
     PatchMember,
     ProblemKind,
+    Property,
+    RawJson,
     VocabTerm,
 };
 use cefact_units::UnitCode;
+use iri_rs::iri;
 use pretty_assertions::assert_eq;
 
 fn observed() -> DateTime {
@@ -25,6 +35,11 @@ fn sensor() -> VocabTerm {
 
 fn render(members: AttributeMembers, form: Lossless) -> String {
     AttributeFragment::from(members).render(form).to_string()
+}
+
+/// The fragment that sets the payload of `attribute` and its members.
+fn payload(attribute: Attribute<Input>) -> AttributeFragment {
+    AttributeFragment::from(attribute.into_patch())
 }
 
 #[test]
@@ -149,7 +164,7 @@ fn a_deleted_sub_attribute_is_written_with_the_null_in_the_shape_of_its_kind() {
 }
 
 #[test]
-fn a_fragment_that_names_no_payload_reads_back_in_both_forms() {
+fn a_fragment_that_names_no_payload_writes_its_kind_its_members_and_its_sub_attributes_in_both_forms() {
     let members = || {
         AttributeMembers::builder()
             .kind(AttributeKind::Property)
@@ -160,37 +175,68 @@ fn a_fragment_that_names_no_payload_reads_back_in_both_forms() {
             .delete_member(PatchMember::UnitCode)
             .unwrap()
     };
-    for form in [Lossless::Normalized, Lossless::Concise] {
-        let text = render(members(), form);
-        let read = Change::<AttributeFragment, InstanceDeletion>::parse(&text, form).unwrap();
-        assert_eq!(read, Change::Set(members().into()), "{text}");
-    }
+    insta::assert_snapshot!(
+        render(members(), Lossless::Normalized),
+        @r#"{"type":"Property","unitCode":"urn:ngsi-ld:null","observedAt":"2022-03-14T12:51:02Z","accuracy":{"type":"Property","value":3}}"#
+    );
+    insta::assert_snapshot!(
+        render(members(), Lossless::Concise),
+        @r#"{"type":"Property","unitCode":"urn:ngsi-ld:null","observedAt":"2022-03-14T12:51:02Z","accuracy":3}"#
+    );
 }
 
 #[test]
-fn a_fragment_that_sets_a_sub_attribute_alone_writes_and_reads_it_in_both_forms() {
+fn a_fragment_that_sets_a_sub_attribute_alone_writes_it_in_both_forms() {
     let members = || AttributeMembers::builder().property("accuracy", 3).build().unwrap();
-    for (form, expected) in [
-        (Lossless::Normalized, r#"{"accuracy":{"type":"Property","value":3}}"#),
-        (Lossless::Concise, r#"{"accuracy":3}"#),
-    ] {
-        assert_eq!(render(members(), form), expected);
-        let read = Change::<AttributeFragment, InstanceDeletion>::parse(expected, form).unwrap();
-        assert_eq!(read, Change::Set(members().into()), "{expected}");
-    }
+    insta::assert_snapshot!(render(members(), Lossless::Normalized), @r#"{"accuracy":{"type":"Property","value":3}}"#);
+    insta::assert_snapshot!(render(members(), Lossless::Concise), @r#"{"accuracy":3}"#);
 }
 
 #[test]
-fn a_concise_fragment_without_a_type_infers_a_language_map_or_json_payload_and_writes_it_back() {
-    for (text, kind) in [
-        (r#"{"languageMap":{"fr":"Grand Place","nl":"Grote Markt"}}"#, AttributeKind::LanguageProperty),
-        (r#"{"json":{"id":"85a6cc52-0589-45f9"}}"#, AttributeKind::JsonProperty),
-    ] {
-        let read = Change::<AttributeFragment, InstanceDeletion>::parse(text, Lossless::Concise).unwrap();
-        let Change::Set(AttributeFragment::WithPayload(patch)) = read else {
-            panic!("expected a fragment with a payload, got {read:?}")
-        };
-        assert_eq!(patch.kind(), kind);
-        assert_eq!(patch.render(Lossless::Concise).to_string(), text);
-    }
+fn a_fragment_that_sets_sub_attributes_alone_writes_each_of_them_in_the_order_given() {
+    let members = AttributeMembers::builder()
+        .property("accuracy", 3)
+        .relationship("providedBy", EntityId::from(iri!("urn:ngsi-ld:Person:Bob")))
+        .build()
+        .unwrap();
+    insta::assert_snapshot!(
+        render(members, Lossless::Concise),
+        @r#"{"accuracy":3,"providedBy":{"object":"urn:ngsi-ld:Person:Bob"}}"#
+    );
+}
+
+#[test]
+fn a_partial_attribute_update_body_writes_the_sub_attributes_it_sets_and_deletes_in_both_forms() {
+    let speed = Change::<AttributeFragment, InstanceDeletion>::from(
+        Attribute::from(Property::builder(0).property("source", "radar").build().unwrap())
+            .into_patch()
+            .delete_sub_attribute("accuracy", Deletion::Member)
+            .unwrap(),
+    );
+    insta::assert_snapshot!(
+        speed.render(Lossless::Normalized),
+        @r#"{"type":"Property","value":0,"source":{"type":"Property","value":"radar"},"accuracy":"urn:ngsi-ld:null"}"#
+    );
+    insta::assert_snapshot!(
+        speed.render(Lossless::Concise),
+        @r#"{"value":0,"source":"radar","accuracy":"urn:ngsi-ld:null"}"#
+    );
+}
+
+#[test]
+fn a_fragment_that_sets_a_language_map_or_json_payload_writes_it_without_a_type_in_concise_form() {
+    let street = LanguageProperty::builder(LanguageMap::try_from_pairs([("fr", "Grand Place"), ("nl", "Grote Markt")]).unwrap())
+        .build()
+        .unwrap();
+    insta::assert_snapshot!(
+        payload(Attribute::from(street)).render(Lossless::Concise),
+        @r#"{"languageMap":{"fr":"Grand Place","nl":"Grote Markt"}}"#
+    );
+    let device = JsonProperty::builder(r#"{"id":"85a6cc52-0589-45f9"}"#.parse::<RawJson>().unwrap())
+        .build()
+        .unwrap();
+    insta::assert_snapshot!(
+        payload(Attribute::from(device)).render(Lossless::Concise),
+        @r#"{"json":{"id":"85a6cc52-0589-45f9"}}"#
+    );
 }

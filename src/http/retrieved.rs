@@ -6,6 +6,7 @@ use crate::{
         Coverage,
         ResponseContext,
         ResponseError,
+        ResultStatus,
         headers::{NgsiLdEntityMap, NgsiLdWarnings, OptionalHeader, SpecVersion, ngsild_warning::combine},
         operation::TemporalSelection,
         response::{Success, classify},
@@ -15,6 +16,7 @@ use crate::{
     model::{Completeness, Output, evolution::TemporalEntity},
     query::temporal_query::TemporalProperty,
 };
+use bon::bon;
 use bytes::Bytes;
 use http::{Response, StatusCode};
 use url::Url;
@@ -44,6 +46,53 @@ pub struct Retrieved<T> {
     intervals: IntervalLinks,
     /// The success status the broker answered.
     status: StatusCode,
+}
+
+#[bon]
+impl<T> Retrieved<T> {
+    /// Starts the builder of a retrieval as a broker answers it, for a test double or a scripted answer: the body,
+    /// the status and the headers a response carries.
+    ///
+    /// The `Content-Range` of a 206 Partial Content answer is part of its [`ResultStatus`] (clause 6.3.10).
+    ///
+    /// ```
+    /// use http::StatusCode;
+    /// use ngsi_ld::http::Retrieved;
+    ///
+    /// let retrieved = Retrieved::builder().body("vehicle").build();
+    /// assert_eq!(retrieved.status(), StatusCode::OK);
+    /// assert!(retrieved.coverage().is_whole());
+    /// assert!(retrieved.entity_map().is_absent());
+    /// ```
+    #[builder]
+    pub fn new(
+        /// The entity, the entities of a flattened join, or the other document retrieved.
+        body: T,
+        /// The success status: [`ResultStatus::Ok`] by default.
+        #[builder(default)]
+        status: ResultStatus,
+        /// The entity map the broker used (`NGSILD-EntityMap`, clause 6.5.3.1).
+        entity_map: Option<NgsiLdEntityMap>,
+        /// The version the payload conforms to (`Preference-Applied`, clause 6.3.6).
+        preference_applied: Option<SpecVersion>,
+        /// The warnings of a distributed operation (`NGSILD-Warning`, clause 6.3.17).
+        warnings: Option<NgsiLdWarnings>,
+        /// The next page of the attribute instances in ascending order (`rel="intervalafter"`).
+        interval_after: Option<Url>,
+        /// The next page of the attribute instances in descending order (`rel="intervalbefore"`).
+        interval_before: Option<Url>,
+    ) -> Retrieved<T> {
+        let code = status.code();
+        Retrieved {
+            body,
+            headers: ResultHeaders::of(status, entity_map, preference_applied, warnings),
+            intervals: IntervalLinks {
+                after: interval_after,
+                before: interval_before,
+            },
+            status: code,
+        }
+    }
 }
 
 impl<T> Retrieved<T> {
@@ -94,6 +143,12 @@ impl<T> Retrieved<T> {
     #[must_use]
     pub const fn coverage(&self) -> &Coverage {
         &self.headers.coverage
+    }
+
+    /// The entity map, version, warnings and coverage the headers carry.
+    #[cfg(feature = "mock")]
+    pub(crate) const fn result_headers(&self) -> &ResultHeaders {
+        &self.headers
     }
 
     /// The URL of the next page of the attribute instances, in ascending order of their timestamps, when the broker

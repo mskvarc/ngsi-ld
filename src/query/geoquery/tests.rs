@@ -33,33 +33,40 @@ fn distance(text: &str) -> Distance {
 
 /// The coordinates a geoquery writes.
 fn coordinates(query: &GeoQuery) -> String {
-    query.geometry().coordinates_json().compact_print().to_string()
+    query.geometry.coordinates_json().compact_print().to_string()
 }
 
 #[test]
 fn example_1_near_with_a_maximum_distance_on_another_geoproperty() {
     let query = geoquery::near_max(2000, point()).geoproperty("observationSpace").build().unwrap();
-    assert_eq!(query.relation(), &GeoRelation::Near(NearDistance::Max(distance("2000"))));
-    assert_eq!(query.relation().to_string(), "near;maxDistance==2000");
-    assert_eq!(query.geometry().type_name(), "Point");
+    assert_eq!(query.relation, GeoRelation::Near(NearDistance::Max(distance("2000"))));
+    assert_eq!(query.relation.to_string(), "near;maxDistance==2000");
+    assert_eq!(query.geometry.type_name(), "Point");
     assert_eq!(coordinates(&query), "[8,40]");
-    assert_eq!(query.geoproperty().map(AsRef::as_ref), Some("observationSpace"));
-    assert_eq!("near;maxDistance==2000".parse::<GeoRelation>().unwrap(), *query.relation());
+    assert_eq!(query.geoproperty.as_ref().map(AsRef::as_ref), Some("observationSpace"));
+    assert_eq!("near;maxDistance==2000".parse::<GeoRelation>().unwrap(), query.relation);
 }
 
 #[test]
 fn example_2_within_a_polygon_keeps_the_lexical_coordinates() {
     let query = geoquery::within(polygon()).geoproperty("location").build().unwrap();
-    assert_eq!(query.relation().to_string(), "within");
-    assert_eq!(query.geometry().type_name(), "Polygon");
+    assert_eq!(query.relation.to_string(), "within");
+    assert_eq!(query.geometry.type_name(), "Polygon");
     assert_eq!(coordinates(&query), "[[[100.0,0.0],[101.0,0.0],[101.0,1.0],[100.0,1.0],[100.0,0.0]]]");
 }
 
 #[test]
 fn example_3_names_no_geoproperty() {
     let query = geoquery::near_max(2000, point()).build().unwrap();
-    assert_eq!(query.geoproperty(), None);
-    assert_eq!(query, GeoQuery::new(GeoRelation::Near(NearDistance::Max(distance("2000"))), point()));
+    assert_eq!(query.geoproperty, None);
+    assert_eq!(
+        query,
+        GeoQuery {
+            relation: GeoRelation::Near(NearDistance::Max(distance("2000"))),
+            geometry: point(),
+            geoproperty: None,
+        }
+    );
 }
 
 #[test]
@@ -71,7 +78,7 @@ fn a_minimum_distance_and_an_exponent_round_trip() {
     assert_eq!(max, GeoRelation::Near(NearDistance::Max(distance("1e3"))));
     assert_eq!(max.to_string(), "near;maxDistance==1e3");
     let decimal = geoquery::near_min(Number::try_from(0.5).unwrap(), point()).build().unwrap();
-    assert_eq!(decimal.relation(), &min);
+    assert_eq!(decimal.relation, min);
 }
 
 #[test]
@@ -87,7 +94,7 @@ fn every_other_relation_round_trips_and_equals_its_builder() {
     for (builder, relation, text) in built {
         assert_eq!(text.parse::<GeoRelation>().unwrap(), relation);
         assert_eq!(relation.to_string(), text);
-        assert_eq!(builder.build().unwrap().relation(), &relation);
+        assert_eq!(builder.build().unwrap().relation, relation);
     }
 }
 
@@ -183,7 +190,7 @@ fn every_geometry_type_round_trips_in_the_json_form() {
     for (geometry, coordinates) in geometries {
         let text = format!(r#"{{"georel":"intersects","geometry":"{geometry}","coordinates":{coordinates}}}"#);
         let query = GeoQuery::parse(&text).unwrap();
-        assert_eq!(query.geometry().type_name(), geometry);
+        assert_eq!(query.geometry.type_name(), geometry);
         assert_eq!(query.render().to_string(), text);
     }
 }

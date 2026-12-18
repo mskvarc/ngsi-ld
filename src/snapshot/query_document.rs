@@ -2,7 +2,7 @@
 //! 5.2.41-1).
 
 use crate::{
-    model::{AttributeName, DatasetId, DocumentError, Duration, EntityId, RawJson, reader::parse_json},
+    model::{AttributeName, DatasetId, Duration, EntityId, RawJson},
     query::{
         EntityMapReturn,
         EntitySelector,
@@ -16,8 +16,7 @@ use crate::{
         scope_query::ScopeQuery,
         temporal_query::TemporalQuery,
     },
-    snapshot::{AggregationParams, EntityQuery, Problem, QueryKind, TemporalEvolutionQuery},
-    subscription::ReadErrorKind,
+    snapshot::{AggregationParams, EntityQuery, QueryKind, TemporalEvolutionQuery},
 };
 use jstrict::Value as Json;
 use std::num::NonZeroU32;
@@ -99,17 +98,6 @@ pub struct QueryDocument<K: QueryKind = EntityQuery> {
 }
 
 impl<K: QueryKind> QueryDocument<K> {
-    /// Reads the text of a query of kind `K` (Table 5.2.23-1).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault: a member the table does not define (or that only the other
-    /// kind has), a member written twice or out of its type, a missing `type` (or `temporalQ` of a temporal
-    /// query), or a rule of the table the members break together.
-    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
-        reader::read_query(parse_json(text)?)
-    }
-
     /// Writes the query in canonical form: `type`, then the members in the order of Table 5.2.23-1.
     #[must_use]
     pub fn render(&self) -> RawJson {

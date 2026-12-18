@@ -58,14 +58,14 @@
 //!
 //! # Entities
 //!
-//! [`CreateEntity`], [`RetrieveEntity`], [`RetrieveEntityParameters`], [`QueryEntities`], [`QueryEntitiesParameters`],
-//! [`QueryEntitiesPostParameters`], [`ReplaceEntity`], [`EntityIdMember`], [`MergeEntity`], [`MergeSimplifiedEntity`], [`DeleteEntity`],
-//! [`PurgeEntities`], [`PurgeEntitiesParameters`], [`GeoJson`], [`InlineJoin`], [`Flattened`].
+//! [`CreateEntity`], [`RetrieveEntity`], [`QueryEntities`], [`ReplaceEntity`], [`EntityIdMember`], [`MergeEntity`],
+//! [`MergeSimplifiedEntity`], [`DeleteEntity`], [`PurgeEntities`], [`GeoJson`], [`InlineJoin`], [`Flattened`].
 //!
 //! # Attributes
 //!
-//! [`RetrieveAttribute`], [`RetrieveAttributeValue`], [`AppendAttributes`], [`AppendAttributesParameters`], [`UpdateAttributes`], [`PartialAttributeUpdate`],
-//! [`ReplaceAttribute`], [`SetAttributeValue`], [`ValueOnly`], [`DeleteAttribute`], [`DeleteAttributeParameters`], [`DeleteAll`], [`InstanceSelection`].
+//! [`RetrieveAttribute`], [`RetrieveAttributeValue`], [`AppendAttributes`], [`UpdateAttributes`],
+//! [`PartialAttributeUpdate`], [`ReplaceAttribute`], [`SetAttributeValue`], [`ValueOnly`], [`DeleteAttribute`],
+//! [`InstanceSelection`].
 //!
 //! # Batch operations
 //!
@@ -73,8 +73,7 @@
 //! of one entity in array order, oldest first (clauses 4.6.6 and 5.5.11), so the caller's order is the chronological
 //! order. An empty batch is refused before it is sent, since every batch operation answers it with a `BadRequestData`.
 //!
-//! [`BatchCreate`], [`BatchUpsert`], [`BatchUpsertParameters`], [`BatchUpdate`], [`BatchUpdateParameters`],
-//! [`BatchMerge`], [`BatchDelete`].
+//! [`BatchCreate`], [`BatchUpsert`], [`BatchUpdate`], [`BatchMerge`], [`BatchDelete`].
 //!
 //! # Temporal evolution
 //!
@@ -90,9 +89,7 @@
 //! [`CreateOrUpdateTemporalEvolution`], [`CreateOrUpdateSimplifiedTemporalEvolution`], [`AddTemporalAttributes`],
 //! [`DeleteTemporalAttribute`], [`ModifyAttributeInstance`], [`DeleteAttributeInstance`], [`DeleteTemporalEvolution`],
 //! [`RetrieveTemporalEvolution`], [`QueryTemporalEvolution`], [`TemporalSelection`], [`InstancePaging`],
-//! [`IntervalRequest`], [`TemporalRepresentation`],
-//! [`NormalizedTemporal`], [`SimplifiedTemporal`], [`Aggregated`], [`TemporalSelectionParameters`], [`RetrieveTemporalEvolutionParameters`],
-//! [`QueryTemporalEvolutionParameters`], [`QueryTemporalEvolutionPostParameters`].
+//! [`IntervalRequest`], [`TemporalRepresentation`], [`NormalizedTemporal`], [`SimplifiedTemporal`], [`Aggregated`].
 //!
 //! # Subscriptions
 //!
@@ -102,15 +99,15 @@
 //! so their requests carry the client's `@context` as every other request does (clause 6.3.5); the `@context` a
 //! document was read with is not sent.
 //!
-//! [`CreateSubscription`], [`RetrieveSubscription`], [`QuerySubscriptions`], [`QuerySubscriptionsParameters`],
-//! [`UpdateSubscription`], [`DeleteSubscription`].
+//! [`CreateSubscription`], [`RetrieveSubscription`], [`QuerySubscriptions`], [`UpdateSubscription`],
+//! [`DeleteSubscription`].
 //!
 //! # Registrations
 //!
 //! The registry operations are always local (clause 6.3.18), so none takes `local`.
 //!
-//! [`RegisterContextSource`], [`RetrieveRegistration`], [`QueryRegistrations`], [`QueryRegistrationsParameters`],
-//! [`UpdateRegistration`], [`DeleteRegistration`].
+//! [`RegisterContextSource`], [`RetrieveRegistration`], [`QueryRegistrations`], [`UpdateRegistration`],
+//! [`DeleteRegistration`].
 //!
 //! # Discovery
 //!
@@ -119,7 +116,7 @@
 //! the `Link` header (clause 6.3.5), where it decides the short names of the answer.
 //!
 //! [`RetrieveEntityTypes`], [`RetrieveEntityTypeDetails`], [`RetrieveEntityTypeInfo`], [`RetrieveAttributes`],
-//! [`RetrieveAttributeDetails`], [`RetrieveAttributeInfo`], [`DiscoveryParameters`], [`RetrieveSourceIdentity`].
+//! [`RetrieveAttributeDetails`], [`RetrieveAttributeInfo`], [`RetrieveSourceIdentity`].
 //!
 //! # Stored contexts
 //!
@@ -127,8 +124,8 @@
 //! (clause 6.3.5). As for discovery, `details=true` has its own request types, and so has `core` (ETSI TS 104 175 clause
 //! 13.4.4), which excludes `details`.
 //!
-//! [`AddContext`], [`ListContexts`], [`ListContextDetails`], [`ListContextsParameters`], [`ContextKindFilter`],
-//! [`ServeContext`], [`ServeContextDetails`], [`ServeContextWithCore`], [`DeleteContext`], [`ContextDeletion`].
+//! [`AddContext`], [`ListContexts`], [`ListContextDetails`], [`ContextKindFilter`], [`ServeContext`],
+//! [`ServeContextDetails`], [`ServeContextWithCore`], [`DeleteContext`], [`ContextDeletion`].
 //!
 //! # Entity maps
 //!
@@ -148,41 +145,21 @@
 //!
 //! # Parameters
 //!
-//! [`SystemAttributes`], [`ResultsCount`], [`SummaryDetails`], [`Details`], [`QueryMethod`], [`Overwrite`], [`UpsertMode`],
+//! [`SystemAttributes`], [`ResultsCount`], [`SummaryDetails`], [`QueryMethod`], [`Overwrite`], [`UpsertMode`],
 //! [`LocalScopeOperation`], [`WithLocality`], [`RepresentationSpelling`], [`RepresentationToken`],
 //! [`RepresentationParameter`], [`NormalizedSpelling`].
-//!
-//! # Received requests
-//!
-//! A context source reads the query string of a request a broker forwards to it (clause 5.7.2.4) in typed form: the
-//! parameters are split at `&`, each name is one of the operation's table, and each value is percent-decoded as IETF
-//! RFC 3986 section 2.1 says, so a `+` is a `+` (the crate's own requests escape it as `%2B`). A comma separated list
-//! is split at its literal commas before its items are decoded, so an escaped comma (`%2C`) stays inside its item.
-//!
-//! [`SelectionParameters`], [`AssemblyParameters`], [`ParameterError`].
 //!
 //! # Builders
 //!
 //! The builders of these types are in [`builders`].
 
 pub use crate::http::operation::{
-    append_attributes::{AppendAttributes, parameters::AppendAttributesParameters},
+    append_attributes::AppendAttributes,
     argument_error::ArgumentError,
-    batch::{
-        create::BatchCreate,
-        delete::BatchDelete,
-        merge::BatchMerge,
-        parameters::{BatchUpdateParameters, BatchUpsertParameters},
-        update::BatchUpdate,
-        upsert::BatchUpsert,
-    },
+    batch::{create::BatchCreate, delete::BatchDelete, merge::BatchMerge, update::BatchUpdate, upsert::BatchUpsert},
     binding::Operation,
     create_entity::CreateEntity,
-    delete_attribute::{
-        DeleteAttribute,
-        InstanceSelection,
-        parameters::{DeleteAll, DeleteAttributeParameters},
-    },
+    delete_attribute::{DeleteAttribute, InstanceSelection},
     delete_entity::DeleteEntity,
     discovery::{
         attribute_details::RetrieveAttributeDetails,
@@ -191,7 +168,6 @@ pub use crate::http::operation::{
         entity_type_details::RetrieveEntityTypeDetails,
         entity_type_info::RetrieveEntityTypeInfo,
         entity_types::RetrieveEntityTypes,
-        parameters::DiscoveryParameters,
     },
     entity_format::Simplified,
     entity_map::{
@@ -210,20 +186,12 @@ pub use crate::http::operation::{
     locality::{LocalScopeOperation, WithLocality},
     merge_entity::{MergeEntity, MergeSimplifiedEntity},
     page_request::PageRequest,
-    parameters::{Details, Overwrite, QueryMethod, ResultsCount, SummaryDetails, SystemAttributes, UpsertMode},
+    parameters::{Overwrite, QueryMethod, ResultsCount, SummaryDetails, SystemAttributes, UpsertMode},
     partial_attribute_update::PartialAttributeUpdate,
-    purge_entities::{PurgeEntities, parameters::PurgeEntitiesParameters},
-    query_entities::{
-        QueryEntities,
-        parameters::{QueryEntitiesParameters, QueryEntitiesPostParameters},
-    },
-    received_parameters::{
-        ParameterError,
-        selection::{AssemblyParameters, SelectionParameters},
-    },
+    purge_entities::PurgeEntities,
+    query_entities::QueryEntities,
     registration::{
         delete::DeleteRegistration,
-        parameters::QueryRegistrationsParameters,
         query::QueryRegistrations,
         register::RegisterContextSource,
         retrieve::RetrieveRegistration,
@@ -234,7 +202,7 @@ pub use crate::http::operation::{
     representation_spelling::{NormalizedSpelling, RepresentationParameter, RepresentationSpelling, RepresentationToken},
     retrieve_attribute::RetrieveAttribute,
     retrieve_attribute_value::RetrieveAttributeValue,
-    retrieve_entity::{RetrieveEntity, parameters::RetrieveEntityParameters},
+    retrieve_entity::RetrieveEntity,
     set_attribute_value::{SetAttributeValue, ValueOnly},
     snapshot::{
         clone::CloneSnapshot,
@@ -250,13 +218,11 @@ pub use crate::http::operation::{
         add::AddContext,
         delete::{ContextDeletion, DeleteContext},
         list::{ContextKindFilter, ListContextDetails, ListContexts},
-        parameters::ListContextsParameters,
         serve::{ServeContext, ServeContextDetails, ServeContextWithCore},
     },
     subscription::{
         create::CreateSubscription,
         delete::DeleteSubscription,
-        parameters::QuerySubscriptionsParameters,
         query::QuerySubscriptions,
         retrieve::RetrieveSubscription,
         update::UpdateSubscription,
@@ -274,8 +240,6 @@ pub use crate::http::operation::{
         instance_paging::InstancePaging,
         interval_request::IntervalRequest,
         modify_instance::ModifyAttributeInstance,
-        parameters::{QueryTemporalEvolutionParameters, RetrieveTemporalEvolutionParameters, TemporalSelectionParameters},
-        post_parameters::QueryTemporalEvolutionPostParameters,
         query::QueryTemporalEvolution,
         retrieve::RetrieveTemporalEvolution,
         selection::TemporalSelection,
@@ -295,7 +259,7 @@ mod create_entity;
 mod delete_attribute;
 mod delete_entity;
 mod discovery;
-mod entity_format;
+pub(crate) mod entity_format;
 mod entity_map;
 mod entity_ordering;
 mod fragment_target;
@@ -313,7 +277,6 @@ mod partial_attribute_update;
 mod projection_rule;
 mod purge_entities;
 mod query_entities;
-mod received_parameters;
 mod registration;
 mod replace_attribute;
 mod replace_entity;

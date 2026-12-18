@@ -4,7 +4,7 @@ use crate::{
     model::{
         DocumentError,
         MemberChange,
-        member_change::{NullShaped, delete_member, read_change},
+        member_change::delete_member,
         reader::{once, within},
     },
     query::temporal_query::TemporalQuery,
@@ -21,8 +21,9 @@ use crate::{
 use jstrict::{Object, Value as Json};
 use std::{error::Error, fmt::Debug, hash::Hash};
 
-/// Keeps the kinds closed, and gives each kind's member block its reading and writing. The traits are public so the
-/// public trait can name them, inside a module no caller can reach.
+/// Keeps the kinds closed. It gives the block of members only one kind has its reading and writing, and the block of
+/// changes a fragment makes to them its writing. The traits are public so the public trait can name them, inside a
+/// module no caller can reach.
 pub(crate) mod sealed {
     use crate::{
         model::DocumentError,
@@ -30,9 +31,8 @@ pub(crate) mod sealed {
         subscription::{EntitySubscription, Problem, ReadErrorKind, RegistrationSubscription, SubscriptionMember},
     };
     use jstrict::{Object, Value as Json};
-    use std::fmt::Debug;
+    use std::{error::Error, fmt::Debug};
 
-    use std::error::Error;
     /// The sealing trait.
     pub trait Sealed {}
 
@@ -60,10 +60,6 @@ pub(crate) mod sealed {
 
         /// Whether the block deletes `member`.
         fn deletes(&self, seal: Seal, member: SubscriptionMember) -> bool;
-
-        /// Reads the change to `member` into the block, or returns `json` when the block has no such member: the
-        /// member of the other kind.
-        fn read<P: Error>(&mut self, seal: Seal, member: SubscriptionMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>>;
 
         /// Writes the changes the block holds, in canonical order.
         fn write(&self, seal: Seal, object: &mut Object);
@@ -167,10 +163,6 @@ impl sealed::KindChanges for EntitySubscriptionChanges {
         false
     }
 
-    fn read<P: Error>(&mut self, _: Seal, _: SubscriptionMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
-        Ok(Some(json))
-    }
-
     fn write(&self, _: Seal, _: &mut Object) {}
 }
 
@@ -226,15 +218,6 @@ impl sealed::KindChanges for RegistrationSubscriptionChanges {
 
     fn deletes(&self, _: Seal, member: SubscriptionMember) -> bool {
         member == SubscriptionMember::TemporalQ && self.temporal_q.as_ref().is_some_and(MemberChange::is_delete)
-    }
-
-    fn read<P: Error>(&mut self, _: Seal, member: SubscriptionMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
-        if member != SubscriptionMember::TemporalQ {
-            return Ok(Some(json));
-        }
-        let key = member.into();
-        once(&mut self.temporal_q, key, within(key, read_change(json, member.null_shape(), temporal_query))?)?;
-        Ok(None)
     }
 
     fn write(&self, _: Seal, object: &mut Object) {

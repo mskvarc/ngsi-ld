@@ -5,10 +5,7 @@ use crate::model::{
     DocumentError,
     name::mapping::{MapNames, NameMapping},
 };
-use crate::model::{
-    MemberProblem,
-    null::{NGSI_LD_NULL, is_core_null, is_plain_null},
-};
+use crate::model::{MemberProblem, null::NGSI_LD_NULL};
 use jstrict::Value as Json;
 
 /// What a fragment does to one member of the document it changes.
@@ -67,26 +64,12 @@ impl<T> MemberChange<T> {
 /// holding that single URI where an array is required. A member whose data type is an array alone (`String[]`,
 /// `KeyValuePair[]`, ...) is deleted with the array. Every other member is deleted with the URI on its own: a string,
 /// a number, a boolean, an object, and a member that is a string or an array.
-///
-/// A member that holds strings under a Core term with no type mapping may also receive the URI as a JSON-LD value
-/// object, which JSON-LD compaction writes for it under a default language or base direction (see
-/// [`core_string`](crate::model::reader::core_string)); the Null of such a member takes [`NullShape::Core`] or
-/// [`NullShape::CoreList`]. A member that holds an NGSI-LD Value, which may be a string among other JSON, takes
-/// [`NullShape::Plain`]. Every shape is written with the bare URI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NullShape {
     /// `"urn:ngsi-ld:null"`.
     Bare,
-    /// `"urn:ngsi-ld:null"`, or a value object holding it with neither a language nor a base direction, which an NGSI-LD
-    /// Value reads as that string (see [`Value`](crate::model::Value)). A value object with a tag is a tagged string,
-    /// and no URI.
-    Plain,
     /// `["urn:ngsi-ld:null"]`.
     List,
-    /// `"urn:ngsi-ld:null"`, or a value object holding it.
-    Core,
-    /// `["urn:ngsi-ld:null"]`, its one item also a value object holding the URI.
-    CoreList,
 }
 
 impl NullShape {
@@ -94,49 +77,17 @@ impl NullShape {
     pub(crate) fn to_json(self) -> Json {
         let null = Json::from(NGSI_LD_NULL.as_str());
         match self {
-            Self::Bare | Self::Plain | Self::Core => null,
-            Self::List | Self::CoreList => Json::Array([null].into_iter().collect()),
-        }
-    }
-
-    /// Whether `json` is the NGSI-LD Null in this shape.
-    fn holds(self, json: &Json) -> bool {
-        match self {
-            Self::Bare => is_bare_null(json),
-            Self::Plain => is_plain_null(json),
-            Self::List => holds_only(json, is_bare_null),
-            Self::Core => is_core_null(json),
-            Self::CoreList => holds_only(json, is_core_null),
+            Self::Bare => null,
+            Self::List => Json::Array([null].into_iter().collect()),
         }
     }
 }
 
-/// Whether `json` is an array whose one item is the Null as `is_null` reads it.
-fn holds_only(json: &Json, is_null: fn(&Json) -> bool) -> bool {
-    matches!(json, Json::Array(items) if matches!(items.as_slice(), [only] if is_null(only)))
-}
-
-/// Whether `json` is the URI of the NGSI-LD Null on its own.
-fn is_bare_null(json: &Json) -> bool {
-    matches!(json, Json::String(text) if text.as_str() == NGSI_LD_NULL.as_str())
-}
-
-/// A member of a document a fragment changes, as its readers and writers spell it, whose NGSI-LD Null takes the shape
-/// its data type needs (clause 4.5.0).
+/// A member of a document a fragment changes, as its writers spell it, whose NGSI-LD Null takes the shape its data
+/// type needs (clause 4.5.0).
 pub(crate) trait NullShaped: Copy + Into<&'static str> {
     /// The shape of the NGSI-LD Null that deletes the member.
     fn null_shape(self) -> NullShape;
-}
-
-/// Reads the change a fragment makes to one member: the NGSI-LD Null in `shape` deletes it (clause 5.4), and any other
-/// value is read with `read`. The Null in the other shape is one of those values, which `read` refuses as a value of
-/// the wrong shape.
-pub(crate) fn read_change<T, E>(json: Json, shape: NullShape, read: impl FnOnce(Json) -> Result<T, E>) -> Result<MemberChange<T>, E> {
-    if shape.holds(&json) {
-        Ok(MemberChange::Delete)
-    } else {
-        read(json).map(MemberChange::Set)
-    }
 }
 
 /// Whether a member is deleted.

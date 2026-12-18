@@ -5,23 +5,14 @@ use crate::model::{
     DocumentError,
     name::mapping::{MapNames, NameMapping},
 };
-use crate::query::q::{AttributePath, ComparableValue, EqualityValue, Pattern};
+use crate::query::q::{AttributePath, ComparableValue, EqualityValue, pattern::Pattern};
 use std::fmt;
 
 /// A comparison operator of the query language.
 ///
-/// NGSI-LD clause 4.9 defines the operators.
-///
-/// The enum is exhaustive: clause 4.9 closes the set of operators.
-///
-/// ```
-/// use ngsi_ld::query::q::Operator;
-///
-/// assert_eq!(Operator::NotMatches.to_string(), "!~=");
-/// assert_eq!("<=".parse::<Operator>(), Ok(Operator::LessOrEqual));
-/// ```
+/// NGSI-LD clause 4.9 defines the operators and closes their set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
-pub enum Operator {
+pub(super) enum Operator {
     /// `==` (`equal`).
     #[strum(serialize = "==")]
     Equal,
@@ -55,17 +46,8 @@ pub enum Operator {
 /// Each operator carries the kind of value clause 4.9 allows for it: `==` and `!=` take any value, a value
 /// list, a range or a URI; the ordering operators take a comparable value; the pattern operators take a
 /// regular expression.
-///
-/// The enum is exhaustive: clause 4.9 closes the set of operators.
-///
-/// ```
-/// use ngsi_ld::query::q::{ComparableValue, Comparison};
-///
-/// let comparison = Comparison::Greater(ComparableValue::from(50));
-/// assert_eq!(comparison.to_string(), ">50");
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Comparison {
+pub(super) enum Comparison {
     /// The target value equals the value, any value of a list, or lies in a range.
     Equal(EqualityValue),
     /// The target value differs from the value, from every value of a list, or lies outside a range.
@@ -86,8 +68,7 @@ pub enum Comparison {
 
 impl Comparison {
     /// Returns the operator.
-    #[must_use]
-    pub const fn operator(&self) -> Operator {
+    const fn operator(&self) -> Operator {
         match self {
             Self::Equal(_) => Operator::Equal,
             Self::Unequal(_) => Operator::Unequal,
@@ -116,24 +97,12 @@ impl fmt::Display for Comparison {
 /// A query term: an attribute path, alone or followed by a comparison.
 ///
 /// An attribute path alone tests that the target element exists (the `QueryTerm` production of NGSI-LD clause 4.9).
-///
-/// ```
-/// use ngsi_ld::query::q::{AttributePath, Comparison, EqualityValue, QueryTerm, ValuePath};
-///
-/// let path = AttributePath::from(ValuePath::new("temperature".parse()?));
-/// let term = QueryTerm {
-///     path,
-///     comparison: Some(Comparison::Equal(EqualityValue::from(20))),
-/// };
-/// assert_eq!(term.to_string(), "temperature==20");
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct QueryTerm {
+pub(super) struct QueryTerm {
     /// The attribute path addressing the target element.
-    pub path: AttributePath,
+    pub(super) path: AttributePath,
     /// The comparison of the target value; `None` tests that the target element exists.
-    pub comparison: Option<Comparison>,
+    pub(super) comparison: Option<Comparison>,
 }
 
 // The comparison is optional, which a derive cannot express.

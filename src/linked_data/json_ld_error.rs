@@ -1,14 +1,11 @@
 //! The errors the JSON-LD processor reports (JSON-LD 1.1 API section 9.4.2), behind a type of the crate's own.
 
-use crate::linked_data::RequiresLoader;
 use jsonld::{
     ExtractContextError,
-    compaction::Error as CompactionError,
-    expansion::Error as ExpansionError,
     syntax::{ErrorCode, context::InvalidContext},
 };
 
-/// The JSON-LD processor refused a context or a document.
+/// The JSON-LD processor refused a context.
 ///
 /// The error carries the error code of JSON-LD 1.1 API section 9.4.2.
 ///
@@ -56,12 +53,6 @@ enum Detail {
     /// A loaded document holds no usable `@context`.
     #[error(transparent)]
     Extraction(ExtractContextError),
-    /// The expansion algorithm failed.
-    #[error(transparent)]
-    Expansion(ExpansionError<RequiresLoader>),
-    /// The compaction algorithm failed.
-    #[error(transparent)]
-    Compaction(CompactionError<RequiresLoader>),
 }
 
 impl JsonLdError {
@@ -86,21 +77,5 @@ impl JsonLdError {
     /// A failure of the context processing algorithm that the code describes in full.
     pub(crate) const fn processing(code: ErrorCode) -> Self {
         Self { code, detail: None }
-    }
-
-    /// A failure of the expansion algorithm.
-    pub(crate) fn expansion(error: ExpansionError<RequiresLoader>) -> Self {
-        Self {
-            code: error.code(),
-            detail: Some(Detail::Expansion(error)),
-        }
-    }
-
-    /// A failure of the compaction algorithm.
-    pub(crate) fn compaction(error: CompactionError<RequiresLoader>) -> Self {
-        Self {
-            code: error.code(),
-            detail: Some(Detail::Compaction(error)),
-        }
     }
 }

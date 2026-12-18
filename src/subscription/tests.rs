@@ -5,6 +5,7 @@ use crate::{
     query::EntitySelector,
     subscription::{
         Endpoint,
+        EntitySubscription,
         NotificationParams,
         Problem as SubscriptionProblem,
         Problem,
@@ -12,10 +13,12 @@ use crate::{
         Subscription,
         SubscriptionDirection,
         read_error::tests::broken_rules,
+        reader::read_subscription,
     },
 };
 use std::fmt::Debug;
 
+mod annex_c;
 mod building;
 mod fragments;
 mod kinds;
@@ -44,14 +47,14 @@ fn problems<T: Debug>(result: Result<T, BuildError<Problem>>) -> Vec<Problem> {
 
 /// Reads a subscription in direction `D` and checks that it is written back as the same text.
 fn round_trip<D: SubscriptionDirection>(text: &str) -> Subscription<D> {
-    let subscription = Subscription::<D>::parse(text).unwrap();
+    let subscription: Subscription<D> = read_subscription(text).unwrap();
     pretty_assertions::assert_eq!(subscription.render().to_string(), text);
     subscription
 }
 
 /// The error of a read that must fail.
 fn read_error<D: SubscriptionDirection>(text: &str) -> DocumentError<ReadErrorKind<SubscriptionProblem>> {
-    Subscription::<D>::parse(text).unwrap_err()
+    read_subscription::<D, EntitySubscription>(text).unwrap_err()
 }
 
 /// The problems of a read refused for breaking the rules.

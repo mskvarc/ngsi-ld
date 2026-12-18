@@ -7,7 +7,6 @@ use crate::{
         ContextSourceAlias,
         DatasetId,
         DateTime,
-        DocumentError,
         Duration,
         MemberChange,
         OneOrMany,
@@ -17,7 +16,6 @@ use crate::{
         UrlDraft,
         Value,
         geometry::Geometry,
-        reader::parse_json,
         written_url::WrittenUrl,
     },
     registration::{
@@ -35,11 +33,9 @@ use crate::{
         TimeInterval,
         context_source_info,
         property,
-        reader::fragment::read_registration_fragment,
         rules::{FragmentMembers, fragment_member_problems},
         writer::fragment_object,
     },
-    subscription::ReadErrorKind,
 };
 use bon::bon;
 use indexmap::IndexMap;
@@ -269,34 +265,6 @@ impl<S: registration_fragment_builder::State> RegistrationFragmentBuilder<S> {
 }
 
 impl RegistrationFragment {
-    /// Reads the body of Update Context Source Registration.
-    ///
-    /// A member set is replaced and a member whose value is the NGSI-LD Null is deleted (clause 5.4). `type` may be
-    /// left out where the operation names the target, which [`RegistrationFragment::type_member`] reports; `id` may
-    /// be given, and is checked and not kept, as is the `@context`, which belongs to the binding (clause 6.3.5).
-    /// `information` and `endpoint` can be replaced but not deleted. A member no table defines is a Context Source
-    /// Property when its name allows one (clause 4.9), and unexpected otherwise.
-    ///
-    /// ```
-    /// use ngsi_ld::registration::{RegistrationFragment, RegistrationMember, RegistrationTypeMember};
-    ///
-    /// let fragment =
-    ///     RegistrationFragment::parse(r#"{"description":"Vehicles","location":"urn:ngsi-ld:null"}"#)?;
-    /// assert_eq!(fragment.type_member(), RegistrationTypeMember::Omitted);
-    /// assert!(fragment.deletes(RegistrationMember::Location));
-    /// # Ok::<(), anyhow::Error>(())
-    /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault: a member given twice, a value of the wrong shape, an
-    /// `information` or `endpoint` set to the Null, an empty text, an `exclusive` mode with `information` that names
-    /// no entity ids and attributes, an `auxiliary` mode with operations it does not support, and a member no table
-    /// or Context Source Property defines.
-    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
-        read_registration_fragment(parse_json(text)?)
-    }
-
     /// Returns the change to the name (`registrationName`).
     #[must_use]
     pub fn name(&self) -> Option<MemberChange<&str>> {

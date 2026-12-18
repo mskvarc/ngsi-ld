@@ -60,26 +60,26 @@ fn refusal(text: &str) -> DocumentError<TemporalQueryError> {
 #[test]
 fn before_compares_with_one_time_and_writes_no_end() {
     let query = temporal_query::before(time("2017-12-13T14:20:00Z")).build().unwrap();
-    assert_eq!(query.relation(), TimeRelation::Before);
-    assert_eq!(query.time_at(), &time("2017-12-13T14:20:00Z"));
-    assert_eq!(query.end_time_at(), None);
+    assert_eq!(query.relation, TimeRelation::Before);
+    assert_eq!(query.time_at, time("2017-12-13T14:20:00Z"));
+    assert_eq!(query.end_time_at, None);
     assert_eq!(query.render().to_string(), r#"{"timerel":"before","timeAt":"2017-12-13T14:20:00Z"}"#);
 }
 
 #[test]
 fn between_with_a_time_property_writes_example_2() {
     let query = example_2();
-    assert_eq!(query.relation(), TimeRelation::Between);
-    assert_eq!(query.end_time_at(), Some(&time("2017-12-13T14:40:00Z")));
-    assert_eq!(query.time_property(), Some(TemporalProperty::ModifiedAt));
+    assert_eq!(query.relation, TimeRelation::Between);
+    assert_eq!(query.end_time_at, Some(time("2017-12-13T14:40:00Z")));
+    assert_eq!(query.time_property, Some(TemporalProperty::ModifiedAt));
     assert_eq!(query.render().to_string(), EXAMPLE_2);
 }
 
 #[test]
 fn after_writes_no_default_time_property() {
     let query = temporal_query::after(time("2018-08-01T12:03:00Z")).build().unwrap();
-    assert_eq!(query.relation(), TimeRelation::After);
-    assert_eq!(query.time_property(), None);
+    assert_eq!(query.relation, TimeRelation::After);
+    assert_eq!(query.time_property, None);
     assert_eq!(query.render().to_string(), r#"{"timerel":"after","timeAt":"2018-08-01T12:03:00Z"}"#);
 }
 
@@ -115,12 +115,12 @@ fn the_temporal_properties_print_and_parse_as_table_5_2_21_1_spells_them() {
 #[test]
 fn last_n_and_aggregation_are_written_after_the_times() {
     let query = aggregated();
-    assert_eq!(query.last_n().map(NonZeroU64::get), Some(5));
+    assert_eq!(query.last_n.map(NonZeroU64::get), Some(5));
     assert_eq!(
-        query.aggregation_methods().map(AggregationMethods::as_slice),
+        query.aggregation_methods.as_ref().map(AggregationMethods::as_slice),
         Some([AggregationMethod::Max, AggregationMethod::Avg].as_slice())
     );
-    assert_eq!(query.aggregation_period().map(ToString::to_string), Some("PT4M".to_owned()));
+    assert_eq!(query.aggregation_period.as_ref().map(ToString::to_string), Some("PT4M".to_owned()));
     assert_eq!(query.render().to_string(), AGGREGATED);
 }
 
@@ -238,6 +238,6 @@ fn a_built_query_takes_validated_members_without_the_builder() {
         r#"{"timerel":"after","timeAt":"2018-08-01T12:03:00Z","aggrPeriodDuration":"PT0S"}"#
     );
     let rebuilt = TemporalQueryBuilder::from(query).last_n(2).build().unwrap();
-    assert_eq!(rebuilt.aggregation_period(), Some(&period));
-    assert_eq!(rebuilt.last_n().map(NonZeroU64::get), Some(2));
+    assert_eq!(rebuilt.aggregation_period, Some(period));
+    assert_eq!(rebuilt.last_n.map(NonZeroU64::get), Some(2));
 }

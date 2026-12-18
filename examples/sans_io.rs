@@ -4,6 +4,7 @@
 //! Run it with `cargo run --features http --example sans_io`.
 
 use bytes::Bytes;
+use headers::HeaderMapExt;
 use http::{Method, Request, Response, StatusCode};
 use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
@@ -11,11 +12,10 @@ use ngsi_ld::{
     http::{
         Endpoint,
         ResponseContext,
-        answer,
-        headers::{Link, Location},
+        headers::{ContentType, Link, Location},
         operation::{DeleteEntity, Operation, RetrieveEntity},
     },
-    model::{Entity, EntityId, ErrorType, Lossless, ProblemDetails, RawJson, Representation},
+    model::{Entity, EntityId, ErrorType, Lossless, NgsiLdMediaType, ProblemDetails, RawJson, Representation},
     query::projection::Projection,
 };
 use std::{
@@ -37,14 +37,40 @@ const VEHICLE: &str = "/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A4567";
 /// The vehicle the caller's own exchange holds, in concise form.
 const CONCISE_VEHICLE: &str = r#"{"id": "urn:ngsi-ld:Vehicle:A4567", "type": "Vehicle", "speed": 80}"#;
 
-/// A 404 `ResourceNotFound` answer.
+/// A response with `status`, no header and `body`.
+fn response(status: StatusCode, body: Bytes) -> Response<Bytes> {
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
+    response
+}
+
+/// A 200 answer holding `document` as `application/json`, with the `Link` to the `@context` its terms are compacted
+/// with.
+fn document(document: &RawJson, link: &Link) -> Response<Bytes> {
+    let mut response = response(StatusCode::OK, Bytes::from(document.to_string()));
+    response.headers_mut().typed_insert(ContentType::NgsiLd(NgsiLdMediaType::Json));
+    response.headers_mut().typed_insert(link.clone());
+    response
+}
+
+/// A 201 answer naming the created entity in its `Location`.
+fn created(location: &Location) -> Response<Bytes> {
+    let mut response = response(StatusCode::CREATED, Bytes::new());
+    response.headers_mut().typed_insert(location.clone());
+    response
+}
+
+/// A 404 `ResourceNotFound` answer, its problem as `application/json`.
 fn not_found() -> Response<Bytes> {
     let problem = ProblemDetails::builder()
         .error_type(ErrorType::ResourceNotFound)
         .title("Resource not found")
         .detail("no such entity")
+        .status(404)
         .build();
-    answer::problem(StatusCode::NOT_FOUND, problem)
+    let mut response = response(StatusCode::NOT_FOUND, Bytes::from(problem.render().to_string()));
+    response.headers_mut().typed_insert(ContentType::NgsiLd(NgsiLdMediaType::Json));
+    response
 }
 
 /// A transport that answers in memory, as a broker holding one vehicle does, and records every request it is sent.
@@ -64,15 +90,15 @@ impl StandIn {
     /// Answers `request` as Create Entity, Retrieve Entity and Delete Entity do, and adds it to the record.
     fn answer(&self, request: Request<Bytes>) -> Response<Bytes> {
         let mut received = self.received.lock().unwrap_or_else(PoisonError::into_inner);
-        let created = received.iter().any(|earlier| earlier.method() == Method::POST);
-        let response = match (request.method(), request.uri().path()) {
-            (&Method::POST, ENTITIES) => answer::created(self.location.clone()),
-            (&Method::GET, VEHICLE) if created => answer::document(&self.vehicle, &self.link),
-            (&Method::DELETE, VEHICLE) => answer::no_content(),
+        let holds_vehicle = received.iter().any(|earlier| earlier.method() == Method::POST);
+        let answer = match (request.method(), request.uri().path()) {
+            (&Method::POST, ENTITIES) => created(&self.location),
+            (&Method::GET, VEHICLE) if holds_vehicle => document(&self.vehicle, &self.link),
+            (&Method::DELETE, VEHICLE) => response(StatusCode::NO_CONTENT, Bytes::new()),
             _ => not_found(),
         };
         received.push(request);
-        response
+        answer
     }
 }
 
@@ -88,7 +114,7 @@ impl Transport for StandIn {
 /// The caller's own exchange: whatever moves a request to a broker and its answer back. Here it holds one vehicle.
 fn exchange(request: &Request<Bytes>, vehicle: &RawJson, link: &Link) -> Response<Bytes> {
     if request.uri().path() == VEHICLE {
-        answer::document(vehicle, link)
+        document(vehicle, link)
     } else {
         not_found()
     }

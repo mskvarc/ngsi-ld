@@ -4,12 +4,13 @@
 
 use crate::{
     broker::{client, unique},
-    receiver::{notification, notification_uri, receiver},
+    receiver::receiver,
 };
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     model::{DateTime, ErrorType, Input},
-    registration::{CSourceNotification, CSourceRegistration, RegistrationFragment, RegistrationId, RegistrationInfo, TriggerReason},
+    receiver::Listener,
+    registration::{CSourceRegistration, RegistrationFragment, RegistrationId, RegistrationInfo, TriggerReason},
     subscription::{Activation, Endpoint, NotificationParams, RegistrationSubscription, Subscription, SubscriptionFragment, SubscriptionId},
 };
 use pretty_assertions::assert_eq;
@@ -227,24 +228,21 @@ async fn a_registration_subscription_without_an_id_is_named_by_the_location() {
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_registration_subscription_is_notified_of_a_newly_matching_registration() {
     let client = client();
-    let receiver = receiver().await;
+    let mut receiver = receiver(Listener::registrations).await;
     let entity_type = unique("NotifiedSource");
     let subscription = subscription_id("registrationNotification");
     let registration = registration_id("registrationNotification");
     let created = client
         .registration_subscriptions()
-        .create(&registration_watch(&subscription, &entity_type, &notification_uri(&receiver)))
+        .create(&registration_watch(&subscription, &entity_type, receiver.uri()))
         .send()
         .await;
     let registered = client.registrations().register(&speed_source(Some(&registration), &entity_type)).send().await;
     let found = if created.is_ok() && registered.is_ok() {
         Some(
-            notification(&receiver, |body| {
-                CSourceNotification::parse(body)
-                    .ok()
-                    .filter(|notification| notification.data().iter().any(|source| source.id() == &registration))
-            })
-            .await,
+            receiver
+                .notification(|notification| notification.data().iter().any(|source| source.id() == &registration))
+                .await,
         )
     } else {
         None
@@ -255,9 +253,10 @@ async fn a_registration_subscription_is_notified_of_a_newly_matching_registratio
     registered.unwrap();
     // Known deviation, clauses 5.11.7 and 6.3.9: registering a source whose information matches the subscription
     // sends no notification at all, newly matching or otherwise, while the receiver is reachable from the broker.
-    let (notification, _) = found
+    let delivered = found
         .unwrap()
         .unwrap_or_else(|received| panic!("no matching notification arrived; received {received:#?}"));
+    let notification = delivered.notification();
     assert_eq!(notification.subscription_id(), &subscription);
     assert_eq!(notification.trigger_reason(), TriggerReason::NewlyMatching);
 }

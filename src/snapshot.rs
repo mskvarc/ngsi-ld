@@ -200,18 +200,8 @@ impl<D: SnapshotDirection> Snapshot<D> {
         RawJson::from_json(Json::Object(object))
     }
 
-    /// Reads a snapshot in direction `D`, keeping its `@context`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including a member the tables do not define, an
-    /// output-only member in an [`Input`] document, a query of the wrong kind, and a request without a query.
-    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
-        read_snapshot(parse_json(text)?)
-    }
-
     /// Reads a snapshot from JSON already parsed, such as a response body.
-    #[cfg(any(feature = "http", feature = "linked-data"))]
+    #[cfg(feature = "http")]
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
         read_snapshot(json)
     }
@@ -233,6 +223,16 @@ impl Snapshot<Input> {
 }
 
 impl Snapshot<Output> {
+    /// Reads a snapshot as a broker returns it, keeping its `@context`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError`] naming the member at fault, including a member the tables do not define and a query
+    /// of the wrong kind.
+    pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
+        read_snapshot(parse_json(text)?)
+    }
+
     /// Returns the identifier (`id`).
     #[must_use]
     pub const fn id(&self) -> &SnapshotId {

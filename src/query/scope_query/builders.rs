@@ -8,7 +8,7 @@ use crate::{
     query::{
         Problem,
         build_error::Deferred,
-        scope_query::{ScopeAlternative, ScopeConjunction, ScopePattern, ScopeQuery, Selection},
+        scope_query::{ScopeAlternative, ScopeConjunction, ScopeQuery, Selection, pattern::ScopePattern},
     },
 };
 

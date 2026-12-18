@@ -27,7 +27,7 @@
 //!
 //! # Projections
 //!
-//! [`Projection`], [`ProjectionTerm`], [`AttributeProjection`], [`EntityMember`], [`EntityMemberError`].
+//! [`Projection`], [`EntityMember`].
 //!
 //! # Start functions
 //!
@@ -84,40 +84,11 @@ pub enum EntityMember {
     Scope,
 }
 
-/// A name is an entity member, not an attribute.
-///
-/// A projection holds it as an [`EntityMember`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
-#[error("`{member}` is an entity member, not an attribute")]
-pub struct EntityMemberError {
-    /// The entity member the name spells.
-    pub member: EntityMember,
-}
-
 /// An attribute in a projection, with an optional projection of its target.
 ///
 /// The optional projection is of the entity the attribute's relationship targets.
-///
-/// ```
-/// use ngsi_ld::{
-///     model::Term,
-///     query::projection::{AttributeProjection, EntityMember, EntityMemberError},
-/// };
-///
-/// let observation: Term = "observation".parse()?;
-/// let printed = AttributeProjection::try_new(observation).map(|attribute| attribute.to_string());
-/// assert_eq!(printed, Ok("observation".to_owned()));
-/// let id: Term = "id".parse()?;
-/// assert_eq!(
-///     AttributeProjection::try_new(id).err(),
-///     Some(EntityMemberError {
-///         member: EntityMember::Id
-///     })
-/// );
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AttributeProjection {
+pub(crate) struct AttributeProjection {
     /// The attribute; never `id`, `type` or `scope`.
     name: Term,
     /// The projection of the linked entity, if any.
@@ -125,36 +96,17 @@ pub struct AttributeProjection {
 }
 
 impl AttributeProjection {
-    /// The attribute `name`, without a linked projection.
-    ///
-    /// # Errors
-    ///
-    /// Returns an [`EntityMemberError`] when `name` is `id`, `type` or `scope`.
-    pub fn try_new(name: Term) -> Result<AttributeProjection, EntityMemberError> {
-        match name.as_ref().parse::<EntityMember>() {
-            Ok(member) => Err(EntityMemberError { member }),
-            Err(_) => Ok(Self { name, linked: None }),
-        }
-    }
-
     /// Projects the entity the relationship targets with `projection` (the `LinkedEntityTerm` production).
-    #[must_use]
-    pub fn with_linked(self, projection: Projection) -> Self {
+    fn with_linked(self, projection: Projection) -> Self {
         Self {
             linked: Some(projection),
             ..self
         }
     }
 
-    /// Returns the attribute name.
-    #[must_use]
-    pub const fn name(&self) -> &Term {
-        &self.name
-    }
-
     /// Returns the projection of the linked entity, if any.
-    #[must_use]
-    pub const fn linked(&self) -> Option<&Projection> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn linked(&self) -> Option<&Projection> {
         self.linked.as_ref()
     }
 }
@@ -169,25 +121,10 @@ impl fmt::Display for AttributeProjection {
 
 /// One term of a projection.
 ///
-/// It is the `ProjectionTerm` production of NGSI-LD clause 4.21, without its list.
-///
-/// The enum is exhaustive: a projection names entity members or attributes.
-///
-/// ```
-/// use ngsi_ld::{
-///     model::Term,
-///     query::projection::{EntityMember, ProjectionTerm},
-/// };
-///
-/// let name: Term = "type".parse()?;
-/// assert_eq!(
-///     ProjectionTerm::from(name),
-///     ProjectionTerm::Member(EntityMember::Type)
-/// );
-/// # Ok::<(), anyhow::Error>(())
-/// ```
+/// It is the `ProjectionTerm` production of NGSI-LD clause 4.21, without its list: an entity member or an
+/// attribute.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display, derive_more::From)]
-pub enum ProjectionTerm {
+pub(crate) enum ProjectionTerm {
     /// `id`, `type` or `scope`.
     #[display("{_0}")]
     Member(EntityMember),
@@ -225,14 +162,13 @@ pub struct Projection(Vec<ProjectionTerm>);
 
 impl Projection {
     /// Returns the terms, in order; there is at least one.
-    #[must_use]
-    pub fn terms(&self) -> &[ProjectionTerm] {
+    pub(crate) fn terms(&self) -> &[ProjectionTerm] {
         &self.0
     }
 
     /// Whether the projection names the entity member `member`.
-    #[must_use]
-    pub fn names_member(&self, member: EntityMember) -> bool {
+    #[cfg(feature = "http")]
+    pub(crate) fn names_member(&self, member: EntityMember) -> bool {
         self.0.contains(&ProjectionTerm::Member(member))
     }
 }

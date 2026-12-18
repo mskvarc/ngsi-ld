@@ -7,7 +7,20 @@ use crate::{
     query::{
         Problem,
         build_error::Deferred,
-        q::{AttributePath, ComparableValue, Comparison, EqualityValue, Link, MemberName, Pattern, Query, QueryTerm, Range, Value, ValueList, ValuePath},
+        q::{
+            AttributePath,
+            ComparableValue,
+            EqualityValue,
+            Node,
+            Query,
+            Range,
+            Value,
+            ValueList,
+            ValuePath,
+            path::{Link, MemberName},
+            pattern::Pattern,
+            term::{Comparison, QueryTerm},
+        },
     },
 };
 
@@ -143,10 +156,10 @@ impl PathBuilder {
     /// Ends the path with `comparison`, or with none to test for existence.
     fn compare(self, comparison: Deferred<Option<Comparison>>) -> QueryBuilder {
         QueryBuilder(self.0.zip(comparison).map(|(state, comparison)| {
-            Query::Term(QueryTerm {
+            Query(Node::Term(QueryTerm {
                 path: state.into_path(),
                 comparison,
-            })
+            }))
         }))
     }
 

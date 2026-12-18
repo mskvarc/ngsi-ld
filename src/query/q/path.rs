@@ -50,27 +50,17 @@ fn validate_member(value: &str) -> Result<(), MemberError> {
 /// Clause 4.9 evaluates the member path as an ECMA 262 `MemberExpression`. Its ABNF allows only `AttrName`s
 /// there, but its prose writes `color[*]` (any language of a `LanguageProperty`) and Annex C.5.13 writes
 /// `marque[en-GB]` (one language), so a member is `*` or any non-empty run of letters, numbers, `_` and `-`.
-///
-/// ```
-/// use ngsi_ld::query::q::MemberName;
-///
-/// let member: MemberName = "en-GB".parse()?;
-/// assert_eq!(member.to_string(), "en-GB");
-/// assert!("*".parse::<MemberName>().is_ok());
-/// assert!("city.name".parse::<MemberName>().is_err());
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[nutype::nutype(
     validate(with = validate_member, error = MemberError),
     derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Display, AsRef, FromStr, TryFrom)
 )]
-pub struct MemberName(String);
+pub(super) struct MemberName(String);
 
 /// An attribute path.
 ///
-/// It is the `Attribute` production of NGSI-LD clause 4.9.
-///
-/// The enum is exhaustive: clause 4.9 addresses an attribute either directly or through a relationship.
+/// It is the `Attribute` production of NGSI-LD clause 4.9: an attribute of the matching entity, or an attribute of
+/// the entity a relationship of the matching entity targets. A [`Problem`](crate::query::Problem) carries it to
+/// name the path at fault.
 ///
 /// ```
 /// use ngsi_ld::query::q;
@@ -79,8 +69,13 @@ pub struct MemberName(String);
 /// assert_eq!(query.to_string(), "sensor{humidity}==40");
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display, derive_more::From)]
-pub enum AttributePath {
+#[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
+#[display("{_0}")]
+pub struct AttributePath(pub(super) PathKind);
+
+/// Where an attribute path leads.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
+pub(super) enum PathKind {
     /// An attribute of the matching entity (the `ValuePath` production).
     #[display("{_0}")]
     Value(ValuePath),
@@ -93,13 +88,22 @@ pub enum AttributePath {
 /// A dotted path of attribute names, optionally followed by a member path.
 ///
 /// The member path leads into the compound value of the last attribute: `sensor.rawdata[airquality.particulate]` (the
-/// `ValuePath` production of NGSI-LD clause 4.9).
+/// `ValuePath` production of NGSI-LD clause 4.9). A [`Problem`](crate::query::Problem) carries it to name the path at
+/// fault.
 ///
 /// ```
-/// use ngsi_ld::query::q::ValuePath;
+/// use ngsi_ld::query::q;
 ///
-/// let path = ValuePath::new("sensor".parse()?).with_sub_attribute("rawdata".parse()?);
-/// assert_eq!(path.to_string(), "sensor.rawdata");
+/// let query = q::attr("sensor")
+///     .sub_attr("rawdata")
+///     .member("airquality")
+///     .member("particulate")
+///     .gt(40)
+///     .build()?;
+/// assert_eq!(
+///     query.to_string(),
+///     "sensor.rawdata[airquality.particulate]>40"
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -112,8 +116,7 @@ pub struct ValuePath {
 
 impl ValuePath {
     /// A path to the attribute `attribute`.
-    #[must_use]
-    pub fn new(attribute: Term) -> ValuePath {
+    pub(crate) fn new(attribute: Term) -> ValuePath {
         Self {
             attributes: vec![attribute],
             members: Vec::new(),
@@ -121,28 +124,19 @@ impl ValuePath {
     }
 
     /// Appends a sub-attribute (a Property or Relationship of the attribute addressed so far).
-    #[must_use]
-    pub fn with_sub_attribute(mut self, attribute: Term) -> Self {
+    pub(super) fn with_sub_attribute(mut self, attribute: Term) -> Self {
         self.attributes.push(attribute);
         self
     }
 
     /// Appends a member to the member path into the compound value of the attribute.
-    #[must_use]
-    pub fn with_member(mut self, member: MemberName) -> Self {
+    pub(super) fn with_member(mut self, member: MemberName) -> Self {
         self.members.push(member);
         self
     }
 
-    /// Returns the dotted attribute names; there is at least one.
-    #[must_use]
-    pub fn attributes(&self) -> &[Term] {
-        &self.attributes
-    }
-
     /// Returns the member path; empty when there is none.
-    #[must_use]
-    pub fn members(&self) -> &[MemberName] {
+    pub(super) fn members(&self) -> &[MemberName] {
         &self.members
     }
 
@@ -178,17 +172,8 @@ impl fmt::Display for ValuePath {
 /// and `LinkedEntityPath` productions of NGSI-LD clause 4.9.
 ///
 /// The hint lets a broker narrow its lookup of the targeted entity (clause 4.9, example 14).
-///
-/// ```
-/// use ngsi_ld::query::q::Link;
-///
-/// let link = Link::new("sensor".parse()?).with_entity_types(["Device".parse()?]);
-/// assert_eq!(link.relationship().as_ref(), "sensor");
-/// assert_eq!(link.entity_types().len(), 1);
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Link {
+pub(super) struct Link {
     /// The relationship followed.
     relationship: Term,
     /// The hinted types of the targeted entity; empty when there is no hint.
@@ -197,8 +182,7 @@ pub struct Link {
 
 impl Link {
     /// Follows `relationship`, without a hint of the types of the entity it targets.
-    #[must_use]
-    pub const fn new(relationship: Term) -> Link {
+    pub(super) const fn new(relationship: Term) -> Link {
         Self {
             relationship,
             entity_types: Vec::new(),
@@ -206,22 +190,9 @@ impl Link {
     }
 
     /// Adds entity types to the hint of the types of the targeted entity.
-    #[must_use]
-    pub fn with_entity_types(mut self, entity_types: impl IntoIterator<Item = Term>) -> Self {
+    pub(super) fn with_entity_types(mut self, entity_types: impl IntoIterator<Item = Term>) -> Self {
         self.entity_types.extend(entity_types);
         self
-    }
-
-    /// Returns the relationship.
-    #[must_use]
-    pub const fn relationship(&self) -> &Term {
-        &self.relationship
-    }
-
-    /// Returns the hinted entity types; empty when there is no hint.
-    #[must_use]
-    pub fn entity_types(&self) -> &[Term] {
-        &self.entity_types
     }
 }
 
@@ -233,59 +204,21 @@ impl Link {
 /// The links are held as a list, outermost first, rather than as a path nested inside a path: clause 4.9 does not
 /// bound how many relationships a path follows, and a list is copied, compared, printed and dropped without
 /// recursing once per link.
-///
-/// ```
-/// use ngsi_ld::query::q::{AttributePath, Link, LinkedPath, ValuePath};
-///
-/// let humidity = AttributePath::from(ValuePath::new("humidity".parse()?));
-/// let path = LinkedPath::new(
-///     Link::new("sensor".parse()?).with_entity_types(["Device".parse()?]),
-///     humidity,
-/// );
-/// assert_eq!(path.to_string(), "sensor{Device:humidity}");
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct LinkedPath {
+pub(super) struct LinkedPath {
     /// The relationships followed, outermost first; never empty.
-    links: Vec<Link>,
+    pub(super) links: Vec<Link>,
     /// The path inside the entity the last relationship targets.
-    target: ValuePath,
-}
-
-impl LinkedPath {
-    /// A path through `link` to `target` in the entity it targets.
-    #[must_use]
-    pub fn new(link: Link, target: AttributePath) -> LinkedPath {
-        match target {
-            AttributePath::Value(target) => Self { links: vec![link], target },
-            AttributePath::Linked(Self { links, target }) => Self {
-                links: [link].into_iter().chain(links).collect(),
-                target,
-            },
-        }
-    }
-
-    /// Returns the relationships followed, outermost first; there is at least one.
-    #[must_use]
-    pub fn links(&self) -> &[Link] {
-        &self.links
-    }
-
-    /// Returns the path inside the entity the last relationship targets.
-    #[must_use]
-    pub const fn target(&self) -> &ValuePath {
-        &self.target
-    }
+    pub(super) target: ValuePath,
 }
 
 impl AttributePath {
     /// The path through `links`, outermost first, to `target`; a value path when there is no link.
-    pub(crate) fn through(links: Vec<Link>, target: ValuePath) -> AttributePath {
+    pub(super) fn through(links: Vec<Link>, target: ValuePath) -> AttributePath {
         if links.is_empty() {
-            Self::Value(target)
+            Self(PathKind::Value(target))
         } else {
-            Self::Linked(LinkedPath { links, target })
+            Self(PathKind::Linked(LinkedPath { links, target }))
         }
     }
 }
@@ -310,9 +243,9 @@ impl fmt::Display for LinkedPath {
 #[cfg(feature = "linked-data")]
 impl MapNames for AttributePath {
     fn map_names<M: NameMapping>(self, mapping: &M) -> Result<Self, DocumentError<M::Error>> {
-        match self {
-            Self::Value(path) => path.map_names(mapping).map(Self::Value),
-            Self::Linked(path) => path.map_names(mapping).map(Self::Linked),
+        match self.0 {
+            PathKind::Value(path) => path.map_names(mapping).map(|path| Self(PathKind::Value(path))),
+            PathKind::Linked(path) => path.map_names(mapping).map(|path| Self(PathKind::Linked(path))),
         }
     }
 }

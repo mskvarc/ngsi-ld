@@ -26,8 +26,6 @@ use crate::{
 use bytes::Bytes;
 use http::{Method, Request, Response};
 
-pub(super) mod parameters;
-
 /// Adds attributes to an entity, replacing those that exist unless told otherwise.
 ///
 /// Its request is `POST /entities/{entityId}/attrs` (NGSI-LD clause 6.6.3.1). The fragment may name its entity or not

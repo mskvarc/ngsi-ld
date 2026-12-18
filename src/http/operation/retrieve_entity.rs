@@ -34,8 +34,6 @@ use bytes::Bytes;
 use http::{Method, Request, Response, StatusCode};
 use std::num::NonZeroU32;
 
-pub(super) mod parameters;
-
 /// Reads one entity.
 ///
 /// Its request is `GET /entities/{entityId}` (NGSI-LD clause 6.5.3.1).

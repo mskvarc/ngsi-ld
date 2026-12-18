@@ -317,7 +317,7 @@ impl Notification<FeatureCollection<Entity<Output>>> {
     /// Writes the notification with its entities in `form`.
     #[must_use]
     pub fn render(&self, form: Lossless) -> RawJson {
-        self.write(|data| Json::Object(collection_object(data, |entity| entity_object(entity, form))))
+        self.write(|data| Json::Object(collection_object(&data.features, data.context.as_ref(), |entity| entity_object(entity, form))))
     }
 }
 
@@ -335,7 +335,7 @@ impl Notification<FeatureCollection<SimplifiedEntity>> {
     /// Writes the notification.
     #[must_use]
     pub fn render(&self) -> RawJson {
-        self.write(|data| Json::Object(collection_object(data, SimplifiedEntity::to_object)))
+        self.write(|data| Json::Object(collection_object(&data.features, data.context.as_ref(), SimplifiedEntity::to_object)))
     }
 }
 

@@ -22,13 +22,10 @@ use ngsi_ld::{
     model::{
         Attribute,
         AttributeName,
-        Change,
         DocumentErrorKind,
         Entity,
-        EntityFragment,
         EntityId,
         ExtraMemberName,
-        Input,
         LocalContext,
         Lossless,
         MemberError,
@@ -36,7 +33,6 @@ use ngsi_ld::{
         NullMember,
         Output,
         ProblemKind,
-        Projected,
         RawJson,
         ReservedMember,
         SimplifiedEntity,
@@ -236,35 +232,10 @@ fn a_json_literal_reads_as_a_temporal_value_an_aggregated_value_and_a_context_so
     assert_eq!(read.properties().get(&note), Some(&held()));
 }
 
-/// Clause 5.5.4 refuses the NGSI-LD Null as the value of a key value pair within a JSON object that is the right-hand
-/// side of the value of a Property, and states the rule on the JSON as written: a literal is refused for the same JSON
-/// as the objects and arrays that hold it. A string in an array, a member name and a `null` are no such value.
-#[test]
-fn a_request_property_holding_the_null_as_a_member_value_inside_a_json_literal_is_refused_and_any_other_is_kept() {
-    for held in [r#""urn:ngsi-ld:null""#, r#"{"a":"urn:ngsi-ld:null"}"#, r#"{"a":[{"b":"urn:ngsi-ld:null"}]}"#] {
-        let text = vehicle(&property(Lossless::Normalized, "name", &literal(held)));
-        let error = Entity::<Input>::parse(&text, Lossless::Normalized).unwrap_err();
-        assert!(
-            matches!(
-                error.kind,
-                DocumentErrorKind::NgsiLdNull {
-                    member: NullMember::ValueMember
-                }
-            ),
-            "{held}: {error:?}"
-        );
-    }
-    for held in [r#"["urn:ngsi-ld:null"]"#, r#"{"urn:ngsi-ld:null":1}"#, r#"{"a":null}"#, "null"] {
-        let text = vehicle(&property(Lossless::Normalized, "name", &literal(held)));
-        let read = Entity::<Input>::parse(&text, Lossless::Normalized).unwrap_or_else(|error| panic!("{held}: {error:?}"));
-        assert_eq!(read.render(representation(Lossless::Normalized)).to_string(), text);
-    }
-}
-
 /// The member `json` holds a literal written bare, and clause 5.5.4 states its rule on the JSON as written, so the Null
-/// as the value of that member is refused as a plain string, as a literal built from it and as text read.
+/// as the value of that member is refused as a plain string and as a literal built from it.
 #[test]
-fn the_null_as_the_value_of_a_member_under_a_core_json_term_is_refused_built_as_a_string_built_as_a_literal_and_read() {
+fn the_null_as_the_value_of_a_member_under_a_core_json_term_is_refused_built_as_a_string_and_built_as_a_literal() {
     for held in [Value::from("urn:ngsi-ld:null"), Value::JsonLiteral(raw(r#""urn:ngsi-ld:null""#))] {
         let error = Entity::builder()
             .id(vehicle_id())
@@ -276,31 +247,6 @@ fn the_null_as_the_value_of_a_member_under_a_core_json_term_is_refused_built_as_
             matches!(error.problems(), [problem] if matches!(problem.kind, ProblemKind::NgsiLdNull { member: NullMember::ValueMember })),
             "{error:?}"
         );
-    }
-    let text = vehicle(&property(Lossless::Normalized, "name", r#"{"json":"urn:ngsi-ld:null"}"#));
-    let error = Entity::<Input>::parse(&text, Lossless::Normalized).unwrap_err();
-    assert!(
-        matches!(
-            error.kind,
-            DocumentErrorKind::NgsiLdNull {
-                member: NullMember::ValueMember
-            }
-        ),
-        "{error:?}"
-    );
-}
-
-#[test]
-fn a_fragment_whose_value_is_a_json_literal_of_the_null_sets_it() {
-    for form in FORMS {
-        let text = format!("{{{}}}", property(form, "name", &literal(r#""urn:ngsi-ld:null""#)));
-        let read = round_trips(
-            &text,
-            |text| EntityFragment::<Projected>::parse(text, form),
-            |fragment| fragment.render(form).to_string(),
-        );
-        let change = read.attributes.get(&attribute_name("name")).unwrap().first();
-        assert!(matches!(change, Change::Set(_)), "{form:?}: {change:?}");
     }
 }
 
@@ -343,7 +289,7 @@ fn set_attribute_value_refuses_a_json_literal_holding_the_null_and_sends_any_oth
 }
 
 #[test]
-fn a_built_json_literal_is_written_with_its_value_object_or_bare_under_a_core_json_term_and_reads_back_equal() {
+fn a_built_json_literal_is_written_with_its_value_object_or_bare_under_a_core_json_term() {
     let held = || Value::JsonLiteral(raw(r#"{"a":null}"#));
     for (value, written) in [
         (Value::JsonLiteral(RawJson::null()), r#"{"@type":"@json","@value":null}"#),
@@ -360,9 +306,7 @@ fn a_built_json_literal_is_written_with_its_value_object_or_bare_under_a_core_js
             .build()
             .unwrap();
         let text = vehicle(&property(Lossless::Normalized, "name", written));
-        assert_eq!(built.render(representation(Lossless::Normalized)).to_string(), text);
-        let read = Entity::<Input>::parse(&text, Lossless::Normalized).unwrap();
-        assert_eq!(read, built, "{written}");
+        assert_eq!(built.render(representation(Lossless::Normalized)).to_string(), text, "{written}");
     }
 }
 

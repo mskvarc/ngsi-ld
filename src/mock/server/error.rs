@@ -1,0 +1,39 @@
+//! Why a server could not listen, name its endpoint, or go on serving.
+
+use crate::http::EndpointError;
+use std::{io, net::SocketAddr};
+
+/// Why a [`Server`](crate::mock::Server) could not be bound, could not name its endpoint, or stopped serving.
+///
+/// The enum is `#[non_exhaustive]`: a server that grows new settings brings new ways to fail.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum ServerError {
+    /// The socket could not be bound to the address, or its address could not be read back.
+    #[error("the server cannot listen on {address}")]
+    Bind {
+        /// The address asked for.
+        address: SocketAddr,
+        /// Why.
+        #[source]
+        source: io::Error,
+    },
+    /// The address the server is bound to names no URL, as an IPv6 address with a zone index does.
+    #[error("the address {address} of the server names no URL")]
+    Url {
+        /// The address the server is bound to.
+        address: SocketAddr,
+        /// Why.
+        #[source]
+        source: url::ParseError,
+    },
+    /// The URL of the server cannot be the API root of an endpoint.
+    #[error("the URL of the server cannot be an API root")]
+    Endpoint(#[source] EndpointError),
+    /// An accept failed and the server stopped serving: the socket is not listening or is no open socket (`EINVAL`,
+    /// `EBADF`, `ENOTSOCK`), the address argument of the accept is not writable (`EFAULT`), the error is of the kind
+    /// `InvalidInput` or `Unsupported`, or the accept failed for another reason than the connection being accepted,
+    /// such as a want of file descriptors (`EMFILE`, `ENFILE`), while no connection was open to free what it lacked.
+    #[error("the server can no longer accept connections")]
+    Accept(#[source] io::Error),
+}

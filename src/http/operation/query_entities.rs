@@ -50,7 +50,6 @@ use http::{Method, Request, Response};
 use std::num::NonZeroU32;
 
 mod body;
-pub(super) mod parameters;
 
 /// Queries entities.
 ///

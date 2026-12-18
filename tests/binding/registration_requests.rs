@@ -2,9 +2,10 @@
 //! 5.10.1, 6.8.3.1 and 6.9): Register, Update, Retrieve and Delete, their path and their tenant.
 
 use crate::{
+    context_sources::vehicle_source,
     fixtures::{endpoint, endpoint_with, header_value, link_of},
     links::context_link,
-    registration_fixtures::{R, VEHICLE_SOURCE, body_text, id, postpone, vehicle_source, vehicles},
+    registration_fixtures::{R, VEHICLE_SOURCE, body_text, id, postpone, vehicles},
 };
 use headers::Header;
 use http::{Method, header};

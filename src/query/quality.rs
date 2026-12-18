@@ -46,6 +46,14 @@ pub enum QualityError {
 pub struct Quality(u16);
 
 impl Quality {
+    /// The quality 0: not acceptable.
+    #[cfg(feature = "mock")]
+    pub(crate) const ZERO: Quality = Quality(0);
+
+    /// The quality 1, which an element written without a weight has.
+    #[cfg(feature = "mock")]
+    pub(crate) const ONE: Quality = Quality(MAXIMUM_QUALITY);
+
     /// The quality `thousandths` / 1000.
     ///
     /// # Errors
@@ -118,13 +126,12 @@ impl fmt::Display for Quality {
 /// it was written; RFC 9110 gives such an element the weight 1.
 ///
 /// ```
-/// use ngsi_ld::query::{Quality, Weighted, language_filter::LanguageRange};
+/// use ngsi_ld::query::{Quality, Weighted};
 ///
-/// let any: Weighted<LanguageRange> =
-///     Weighted::new(LanguageRange::Any).with_quality(Quality::try_from_thousandths(500)?);
+/// let any: Weighted<String> =
+///     Weighted::new("*").with_quality(Quality::try_from_thousandths(500)?);
 /// assert_eq!(any.to_string(), "*;q=0.5");
 /// assert_eq!(any.quality(), Some(Quality::try_from_thousandths(500)?));
-/// assert_eq!(any.value(), &LanguageRange::Any);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

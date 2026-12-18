@@ -37,6 +37,7 @@ use crate::{
         RegistrationMode,
         SupportedOperation,
         TimeInterval,
+        reader::read_registration,
         tests::{ENDPOINT, entity_type, problems, registration_text, round_trip, vehicle_speed, vehicles},
     },
     subscription::ReadErrorKind,
@@ -238,7 +239,7 @@ fn name_and_description_cannot_be_empty() {
 #[test]
 fn alias_is_an_http_token() {
     let text = r#"{"type":"ContextSourceRegistration","information":[{"entities":[{"type":"Vehicle"}]}],"endpoint":"http://my.csource.org:1026/","contextSourceAlias":"csource 1"}"#;
-    let error = CSourceRegistration::<Input>::parse(text).unwrap_err();
+    let error = read_registration::<Input>(text).unwrap_err();
     assert_eq!(error.path.to_string(), "contextSourceAlias");
     assert!(matches!(
         error.kind,
@@ -246,7 +247,7 @@ fn alias_is_an_http_token() {
             source: ContextSourceAliasError::InvalidCharacter
         })
     ));
-    let read = CSourceRegistration::<Input>::parse(&text.replace("csource 1", "csource-1")).unwrap();
+    let read = read_registration::<Input>(&text.replace("csource 1", "csource-1")).unwrap();
     assert_eq!(read.context_source_alias().map(AsRef::as_ref), Some("csource-1"));
 }
 
@@ -354,7 +355,7 @@ fn every_typed_context_source_information_pair_is_written_and_read_back() {
         .build()
         .unwrap();
     let text = registration.render().to_string();
-    let read = CSourceRegistration::<Input>::parse(&text).unwrap();
+    let read = read_registration::<Input>(&text).unwrap();
     assert_eq!(read.context_source_info(), registration.context_source_info());
     assert_eq!(read.context_source_info().map(<[_]>::len), Some(pairs.len()));
 }

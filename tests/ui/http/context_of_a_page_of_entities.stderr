@@ -1,0 +1,13 @@
+error[E0599]: no method named `context` found for struct `PageBuilder<ngsi_ld::model::Entity<ngsi_ld::model::Output>, http::page::page_builder::SetItems>` in the current scope
+  --> tests/ui/http/context_of_a_page_of_entities.rs:13:46
+   |
+13 |     let _ = Page::builder().items([vehicle]).context(context).build();
+   |             ---------------                  ^^^^^^^ private field, not a method
+   |             |
+   |             method `context` is available on `PageBuilder<ngsi_ld::model::Entity<ngsi_ld::model::Output>>`
+   |
+help: there is a method `next` with a similar name
+   |
+13 -     let _ = Page::builder().items([vehicle]).context(context).build();
+13 +     let _ = Page::builder().items([vehicle]).next(context).build();
+   |

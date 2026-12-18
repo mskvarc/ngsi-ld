@@ -4,7 +4,7 @@ use crate::query::{
     Expected,
     ParseError,
     grammar::{Failure, Input, Outcome, expecting, list_separator},
-    scope_query::{ScopeAlternative, ScopeConjunction, ScopePattern, Selection},
+    scope_query::{ScopeAlternative, ScopeConjunction, Selection, pattern::ScopePattern},
 };
 use winnow::{
     Parser,

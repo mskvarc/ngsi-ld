@@ -153,17 +153,6 @@ impl TemporalEntity<Input> {
     pub fn render_spelled(&self, form: Lossless, spelling: InstanceSpelling) -> RawJson {
         render_temporal(self, form, spelling)
     }
-
-    /// Reads a temporal entity a client could send, in normalized or concise representation.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DocumentError`] naming the member at fault, including any output-only member besides the
-    /// `instanceId` and the `deletedAt` of a recorded deletion, and any instance holding the NGSI-LD Null without
-    /// that `deletedAt` (clause 5.5.4).
-    pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError> {
-        read_temporal_entity(parse_json(text)?, form)
-    }
 }
 
 attribute_methods!(TemporalEntityBuilder, temporal_entity_builder::State, attributes);

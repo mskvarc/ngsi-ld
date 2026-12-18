@@ -5,7 +5,7 @@
 //! entity types of its own, so the tests run in parallel and can be rerun against the same broker. A test whose
 //! assertion a broker is known not to meet keeps the assertion and says so in a comment naming the clause and the
 //! observed behaviour.
-#![cfg(feature = "reqwest")]
+#![cfg(all(feature = "reqwest", feature = "notification-receiver"))]
 
 /// The client, unique names, and the documents the tests share.
 #[cfg(test)]

@@ -14,7 +14,7 @@ use crate::{
         SnapshotMember,
         SnapshotPriority,
         SnapshotStatus,
-        tests::{OUTPUT_MEMBERS, S, SNAP, missing, out, refused, unexpected, without},
+        tests::{OUTPUT_MEMBERS, S, SNAP, missing, out, read_request, refused, unexpected, without},
     },
     subscription::ReadErrorKind,
 };
@@ -56,7 +56,7 @@ fn problems<T: Debug>(build: Result<T, BuildError<Problem>>) -> Vec<Problem> {
 fn a_built_snapshot_writes_snap_and_reads_back_equal() {
     let snapshot = built();
     assert_eq!(snapshot.render().to_string(), SNAP);
-    assert_eq!(Snapshot::<Input>::parse(SNAP).unwrap(), snapshot);
+    assert_eq!(read_request(SNAP).unwrap(), snapshot);
     assert_eq!(snapshot.id().map(SnapshotId::as_str), Some(S));
     assert_eq!(snapshot.priority(), Some(SnapshotPriority::try_new(7).unwrap()));
     assert_eq!(snapshot.endpoint().map(Url::as_str), Some("http://my.endpoint.org/snapshots"));
@@ -110,7 +110,7 @@ fn a_returned_snapshot_needs_its_status_expiry_and_id() {
 fn a_request_refuses_the_members_only_a_broker_writes() {
     let base = SNAP.trim_end_matches('}');
     for (member, value) in [("snapshotStatus", "\"success\""), ("lastUsedAt", "\"2030-01-01T00:00:00Z\"")] {
-        let error = refused(Snapshot::<Input>::parse(&format!("{base},\"{member}\":{value}}}")));
+        let error = refused(read_request(&format!("{base},\"{member}\":{value}}}")));
         assert!(unexpected(&error, member), "{member}: {error:?}");
     }
     assert!(OUTPUT_MEMBERS.contains("lastUsedAt"));
@@ -122,22 +122,22 @@ fn each_kind_of_query_keeps_to_its_list() {
         r#""q":"speed>50"}"#,
         r#""q":"speed>50","temporalQ":{"timerel":"after","timeAt":"2024-05-01T10:00:00Z"}}"#,
     );
-    let error = refused(Snapshot::<Input>::parse(&with_temporal));
+    let error = refused(read_request(&with_temporal));
     assert!(unexpected(&error, "temporalQ"), "{error:?}");
     assert_eq!(error.path.to_string(), "snapshotQueries.0");
     let with_aggregation = SNAP.replace(r#""q":"speed>50"}"#, r#""q":"speed>50","aggrParams":{"aggrMethods":"max"}}"#);
-    let error = refused(Snapshot::<Input>::parse(&with_aggregation));
+    let error = refused(read_request(&with_aggregation));
     assert!(unexpected(&error, "aggrParams"), "{error:?}");
     assert_eq!(error.path.to_string(), "snapshotQueries.0");
     let without_temporal = SNAP.replace(r#","temporalQ":{"timerel":"after","timeAt":"2024-05-01T10:00:00Z"}"#, "");
-    let error = refused(Snapshot::<Input>::parse(&without_temporal));
+    let error = refused(read_request(&without_temporal));
     assert!(missing(&error, "temporalQ"), "{error:?}");
     assert_eq!(error.path.to_string(), "snapshotTemporalQueries.0");
 }
 
 #[test]
 fn only_a_creation_needs_a_list_of_queries() {
-    let error = refused(Snapshot::<Input>::parse(r#"{"type":"Snapshot"}"#));
+    let error = refused(read_request(r#"{"type":"Snapshot"}"#));
     assert!(
         matches!(&error.kind, ReadErrorKind::Invalid { source } if source.problems() == [Problem::NoSnapshotQueries]),
         "{error:?}"
@@ -155,7 +155,7 @@ fn only_a_creation_needs_a_list_of_queries() {
 fn an_empty_list_of_queries_is_present_and_round_trips() {
     for (member, other) in [("snapshotQueries", "snapshotTemporalQueries"), ("snapshotTemporalQueries", "snapshotQueries")] {
         let text = format!(r#"{{"type":"Snapshot","{member}":[]}}"#);
-        let snapshot = Snapshot::<Input>::parse(&text).unwrap();
+        let snapshot = read_request(&text).unwrap();
         assert_eq!(snapshot.render().to_string(), text, "{member}");
         let (present, absent) = match member {
             "snapshotQueries" => (snapshot.queries().map(<[_]>::len), snapshot.temporal_queries().map(<[_]>::len)),
@@ -188,7 +188,7 @@ fn statuses_and_priorities_hold_to_their_tables() {
         "{error:?}"
     );
     for (priority, accepted) in [("0", false), ("10", true), ("11", false), ("2.5", false)] {
-        let read = Snapshot::<Input>::parse(&SNAP.replace(r#""snapshotPriority":7"#, &format!(r#""snapshotPriority":{priority}"#)));
+        let read = read_request(&SNAP.replace(r#""snapshotPriority":7"#, &format!(r#""snapshotPriority":{priority}"#)));
         assert_eq!(read.is_ok(), accepted, "{priority}");
     }
     assert!(SnapshotPriority::try_new(1).is_ok());
@@ -201,5 +201,5 @@ fn statuses_and_priorities_hold_to_their_tables() {
 fn a_snapshot_request_may_write_the_keywords_for_its_type_and_those_of_its_queries() {
     let aliased = r#"{"@type":"Snapshot","snapshotQueries":[{"@type":"Query","entities":[{"@type":"Vehicle"}]}]}"#;
     let terms = aliased.replace("@type", "type");
-    assert_eq!(Snapshot::<Input>::parse(aliased).unwrap().render().to_string(), terms);
+    assert_eq!(read_request(aliased).unwrap().render().to_string(), terms);
 }

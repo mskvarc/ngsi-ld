@@ -7,14 +7,15 @@ use crate::{
         Activation,
         ChangeReporting,
         DocumentType,
+        EntitySubscription,
         NotificationStatus,
         NotificationTrigger,
         NotificationTriggersError,
         Problem,
         ReadErrorKind,
-        Subscription,
         SubscriptionStatus,
         SystemAttributeReporting,
+        reader::read_subscription,
         tests::{read_error, read_problems, round_trip},
     },
 };
@@ -151,8 +152,8 @@ fn each_format_round_trips_and_key_values_is_the_simplified_representation_spell
     for format in ["normalized", "concise", "simplified", "keyValues"] {
         round_trip::<Input>(&notification_with(&format!(r#""format":"{format}","#)));
     }
-    let key_values = Subscription::<Input>::parse(&notification_with(r#""format":"keyValues","#)).unwrap();
-    let simplified = Subscription::<Input>::parse(&notification_with(r#""format":"simplified","#)).unwrap();
+    let key_values = read_subscription::<Input, EntitySubscription>(&notification_with(r#""format":"keyValues","#)).unwrap();
+    let simplified = read_subscription::<Input, EntitySubscription>(&notification_with(r#""format":"simplified","#)).unwrap();
     assert_eq!(key_values.notification().format(), Some(Representation::Simplified));
     assert_eq!(simplified.notification().format(), Some(Representation::Simplified));
     assert_eq!(key_values.notification().simplified_spelling(), SimplifiedSpelling::KeyValues);
@@ -183,7 +184,7 @@ fn each_accepted_media_type_round_trips() {
 fn triggers_are_written_in_the_order_of_the_table() {
     let reversed: Vec<String> = NotificationTrigger::iter().rev().map(|trigger| format!(r#""{trigger}""#)).collect();
     let in_order: Vec<String> = NotificationTrigger::iter().map(|trigger| format!(r#""{trigger}""#)).collect();
-    let subscription = Subscription::<Input>::parse(&vehicles_with(&format!(r#""notificationTrigger":[{}],"#, reversed.join(",")))).unwrap();
+    let subscription = read_subscription::<Input, EntitySubscription>(&vehicles_with(&format!(r#""notificationTrigger":[{}],"#, reversed.join(",")))).unwrap();
     assert_eq!(
         subscription.render().to_string(),
         vehicles_with(&format!(r#""notificationTrigger":[{}],"#, in_order.join(",")))
@@ -323,9 +324,9 @@ fn an_mqtt_endpoint_whose_port_is_not_a_number_is_refused_as_a_url() {
 fn a_request_may_write_the_keywords_for_its_id_and_type_and_those_of_its_selectors() {
     let aliased = format!(r#"{{"@id":"urn:ngsi-ld:Subscription:s1","@type":"Subscription","entities":[{{"@type":"Vehicle"}}],{NOTIFICATION}}}"#);
     let terms = aliased.replace("@id", "id").replace("@type", "type");
-    assert_eq!(Subscription::<Input>::parse(&aliased).unwrap().render().to_string(), terms);
+    assert_eq!(read_subscription::<Input, EntitySubscription>(&aliased).unwrap().render().to_string(), terms);
     let twice = format!(r#"{{"type":"Subscription","@type":"Subscription","entities":[{{"type":"Vehicle"}}],{NOTIFICATION}}}"#);
-    let error = Subscription::<Input>::parse(&twice).unwrap_err();
+    let error = read_subscription::<Input, EntitySubscription>(&twice).unwrap_err();
     assert!(
         matches!(error.kind, ReadErrorKind::Member(MemberError::DuplicateMember { ref member }) if member == "type"),
         "{error}"

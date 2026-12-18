@@ -45,17 +45,8 @@ fn validate_pattern(value: &str) -> Result<(), PatternError> {
 /// ends at the first `;` or `|` outside any group and bracket expression, or at a `)` that closes no group of
 /// the expression. A `|` inside a group, such as `(c|z)`, belongs to the expression; a top-level alternation
 /// cannot be written in a query and has to be grouped.
-///
-/// ```
-/// use ngsi_ld::query::q::Pattern;
-///
-/// let pattern: Pattern = "^Mer(c|z)edes$".parse()?;
-/// assert_eq!(pattern.to_string(), "^Mer(c|z)edes$");
-/// assert!("Mercedes|BMW".parse::<Pattern>().is_err());
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[nutype::nutype(
     validate(with = validate_pattern, error = PatternError),
     derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Display, AsRef, FromStr, TryFrom)
 )]
-pub struct Pattern(String);
+pub(super) struct Pattern(String);

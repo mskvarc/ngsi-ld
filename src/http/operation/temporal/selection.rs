@@ -21,22 +21,42 @@ use std::num::NonZeroU64;
 /// The enum is exhaustive: a request has a temporal query or does not.
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::{
-///     http::operation::TemporalSelection,
-///     query::temporal_query::{TemporalProperty, TemporalQuery},
+///     http::{
+///         Endpoint,
+///         operation::{
+///             NormalizedTemporal,
+///             Operation,
+///             RetrieveTemporalEvolution,
+///             TemporalSelection,
+///         },
+///     },
+///     model::EntityId,
+///     query::temporal_query::TemporalProperty,
 /// };
 /// use std::num::NonZeroU64;
+/// use url::Url;
 ///
-/// let after = TemporalQuery::after("2018-08-01T12:00:00Z".parse()?);
-/// assert_eq!(TemporalSelection::Query(&after).last_n(), None);
+/// let endpoint = Endpoint::builder()
+///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
+///     .build()?;
+/// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
 /// let last_two = TemporalSelection::Unbounded {
 ///     time_property: Some(TemporalProperty::ModifiedAt),
 ///     last_n: NonZeroU64::new(2),
 ///     aggregation_methods: None,
 ///     aggregation_period: None,
 /// };
-/// assert_eq!(last_two.last_n(), NonZeroU64::new(2));
-/// assert_eq!(last_two.time_property(), Some(TemporalProperty::ModifiedAt));
+/// let retrieve = RetrieveTemporalEvolution::builder()
+///     .id(&id)
+///     .selection(last_two)
+///     .format(NormalizedTemporal)
+///     .build();
+/// assert_eq!(
+///     retrieve.to_request(&endpoint)?.uri().query(),
+///     Some("timeproperty=modifiedAt&lastN=2")
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,8 +79,7 @@ pub enum TemporalSelection<'a> {
 
 impl<'a> TemporalSelection<'a> {
     /// Returns the Temporal Property the selection applies to (`timeproperty`); `None` applies it to `observedAt`.
-    #[must_use]
-    pub const fn time_property(self) -> Option<TemporalProperty> {
+    pub(crate) const fn time_property(self) -> Option<TemporalProperty> {
         match self {
             Self::Query(query) => query.time_property(),
             Self::Unbounded { time_property, .. } => time_property,
@@ -68,8 +87,7 @@ impl<'a> TemporalSelection<'a> {
     }
 
     /// Returns how many of the last instances of each attribute are asked for (`lastN`).
-    #[must_use]
-    pub const fn last_n(self) -> Option<NonZeroU64> {
+    pub(crate) const fn last_n(self) -> Option<NonZeroU64> {
         match self {
             Self::Query(query) => query.last_n(),
             Self::Unbounded { last_n, .. } => last_n,
@@ -77,8 +95,7 @@ impl<'a> TemporalSelection<'a> {
     }
 
     /// Returns the aggregation methods asked for (`aggrMethods`).
-    #[must_use]
-    pub const fn aggregation_methods(self) -> Option<&'a AggregationMethods> {
+    pub(crate) const fn aggregation_methods(self) -> Option<&'a AggregationMethods> {
         match self {
             Self::Query(query) => query.aggregation_methods(),
             Self::Unbounded { aggregation_methods, .. } => aggregation_methods,
@@ -86,8 +103,7 @@ impl<'a> TemporalSelection<'a> {
     }
 
     /// Returns the duration of each aggregation period (`aggrPeriodDuration`).
-    #[must_use]
-    pub const fn aggregation_period(self) -> Option<&'a Duration> {
+    pub(crate) const fn aggregation_period(self) -> Option<&'a Duration> {
         match self {
             Self::Query(query) => query.aggregation_period(),
             Self::Unbounded { aggregation_period, .. } => aggregation_period,

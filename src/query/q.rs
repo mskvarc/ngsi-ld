@@ -3,7 +3,7 @@
 //! It is written in the `q` parameter and, for context source registrations, in the `csf` parameter (NGSI-LD clause
 //! 4.9).
 //!
-//! A [`Query`] is a tree of [`QueryTerm`]s combined with AND (`;`) and OR (`|`). AND binds tighter than OR
+//! A [`Query`] is a tree of query terms combined with AND (`;`) and OR (`|`). AND binds tighter than OR
 //! (clause 4.9), so the printer writes parentheses only around an OR that is an operand of an AND.
 //!
 //! The builder starts from [`attr`] and reads like the query it prints:
@@ -19,13 +19,12 @@
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 //!
-//! The parser reads the same text back into the same tree:
+//! The parser reads the same text back into the same query, which prints in canonical form:
 //!
 //! ```
 //! use ngsi_ld::query::q::Query;
 //!
-//! let query: Query = r#"(speed>50|rpm>3000);brandName=="Mercedes""#.parse()?;
-//! assert!(matches!(query, Query::And(_)));
+//! let query: Query = r#"((speed>50|rpm>3000);brandName=="Mercedes")"#.parse()?;
 //! assert_eq!(
 //!     query.to_string(),
 //!     r#"(speed>50|rpm>3000);brandName=="Mercedes""#
@@ -57,16 +56,16 @@
 //!
 //! # Queries
 //!
-//! [`Query`], [`Operands`], [`QueryTerm`], [`Comparison`], [`Operator`], [`attr`].
+//! [`Query`], [`attr`].
 //!
 //! # Paths
 //!
-//! [`AttributePath`], [`ValuePath`], [`MemberName`], [`MemberError`], [`Link`], [`LinkedPath`].
+//! [`AttributePath`], [`ValuePath`], [`MemberError`].
 //!
 //! # Values
 //!
 //! [`Value`], [`ComparableValue`], [`EqualityValue`], [`ValueList`], [`ValueListError`], [`Range`], [`UnquotedUri`],
-//! [`UnquotedUriError`], [`Pattern`], [`PatternError`].
+//! [`UnquotedUriError`], [`PatternError`].
 //!
 //! # Builders
 //!
@@ -78,9 +77,8 @@ use crate::model::{
     name::mapping::{MapNames, NameMapping, each_in_text},
 };
 pub use crate::query::q::{
-    path::{AttributePath, Link, LinkedPath, MemberError, MemberName, ValuePath},
-    pattern::{Pattern, PatternError},
-    term::{Comparison, Operator, QueryTerm},
+    path::{AttributePath, MemberError, ValuePath},
+    pattern::PatternError,
     value::{ComparableValue, EqualityValue, Range, UnquotedUri, UnquotedUriError, Value, ValueList, ValueListError},
 };
 use crate::{
@@ -90,7 +88,10 @@ use crate::{
         ParseError,
         Problem,
         grammar,
-        q::builders::{PathBuilder, QueryBuilder},
+        q::{
+            builders::{PathBuilder, QueryBuilder},
+            term::QueryTerm,
+        },
     },
 };
 use std::{fmt, mem, slice, str::FromStr};
@@ -130,8 +131,6 @@ pub fn attr(name: impl AsRef<str>) -> PathBuilder {
 /// has exactly one tree and the printed form is unambiguous. [`Query::and`] and [`Query::or`] keep the tree in
 /// that shape.
 ///
-/// The enum is exhaustive: clause 4.9 defines exactly these two logical operators.
-///
 /// ```
 /// use ngsi_ld::query::q;
 ///
@@ -145,10 +144,16 @@ pub fn attr(name: impl AsRef<str>) -> PathBuilder {
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::From)]
-pub enum Query {
+#[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
+#[display("{_0}")]
+pub struct Query(Node);
+
+/// A node of a query: a query term, or an AND or an OR of operands.
+///
+/// Clause 4.9 defines exactly these two logical operators.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum Node {
     /// A single query term.
-    #[from]
     Term(QueryTerm),
     /// Every operand holds (`andOp`, `;`).
     And(Operands),
@@ -161,27 +166,12 @@ pub enum Query {
 /// Every level of grouping passes through the operands, so their `Clone`, `PartialEq`, `Hash`, `Debug` and `Drop`
 /// are written to run each level on a stack that grows with the depth.
 #[derive(Eq)]
-pub struct Operands(Vec<Query>);
+struct Operands(Vec<Node>);
 
 impl Operands {
-    /// Returns the operands, in order.
-    #[must_use]
-    pub fn as_slice(&self) -> &[Query] {
-        &self.0
-    }
-
     /// Iterates over the operands, in order.
-    pub fn iter(&self) -> slice::Iter<'_, Query> {
+    fn iter(&self) -> slice::Iter<'_, Node> {
         self.0.iter()
-    }
-}
-
-impl<'a> IntoIterator for &'a Operands {
-    type IntoIter = slice::Iter<'a, Query>;
-    type Item = &'a Query;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
     }
 }
 
@@ -189,20 +179,32 @@ impl Query {
     /// Combines two queries with AND, merging nested ANDs into one.
     #[must_use]
     pub fn and(self, other: Self) -> Self {
-        let mut operands = self.into_and_operands();
-        operands.extend(other.into_and_operands());
-        Self::And(Operands(operands))
+        Self(self.0.and(other.0))
     }
 
     /// Combines two queries with OR, merging nested ORs into one.
     #[must_use]
     pub fn or(self, other: Self) -> Self {
+        Self(self.0.or(other.0))
+    }
+}
+
+impl Node {
+    /// Combines two nodes with AND, merging nested ANDs into one.
+    fn and(self, other: Self) -> Self {
+        let mut operands = self.into_and_operands();
+        operands.extend(other.into_and_operands());
+        Self::And(Operands(operands))
+    }
+
+    /// Combines two nodes with OR, merging nested ORs into one.
+    fn or(self, other: Self) -> Self {
         let mut operands = self.into_or_operands();
         operands.extend(other.into_or_operands());
         Self::Or(Operands(operands))
     }
 
-    /// The operands this query contributes to an enclosing AND.
+    /// The operands this node contributes to an enclosing AND.
     fn into_and_operands(self) -> Vec<Self> {
         match self {
             Self::And(mut operands) => mem::take(&mut operands.0),
@@ -210,7 +212,7 @@ impl Query {
         }
     }
 
-    /// The operands this query contributes to an enclosing OR.
+    /// The operands this node contributes to an enclosing OR.
     fn into_or_operands(self) -> Vec<Self> {
         match self {
             Self::Or(mut operands) => mem::take(&mut operands.0),
@@ -222,7 +224,7 @@ impl Query {
 /// Writes `operands` separated by `separator`, parenthesising each operand `needs_group` selects.
 ///
 /// Each level of grouping is written on a stack that grows with the depth.
-fn write_operands(f: &mut fmt::Formatter<'_>, operands: &Operands, separator: char, needs_group: fn(&Query) -> bool) -> fmt::Result {
+fn write_operands(f: &mut fmt::Formatter<'_>, operands: &Operands, separator: char, needs_group: fn(&Node) -> bool) -> fmt::Result {
     grow(|| {
         operands.iter().enumerate().try_for_each(|(index, operand)| {
             if index > 0 {
@@ -238,7 +240,7 @@ fn write_operands(f: &mut fmt::Formatter<'_>, operands: &Operands, separator: ch
 }
 
 // The printer joins operands and decides where parentheses go, which a derive cannot express.
-impl fmt::Display for Query {
+impl fmt::Display for Node {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Term(term) => term.fmt(f),
@@ -253,7 +255,7 @@ impl FromStr for Query {
     type Err = ParseError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        grammar::run(text, parser::query, Expected::QueryTerm, Expected::LogicalOperator)
+        grammar::run(text, parser::query, Expected::QueryTerm, Expected::LogicalOperator).map(Self)
     }
 }
 
@@ -267,6 +269,13 @@ impl TryFrom<QueryBuilder> for Query {
 
 #[cfg(feature = "linked-data")]
 impl MapNames for Query {
+    fn map_names<M: NameMapping>(self, mapping: &M) -> Result<Self, DocumentError<M::Error>> {
+        self.0.map_names(mapping).map(Self)
+    }
+}
+
+#[cfg(feature = "linked-data")]
+impl MapNames for Node {
     fn map_names<M: NameMapping>(self, mapping: &M) -> Result<Self, DocumentError<M::Error>> {
         match self {
             Self::Term(term) => term.map_names(mapping).map(Self::Term),

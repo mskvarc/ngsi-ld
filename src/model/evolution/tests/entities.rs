@@ -3,12 +3,10 @@ use crate::model::{
     AttributeKind,
     AttributeName,
     AttributesError,
-    DateTime,
     DocumentError,
     DocumentErrorKind,
     EntityId,
     GeoValue,
-    Input,
     Lossless,
     MemberError,
     NullMember,
@@ -18,15 +16,14 @@ use crate::model::{
     Property,
     Relationship,
     Value,
-    evolution::{Evolution, TemporalEntity},
+    evolution::{
+        Evolution,
+        TemporalEntity,
+        tests::{read_request, time, vehicle_with},
+    },
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
-
-/// A `DateTime` from its lexical form.
-fn time(text: &str) -> DateTime {
-    text.parse().unwrap()
-}
 
 /// An attribute name.
 fn name(text: &str) -> AttributeName {
@@ -44,11 +41,6 @@ fn output(text: &str) -> TemporalEntity<Output> {
 /// The error reading `text` as a response, normalized.
 fn output_error(text: &str) -> DocumentError {
     TemporalEntity::<Output>::parse(text, Lossless::Normalized).unwrap_err()
-}
-
-/// A vehicle whose only attribute is `member`, written as given.
-fn vehicle_with(member: &str) -> String {
-    format!(r#"{{"id":"urn:ngsi-ld:Vehicle:B9211","type":"Vehicle",{member}}}"#)
 }
 
 /// The values of the Properties of the evolution of `attribute`.
@@ -193,7 +185,7 @@ fn a_location_evolution_holds_geo_properties_only() {
 
 #[test]
 fn a_request_holds_no_system_member_and_no_null() {
-    let read = |member: &str| TemporalEntity::<Input>::parse(&vehicle_with(member), Lossless::Normalized).unwrap_err();
+    let read = |member: &str| read_request(&vehicle_with(member), Lossless::Normalized).unwrap_err();
     let deleted_at = read(r#""speed":[{"type":"Property","value":120,"deletedAt":"2018-08-01T12:05:00Z"}]"#);
     assert_eq!(deleted_at.path.to_string(), "speed");
     assert!(matches!(deleted_at.kind, DocumentErrorKind::Member(MemberError::UnexpectedMember { member }) if member == "deletedAt"));
@@ -220,10 +212,7 @@ fn the_builder_adds_each_named_instance_to_its_evolution() {
         entity.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:B9211","type":"Vehicle","speed":[{"type":"Property","value":120,"observedAt":"2018-08-01T12:03:00Z"},{"type":"Property","value":80,"observedAt":"2018-08-01T12:05:00Z"}]}"#
     );
-    assert_eq!(
-        TemporalEntity::<Input>::parse(&entity.render(Lossless::Concise).to_string(), Lossless::Concise).unwrap(),
-        entity
-    );
+    assert_eq!(read_request(&entity.render(Lossless::Concise).to_string(), Lossless::Concise).unwrap(), entity);
 }
 
 #[test]

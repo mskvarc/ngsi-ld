@@ -27,7 +27,7 @@ fn round_trip(text: &str) -> LanguageFilter {
 fn l_01_one_language() {
     let filter = round_trip("en");
     assert_eq!(filter, language_filter::language("en").build().unwrap());
-    assert!(matches!(filter.preferences(), [preference] if preference.quality().is_none()));
+    assert!(matches!(filter.0.as_slice(), [preference] if preference.quality().is_none()));
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn l_02_several_languages_without_ranking() {
 fn l_03_the_wildcard() {
     let filter = round_trip("*");
     assert_eq!(filter, language_filter::any().build().unwrap());
-    assert!(matches!(filter.preferences(), [preference] if *preference.value() == LanguageRange::Any));
+    assert!(matches!(filter.0.as_slice(), [preference] if *preference.value() == LanguageRange::Any));
 }
 
 #[test]
@@ -53,11 +53,7 @@ fn l_04_quality_values_rank_the_languages() {
         .build()
         .unwrap();
     assert_eq!(filter, built);
-    let weights: Vec<Option<u16>> = filter
-        .preferences()
-        .iter()
-        .map(|preference| preference.quality().map(Quality::thousandths))
-        .collect();
+    let weights: Vec<Option<u16>> = filter.0.iter().map(|preference| preference.quality().map(Quality::thousandths)).collect();
     assert_eq!(weights, [None, Some(900), Some(800), Some(500)]);
 }
 

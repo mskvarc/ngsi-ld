@@ -7,7 +7,6 @@ use crate::model::{
     DocumentErrorKind,
     Entity,
     EntityDirection,
-    Input,
     Instances,
     Lossless,
     MemberError,
@@ -19,6 +18,7 @@ use crate::model::{
     Representation,
     ReservedMember,
     Value,
+    representation::tests::read_request,
 };
 use indexmap::IndexMap;
 use iri_rs::iri;
@@ -47,7 +47,7 @@ fn address_proof<D: EntityDirection>(entity: &Entity<D>) -> &Proof<D> {
 
 #[test]
 fn the_annex_c11_store_round_trips_in_normalized_form_in_both_directions() {
-    let request = Entity::<Input>::parse(STORE, Lossless::Normalized).unwrap();
+    let request = read_request(STORE, Lossless::Normalized).unwrap();
     assert_eq!(request.render(Representation::Normalized).to_string(), STORE);
     let response = Entity::<Output>::parse(STORE, Lossless::Normalized).unwrap();
     assert_eq!(response.render(Representation::Normalized).to_string(), STORE);
@@ -59,13 +59,13 @@ fn the_annex_c11_store_round_trips_in_normalized_form_in_both_directions() {
 
 #[test]
 fn a_proof_in_concise_form_keeps_its_sealed_members_and_reads_back_equal() {
-    let request = Entity::<Input>::parse(STORE, Lossless::Normalized).unwrap();
+    let request = read_request(STORE, Lossless::Normalized).unwrap();
     let concise = request.render(Representation::Concise).to_string();
     assert!(
         concise.contains(r#""ngsildproof":{"entityIdSealed":"urn:ngsi-ld:Store:002","entityTypeSealed":"Store","value":{"type":"DataIntegrityProof""#),
         "{concise}"
     );
-    assert_eq!(Entity::<Input>::parse(&concise, Lossless::Concise).unwrap(), request);
+    assert_eq!(read_request(&concise, Lossless::Concise).unwrap(), request);
 }
 
 #[test]

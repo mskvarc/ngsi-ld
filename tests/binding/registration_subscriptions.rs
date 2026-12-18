@@ -26,8 +26,8 @@ use ngsi_ld::{
         },
     },
     model::{Input, Output, Tenant},
-    query::temporal_query::TemporalQuery,
-    subscription::{Activation, RegistrationSubscription, Subscription, SubscriptionFragment, SubscriptionId},
+    query::{EntitySelector, temporal_query::TemporalQuery},
+    subscription::{Activation, Endpoint, NotificationParams, RegistrationSubscription, Subscription, SubscriptionFragment, SubscriptionId},
 };
 use pretty_assertions::assert_eq;
 use std::str;
@@ -47,7 +47,12 @@ const RETRIEVED: &str = concat!(
 
 /// `watch`.
 fn watch() -> Subscription<Input, RegistrationSubscription> {
-    Subscription::parse(WATCH).unwrap()
+    let endpoint = Endpoint::builder("http://my.endpoint.org/registrations").build().unwrap();
+    Subscription::registration_builder()
+        .entities([EntitySelector::new("Vehicle".parse().unwrap())])
+        .notification(NotificationParams::builder(endpoint).build().unwrap())
+        .build()
+        .unwrap()
 }
 
 /// The path of `RS` below the API root.

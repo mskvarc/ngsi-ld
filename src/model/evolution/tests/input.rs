@@ -3,23 +3,17 @@
 use crate::model::{
     AttributesError,
     BuildError,
-    DateTime,
     Lossless,
     NullMember,
     OneOrMany,
     Output,
     ProblemKind,
     Value,
-    evolution::{SimplifiedTemporalInput, TemporalEntity, TemporalValue, TemporalValues},
+    evolution::{SimplifiedTemporalInput, TemporalEntity, TemporalValue, TemporalValues, tests::time},
     geometry::{Geometry, Position, Shape},
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
-
-/// A `DateTime` from its lexical form.
-fn time(text: &str) -> DateTime {
-    text.parse().unwrap()
-}
 
 /// Property values at the given times.
 fn speeds(points: &[(i64, &str)]) -> TemporalValues {

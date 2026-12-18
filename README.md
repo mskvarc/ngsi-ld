@@ -31,7 +31,7 @@
 
 ## Overview
 
-NGSI-LD describes the world as **entities**, like vehicles, parking sites or sensors, with their properties and the relationships between them. A context broker stores them, answers queries and notifies subscribers when they change. This crate lets Rust code do all of that against any conformant broker. It also works for a context source answering the requests a broker forwards.
+NGSI-LD describes the world as **entities**, like vehicles, parking sites or sensors, with their properties and the relationships between them. A context broker stores them, answers queries and notifies subscribers when they change. This crate lets Rust code do all of that against any conformant broker. It also receives the notifications a broker sends, and scripts canned answers for tests, as a mock broker or as a static context source a broker forwards requests to.
 
 The types follow the specification. Builders don't compile without their required members, a request can't carry members only a broker writes, and queries are typed syntax trees instead of strings.
 
@@ -100,6 +100,9 @@ The defaults give you the client over `reqwest`, with TLS through rustls. For na
 | `reqwest-system-proxy` | yes | The system proxy settings |
 | `reqwest-native-tls` | no | TLS through the platform's native library |
 | `linked-data` | no | JSON-LD processing of the `@context` |
+| `mock` | no | A scripted endpoint: a mock broker or a static context source |
+| `mock-server` | no | The scripted endpoint on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
+| `notification-receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
 | `chrono` | no | Conversions to and from `chrono` types |
 | `geo-types` | no | Conversions to and from `geo-types` geometries |
 | `geojson` | no | Conversions to and from `geojson` geometries |

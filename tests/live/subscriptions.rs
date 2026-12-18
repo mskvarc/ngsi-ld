@@ -3,19 +3,22 @@
 
 use crate::{
     broker::{client, create, name, property_value, remove, unique},
-    receiver::{notification, notification_uri, receiver},
+    receiver::{Receiver, receiver},
 };
 use bytes::Bytes;
-use http::header;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    http::operation::{CreateSubscription, ResultsCount},
-    model::{Entity, EntityFragment, EntityId, ErrorType, Input, Lossless, NgsiLdMediaType, Output, Representation, SimplifiedEntity, SimplifiedValue, Value},
+    http::{
+        NotificationDelivery,
+        operation::{CreateSubscription, ResultsCount},
+    },
+    model::{Entity, EntityFragment, EntityId, ErrorType, Input, Lossless, NgsiLdMediaType, Representation, SimplifiedValue, Value},
     query::q,
-    subscription::{Activation, Endpoint, Notification, NotificationParams, Subscription, SubscriptionFragment, SubscriptionId, SubscriptionStatus},
+    receiver::{Delivered, Listener},
+    subscription::{Activation, Endpoint, NotificationParams, Subscription, SubscriptionFragment, SubscriptionId, SubscriptionStatus},
 };
 use pretty_assertions::assert_eq;
-use wiremock::Request;
+use std::fmt::Debug;
 
 /// A subscription to the entities of type `entity_type`, watching `speed`, notifying `uri` in `format`.
 fn subscription(id: Option<&SubscriptionId>, entity_type: &str, uri: &str, format: Representation) -> Subscription<Input> {
@@ -210,11 +213,15 @@ async fn updating_or_deleting_a_missing_subscription_is_resource_not_found() {
     assert_eq!(deleted.error_type(), Some(&ErrorType::ResourceNotFound), "{deleted:?}");
 }
 
-/// Subscribes to a vehicle of a type of its own in `format`, sets its speed to 55, and returns the body and the
-/// request of the notification that reports it, read by `read`, with the ids of the vehicle and the subscription.
-async fn notified_speed_change<T>(label: &str, format: Representation, read: impl Fn(&str) -> Option<T>) -> (T, Request, EntityId, SubscriptionId) {
+/// Subscribes `receiver` to a vehicle of a type of its own in `format`, sets its speed to 55, and returns the
+/// notification `accept` takes, with the request that carried it and the ids of the vehicle and the subscription.
+async fn notified_speed_change<N: Debug + Send>(
+    label: &str,
+    format: Representation,
+    mut receiver: Receiver<N>,
+    accept: impl Fn(&N) -> bool,
+) -> (Delivered<N>, EntityId, SubscriptionId) {
     let client = client();
-    let receiver = receiver().await;
     let entity_type = unique(label);
     let vehicle_id: EntityId = format!("urn:ngsi-ld:Vehicle:{entity_type}").parse().unwrap();
     let vehicle = Entity::builder()
@@ -227,13 +234,13 @@ async fn notified_speed_change<T>(label: &str, format: Representation, read: imp
     let id = subscription_id(label);
     let created = client
         .subscriptions()
-        .create(&subscription(Some(&id), &entity_type, &notification_uri(&receiver), format))
+        .create(&subscription(Some(&id), &entity_type, receiver.uri(), format))
         .send()
         .await;
     let faster = EntityFragment::builder().property("speed", 55).build().unwrap();
     let updated = client.entities().update_attributes(&vehicle_id, &faster).send().await;
     let found = if created.is_ok() && updated.is_ok() {
-        Some(notification(&receiver, read).await)
+        Some(receiver.notification(accept).await)
     } else {
         None
     };
@@ -241,55 +248,52 @@ async fn notified_speed_change<T>(label: &str, format: Representation, read: imp
     remove(&client, &vehicle_id).await;
     created.unwrap();
     updated.unwrap();
-    let (body, request) = found
+    let delivered = found
         .unwrap()
         .unwrap_or_else(|received| panic!("no matching notification arrived; received {received:#?}"));
-    (body, request, vehicle_id, id)
+    (delivered, vehicle_id, id)
 }
 
-/// Asserts the HTTP binding of a notification under `application/json`: that media type and a `Link` header
-/// (clause 6.3.8).
-fn assert_json_notification(request: &Request) {
-    let content_type = request.headers.get(&header::CONTENT_TYPE).map(|value| value.to_str().unwrap());
-    assert!(content_type.is_some_and(|value| value.starts_with("application/json")), "{content_type:?}");
-    assert!(request.headers.get(&header::LINK).is_some(), "{:?}", request.headers);
+/// Asserts the HTTP binding of a notification under `application/json`: that media type and a `Link` header naming
+/// the `@context` (clause 6.3.8).
+fn assert_json_notification(delivery: &NotificationDelivery) {
+    assert_eq!(delivery.media_type(), NgsiLdMediaType::Json);
+    assert!(delivery.context().is_some(), "{delivery:?}");
 }
 
 #[tokio::test]
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_normalized_notification_reports_the_new_speed() {
-    let (notification, request, vehicle_id, id) = notified_speed_change("normalizedNotification", Representation::Normalized, |body| {
-        Notification::<Vec<Entity<Output>>>::parse(body, Lossless::Normalized)
-            .ok()
-            .filter(|notification| {
-                notification
-                    .data()
-                    .iter()
-                    .any(|vehicle| property_value(vehicle, "speed") == Some(&Value::from(55)))
-            })
+    let receiver = receiver(|address| Listener::entities(address, Lossless::Normalized)).await;
+    let (delivered, vehicle_id, id) = notified_speed_change("normalizedNotification", Representation::Normalized, receiver, |notification| {
+        notification
+            .data()
+            .iter()
+            .any(|vehicle| property_value(vehicle, "speed") == Some(&Value::from(55)))
     })
     .await;
+    let notification = delivered.notification();
     assert_eq!(notification.subscription_id(), &id);
     assert_eq!(notification.data()[0].id, vehicle_id);
-    assert_json_notification(&request);
+    assert_json_notification(delivered.delivery());
 }
 
 #[tokio::test]
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_simplified_notification_reports_the_new_speed() {
     let speed = name("speed");
+    let receiver = receiver(Listener::simplified).await;
     // Known deviation, clauses 5.2.14 and 4.5.4: a subscription whose `format` is `simplified` is notified in
     // normalized form (`"speed": {"type": "Property", "value": 55}`), so no simplified notification arrives.
-    let (notification, request, vehicle_id, id) = notified_speed_change("simplifiedNotification", Representation::Simplified, |body| {
-        Notification::<Vec<SimplifiedEntity>>::parse(body).ok().filter(|notification| {
-            notification
-                .data()
-                .iter()
-                .any(|vehicle| vehicle.attributes.get(&speed) == Some(&SimplifiedValue::Value(Value::from(55))))
-        })
+    let (delivered, vehicle_id, id) = notified_speed_change("simplifiedNotification", Representation::Simplified, receiver, |notification| {
+        notification
+            .data()
+            .iter()
+            .any(|vehicle| vehicle.attributes.get(&speed) == Some(&SimplifiedValue::Value(Value::from(55))))
     })
     .await;
+    let notification = delivered.notification();
     assert_eq!(notification.subscription_id(), &id);
     assert_eq!(notification.data()[0].id, vehicle_id);
-    assert_json_notification(&request);
+    assert_json_notification(delivered.delivery());
 }

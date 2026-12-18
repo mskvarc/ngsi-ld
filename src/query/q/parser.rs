@@ -16,20 +16,16 @@ use crate::{
         q::{
             AttributePath,
             ComparableValue,
-            Comparison,
             EqualityValue,
-            Link,
-            MemberName,
-            Operator,
-            Pattern,
-            Query,
-            QueryTerm,
+            Node,
             Range,
             UnquotedUri,
             Value,
             ValueList,
             ValuePath,
-            path::is_member_char,
+            path::{Link, MemberName, is_member_char},
+            pattern::Pattern,
+            term::{Comparison, Operator, QueryTerm},
             value::ends_unquoted_uri,
         },
         regular_expression::{Boundary, extent},
@@ -46,26 +42,26 @@ use winnow::{
 };
 
 /// Parses a query: conjunctions separated by `|`.
-pub(crate) fn query(input: &mut Input<'_>) -> Outcome<Query> {
+pub(super) fn query(input: &mut Input<'_>) -> Outcome<Node> {
     let first = conjunction(input)?;
-    let rest: Vec<Query> = repeat(0.., preceded('|', cut_err(conjunction))).parse_next(input)?;
-    Ok(rest.into_iter().fold(first, Query::or))
+    let rest: Vec<Node> = repeat(0.., preceded('|', cut_err(conjunction))).parse_next(input)?;
+    Ok(rest.into_iter().fold(first, Node::or))
 }
 
 /// Parses operands separated by `;`, which binds tighter than `|` (clause 4.9).
-fn conjunction(input: &mut Input<'_>) -> Outcome<Query> {
+fn conjunction(input: &mut Input<'_>) -> Outcome<Node> {
     let first = operand(input)?;
-    let rest: Vec<Query> = repeat(0.., preceded(';', cut_err(operand))).parse_next(input)?;
-    Ok(rest.into_iter().fold(first, Query::and))
+    let rest: Vec<Node> = repeat(0.., preceded(';', cut_err(operand))).parse_next(input)?;
+    Ok(rest.into_iter().fold(first, Node::and))
 }
 
 /// Parses a parenthesised query or a query term.
-fn operand(input: &mut Input<'_>) -> Outcome<Query> {
-    expecting(Expected::QueryTerm, alt((group, query_term.map(Query::Term)))).parse_next(input)
+fn operand(input: &mut Input<'_>) -> Outcome<Node> {
+    expecting(Expected::QueryTerm, alt((group, query_term.map(Node::Term)))).parse_next(input)
 }
 
 /// Parses a parenthesised query (`QueryTermAssoc`), nested to any depth as in clause 4.9 example 6.
-fn group(input: &mut Input<'_>) -> Outcome<Query> {
+fn group(input: &mut Input<'_>) -> Outcome<Node> {
     let position = input.current_token_start();
     '('.parse_next(input)?;
     let inner = cut_err(|input: &mut Input<'_>| grow(|| query(input))).parse_next(input)?;

@@ -78,7 +78,12 @@ impl TryFrom<LanguageFilter> for AcceptLanguage {
     type Error = ListFieldError;
 
     fn try_from(filter: LanguageFilter) -> Result<AcceptLanguage, ListFieldError> {
-        AcceptLanguage::try_new(filter.into_preferences().into_iter().map(|preference| preference.map(BasicLanguageRange::from)))
+        AcceptLanguage::try_new(
+            filter
+                .into_preferences()
+                .into_iter()
+                .map(|preference| preference.map(BasicLanguageRange::from_filter_range)),
+        )
     }
 }
 

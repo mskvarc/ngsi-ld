@@ -4,6 +4,7 @@ use crate::{
     model::{
         Attribute,
         AttributeName,
+        Complete,
         DocumentError,
         DocumentErrorKind,
         Entity,
@@ -20,6 +21,8 @@ use crate::{
         Projected,
         SimplifiedEntity,
         Value,
+        reader::parse_json,
+        representation::read::read_entity,
     },
     subscription::{DocumentType, Notification, ReadErrorKind},
 };
@@ -372,7 +375,7 @@ fn an_entity_error_is_placed_under_data_and_the_entity_index() {
 #[test]
 fn a_request_refuses_the_null_of_a_deleted_attribute() {
     let null_member = |text: &str| {
-        let error = Entity::<Input>::parse(text, Lossless::Normalized).unwrap_err();
+        let error = read_entity::<Input, Complete>(parse_json::<DocumentErrorKind>(text).unwrap(), Lossless::Normalized).unwrap_err();
         let DocumentErrorKind::NgsiLdNull { member } = error.kind else {
             panic!("expected the NGSI-LD Null, found {error}");
         };

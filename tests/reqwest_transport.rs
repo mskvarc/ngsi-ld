@@ -38,6 +38,11 @@ use wiremock::{
 #[path = "support/links.rs"]
 mod links;
 
+/// The context source registration the registration tests send.
+#[cfg(test)]
+#[path = "support/context_sources.rs"]
+mod context_sources;
+
 /// Clients and entities.
 #[cfg(test)]
 mod fixtures {

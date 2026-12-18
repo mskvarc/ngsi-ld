@@ -4,22 +4,16 @@
 
 use crate::model::{
     Attribute,
-    AttributeFragment,
     Attributes,
-    Change,
     Completeness,
-    Deletion,
     DocumentError,
     DocumentErrorKind,
     Entity,
-    InstanceDeletion,
     Instances,
     Lossless,
     MemberError,
-    NullMember,
-    Patch,
     entity::member::{EntityMember, SystemMember},
-    keyword_alias::{unalias_attribute, unalias_members},
+    keyword_alias::unalias_members,
     nesting::grow,
     reader::{attribute_name, context, core_scopes, date_time, duplicate, entity_types, object, once},
     representation::{
@@ -28,7 +22,6 @@ use crate::model::{
             concise::read_concise,
             direction::{ReadDirection, ReadEntityDirection},
             instance::read_normalized,
-            members::{FragmentShape, read_members},
         },
         shape::shapes_attribute,
     },
@@ -37,10 +30,7 @@ use jstrict::{Value as Json, object::Entry};
 
 mod concise;
 pub(crate) mod direction;
-pub(crate) mod fragment;
 pub(crate) mod instance;
-pub(crate) mod members;
-mod patch;
 
 /// Reads an entity, keeping its `@context` and the order of its attributes; `C` decides whether `id` and `type` are
 /// required.
@@ -96,16 +86,14 @@ pub(crate) fn read_attribute_member<D: ReadDirection>(attributes: &mut Attribute
         .map_err(|source| DocumentError::top(DocumentErrorKind::Attributes { source }).within(member))
 }
 
-/// Reads the value of an attribute member: one instance, or an array of them.
-pub(crate) fn read_instances<D: ReadDirection>(json: Json, form: Lossless) -> Result<Instances<D::Slot>, DocumentError> {
-    Instances::try_from_vec(read_instance_list::<D>(json, form)?).map_err(|source| DocumentError::top(DocumentErrorKind::Instances { source }))
-}
-
-/// Reads one instance, or an array of them, in document order, before any rule ties them together: an entity's
-/// instances are then checked by dataset id (clause 4.5.5), a temporal evolution's by kind (clause 4.5.7). Each
-/// instance is the direction's slot: an attribute, or in a fragment a change to one.
-pub(crate) fn read_instance_list<D: ReadDirection>(json: Json, form: Lossless) -> Result<Vec<D::Slot>, DocumentError> {
-    instance_items(json, form).into_iter().map(|item| D::read_slot(item, form)).collect()
+/// Reads the value of an attribute member: one instance, or an array of them, in document order, each read as an
+/// attribute the direction admits. The instances are then checked by dataset id (clause 4.5.5).
+fn read_instances<D: ReadDirection>(json: Json, form: Lossless) -> Result<Instances<Attribute<D>>, DocumentError> {
+    let instances = instance_items(json, form)
+        .into_iter()
+        .map(|item| read_instance::<D>(item, form))
+        .collect::<Result<Vec<_>, _>>()?;
+    Instances::try_from_vec(instances).map_err(|source| DocumentError::top(DocumentErrorKind::Instances { source }))
 }
 
 /// Splits the value of an attribute member into its instances: the elements of an array of them, or the value
@@ -120,28 +108,8 @@ pub(crate) fn instance_items(json: Json, form: Lossless) -> Vec<Json> {
 }
 
 /// Reads a document of one attribute instance, the body of an operation on one attribute.
-pub(crate) fn read_lone_instance<D: ReadDirection>(json: Json, form: Lossless) -> Result<D::Slot, DocumentError> {
+pub(crate) fn read_lone_instance<D: ReadDirection>(json: Json, form: Lossless) -> Result<Attribute<D>, DocumentError> {
     single(read_instances::<D>(json, form)?.into_vec())
-}
-
-/// Reads the body of Partial Attribute Update (clauses 5.6.4 and 6.7.3.1): an attribute fragment, or the deletion of
-/// the instance.
-pub(crate) fn read_attribute_body(json: Json, form: Lossless) -> Result<Change<AttributeFragment, InstanceDeletion>, DocumentError> {
-    let json = match json {
-        Json::Object(object) => {
-            let object = unalias_attribute(object)?;
-            match FragmentShape::of(&object) {
-                FragmentShape::Members(kind) => return read_members(kind, object, form).map(|members| Change::Set(members.into())),
-                FragmentShape::Payload => Json::Object(object),
-            }
-        }
-        other @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::String(_) | Json::Array(_)) => other,
-    };
-    match single(read_instance_list::<Patch>(json, form)?)? {
-        Change::Set(attribute) => Ok(Change::Set(attribute.into())),
-        Change::Delete(Deletion::Instance(deletion)) => Ok(Change::Delete(deletion)),
-        Change::Delete(Deletion::Member) => Err(DocumentError::top(DocumentErrorKind::NgsiLdNull { member: NullMember::Value })),
-    }
 }
 
 /// The only instance of a one-instance document.

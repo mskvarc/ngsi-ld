@@ -2,7 +2,7 @@
 //! (clause 3.1) or `JsonProperty` json (clause 4.5.24) nests 300 000 levels deep: reading, cloning, comparing,
 //! debug-printing, writing and dropping them fit the stack of a test thread.
 
-use ngsi_ld::model::{Entity, Input, Lossless, Output, Representation, SimplifiedEntity};
+use ngsi_ld::model::{Entity, Lossless, Output, Representation, SimplifiedEntity};
 
 /// How deep the chain of linked entities goes.
 const DEPTH: usize = 2000;
@@ -51,8 +51,8 @@ fn deep_payload(kind: &str, member: &str) -> String {
     format!(r#"{{"id":"urn:ngsi-ld:Deep:1","type":"Deep","deep":{{"type":"{kind}","{member}":{opening}1{closing}}}}}"#)
 }
 
-/// Reads `text` as a response and a request, clones, compares, debug-prints and writes it in every representation,
-/// reads the concise and simplified forms back, and drops everything.
+/// Reads `text` as a response, clones, compares, debug-prints and writes it in every representation, reads the
+/// concise and simplified forms back, turns it into a request and writes that, and drops everything.
 fn walk_every_way(text: &str) {
     let entity = Entity::<Output>::parse(text, Lossless::Normalized).unwrap();
     let copy = entity.clone();
@@ -63,10 +63,9 @@ fn walk_every_way(text: &str) {
     assert_eq!(Entity::<Output>::parse(&concise, Lossless::Concise).unwrap(), entity);
     let simplified = SimplifiedEntity::parse(&entity.render(Representation::Simplified).to_string()).unwrap();
     assert_eq!(simplified.clone(), simplified);
-    let request = Entity::<Input>::parse(text, Lossless::Normalized).unwrap();
-    assert_eq!(request.render(Representation::Normalized).to_string(), text);
     drop(copy);
-    drop(entity);
+    let request = entity.into_input().unwrap();
+    assert_eq!(request.render(Representation::Normalized).to_string(), text);
 }
 
 #[test]

@@ -13,6 +13,11 @@ use ngsi_ld::{
 #[path = "support/links.rs"]
 mod links;
 
+/// The context source registration the registration tests send.
+#[cfg(test)]
+#[path = "support/context_sources.rs"]
+mod context_sources;
+
 /// Endpoints, fixtures and response construction.
 #[cfg(test)]
 mod fixtures {
@@ -24,7 +29,9 @@ mod fixtures {
     use jstrict::Value as Json;
     use ngsi_ld::{
         http::{ContextDelivery, Endpoint, ResponseContext, headers::Link},
-        model::{Attribute, AttributeName, DocumentError, Entity, EntityId, Input, Lossless, Output, Representation},
+        model::{Attribute, AttributeName, Context, DocumentError, Entity, EntityId, Input, Lossless, Output, Representation},
+        query::EntitySelector,
+        subscription::{Endpoint as NotificationEndpoint, NotificationParams, Subscription, SubscriptionId},
     };
     use std::{fs, str};
     use url::Url;
@@ -55,6 +62,18 @@ mod fixtures {
     pub(crate) fn vehicle() -> Entity<Input> {
         let text = fs::read_to_string(format!("{}/tests/golden/authored/vehicle-normalized.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
         Entity::<Output>::parse(&text, Lossless::Normalized).unwrap().into_input().unwrap()
+    }
+
+    /// A subscription to every vehicle with `id` and `context`, and the mandatory members.
+    pub(crate) fn vehicle_subscription(id: Option<SubscriptionId>, context: Option<Context>) -> Subscription<Input> {
+        let endpoint = NotificationEndpoint::builder("http://my.endpoint.org/notify").build().unwrap();
+        Subscription::builder()
+            .maybe_id(id)
+            .entities([EntitySelector::new("Vehicle".parse().unwrap())])
+            .notification(NotificationParams::builder(endpoint).build().unwrap())
+            .maybe_context(context)
+            .build()
+            .unwrap()
     }
 
     /// Parses JSON text.
@@ -167,16 +186,6 @@ mod entity_map_pages;
 #[path = "binding/merge_simplified.rs"]
 mod merge_simplified;
 
-/// The query strings of the listings and the entity map creations, read back in typed form.
-#[cfg(test)]
-#[path = "binding/received_listings.rs"]
-mod received_listings;
-
-/// The query strings of forwarded write operations, read back in typed form.
-#[cfg(test)]
-#[path = "binding/received_writes.rs"]
-mod received_writes;
-
 /// PATCH bodies sent as `application/merge-patch+json` (clause 6.3.4).
 #[cfg(test)]
 #[path = "binding/merge_patch.rs"]
@@ -273,16 +282,11 @@ mod attrs_parameter;
 #[path = "binding/query_selection.rs"]
 mod query_selection;
 
-/// Query Entities and Retrieve Entity requests read back in typed form, as a context source receives them.
+/// Every type and whole id patterns beyond Query Entities, the query strings of a temporal query, and the `Query`
+/// document a POST query sends as its body.
 #[cfg(test)]
-#[path = "binding/received_queries.rs"]
-mod received_queries;
-
-/// Every type and whole id patterns beyond Query Entities, the temporal query strings read back in typed form, and
-/// POST bodies that are exactly the `Query` document rendered.
-#[cfg(test)]
-#[path = "binding/received_temporal_queries.rs"]
-mod received_temporal_queries;
+#[path = "binding/temporal_queries.rs"]
+mod temporal_queries;
 
 /// The `local` parameter of clause 6.3.18, and the implicit locality of an operation on a snapshot.
 #[cfg(test)]

@@ -1,6 +1,8 @@
 //! Decoding responses: the status code selects the outcome, and every error response is decoded the same way
-//! (NGSI-LD clauses 6.3.2 to 6.3.4).
+//! (NGSI-LD clauses 6.3.2 to 6.3.4). Writing the response of a problem, for an endpoint that answers requests.
 
+#[cfg(any(feature = "mock", feature = "notification-receiver"))]
+use crate::{http::headers::ContentType, model::NgsiLdMediaType};
 use crate::{
     http::{
         ResponseHead,
@@ -287,6 +289,16 @@ pub(crate) fn classify(response: Response<Bytes>) -> Result<Success, ResponseErr
             source: Box::new(source),
         }),
     }
+}
+
+/// The response with `status` of a request that failed with the problem `details`: the problem as `application/json`
+/// (clause 6.3.3), with no `Link`, since its names are fully qualified (clause 6.3.6).
+#[cfg(any(feature = "mock", feature = "notification-receiver"))]
+pub(crate) fn problem_response(status: StatusCode, details: &ProblemDetails) -> Response<Bytes> {
+    let mut response = Response::new(Bytes::from(details.render().to_string()));
+    *response.status_mut() = status;
+    response.headers_mut().typed_insert(ContentType::NgsiLd(NgsiLdMediaType::Json));
+    response
 }
 
 /// The media types a 406 body lists, read leniently: an entry that is not a media type is dropped.

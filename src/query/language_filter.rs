@@ -21,7 +21,7 @@
 //!
 //! # Language filters
 //!
-//! [`LanguageFilter`], [`LanguageRange`].
+//! [`LanguageFilter`].
 //!
 //! # Start functions
 //!
@@ -59,16 +59,8 @@ const WILDCARD: &str = "*";
 /// Clause 4.15 takes the language tags of IETF RFC 5646, so a range here is a well-formed BCP 47 tag, not any basic
 /// language range of IETF RFC 4647 as an HTTP `Accept-Language` field allows; `en-a-b`, a valid basic range but no
 /// tag, is refused. A preference is weighted as a [`Weighted<LanguageRange>`](Weighted).
-///
-/// The enum is exhaustive: clause 4.15 names a language or uses the wildcard.
-///
-/// ```
-/// use ngsi_ld::query::language_filter::LanguageRange;
-///
-/// assert_eq!(LanguageRange::Any.to_string(), "*");
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display, derive_more::From)]
-pub enum LanguageRange {
+pub(crate) enum LanguageRange {
     /// A language tag (IETF RFC 5646).
     #[display("{_0}")]
     Tag(LangTagBuf),
@@ -85,23 +77,17 @@ pub enum LanguageRange {
 /// use ngsi_ld::query::language_filter::LanguageFilter;
 ///
 /// let lang: LanguageFilter = "fr-CH,fr;q=0.9,en;q=0.8,*;q=0.5".parse()?;
-/// assert_eq!(lang.preferences().len(), 4);
 /// assert_eq!(lang.to_string(), "fr-CH,fr;q=0.9,en;q=0.8,*;q=0.5");
+/// assert!("en_US".parse::<LanguageFilter>().is_err());
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LanguageFilter(Vec<Weighted<LanguageRange>>);
 
+#[cfg(feature = "http")]
 impl LanguageFilter {
-    /// Returns the preferences, in order; there is at least one.
-    #[must_use]
-    pub fn preferences(&self) -> &[Weighted<LanguageRange>] {
-        &self.0
-    }
-
     /// Takes the preferences, in order; there is at least one.
-    #[must_use]
-    pub fn into_preferences(self) -> Vec<Weighted<LanguageRange>> {
+    pub(crate) fn into_preferences(self) -> Vec<Weighted<LanguageRange>> {
         self.0
     }
 }

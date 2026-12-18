@@ -2,6 +2,7 @@
 //! client (clauses 6.8, 6.9, 6.12 and 6.13).
 
 use crate::{
+    context_sources::vehicle_source,
     fixtures::client,
     links::{context_link, link_field, link_value},
 };
@@ -14,8 +15,9 @@ use ngsi_ld::{
         operation::{ArgumentError, SystemAttributes},
     },
     model::{DateTime, Input},
-    registration::{CSourceRegistration, RegistrationFragment, RegistrationId, RegistrationTypeMember},
-    subscription::{RegistrationSubscription, Subscription, SubscriptionId},
+    query::EntitySelector,
+    registration::{RegistrationFragment, RegistrationId, RegistrationTypeMember},
+    subscription::{Endpoint, NotificationParams, RegistrationSubscription, Subscription, SubscriptionId},
 };
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -32,18 +34,13 @@ const R: &str = "urn:ngsi-ld:ContextSourceRegistration:csr1";
 /// `RS`.
 const RS: &str = "urn:ngsi-ld:Subscription:registrations";
 
-/// A context source providing the `speed` of every vehicle, as JSON.
+/// `vehicle_source`, as JSON.
 fn vehicle_source_json() -> Value {
     json!({
         "type": "ContextSourceRegistration",
         "information": [{"entities": [{"type": "Vehicle"}], "propertyNames": ["speed"]}],
         "endpoint": "http://my.csource.org:1026/"
     })
-}
-
-/// `vehicle_source_json` as a registration.
-fn vehicle_source() -> CSourceRegistration<Input> {
-    CSourceRegistration::parse(&vehicle_source_json().to_string()).unwrap()
 }
 
 /// A retrieved registration with the id `id`.
@@ -211,7 +208,13 @@ async fn a_registration_subscription_is_created_and_retrieved_on_csource_subscri
         .mount(&server)
         .await;
     let client = client(&server.uri());
-    let watch: Subscription<Input, RegistrationSubscription> = Subscription::parse(&watch_json().to_string()).unwrap();
+    let endpoint = Endpoint::builder("http://my.endpoint.org/registrations").build().unwrap();
+    let watch: Subscription<Input, RegistrationSubscription> = Subscription::registration_builder()
+        .entities([EntitySelector::new("Vehicle".parse().unwrap())])
+        .csf(r#"mode=="inclusive""#.parse().unwrap())
+        .notification(NotificationParams::builder(endpoint).build().unwrap())
+        .build()
+        .unwrap();
     let created = client.registration_subscriptions().create(&watch).send().await.unwrap();
     let id = created.id().unwrap();
     assert_eq!(id, RS.parse::<SubscriptionId>().unwrap());

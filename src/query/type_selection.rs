@@ -150,11 +150,6 @@ impl TypeSelection {
         }
     }
 
-    /// Iterates over the alternatives, each the entity types an entity must all have.
-    pub fn alternatives(&self) -> impl Iterator<Item = &[SelectableType]> {
-        self.alternatives.iter().map(Vec::as_slice)
-    }
-
     /// Selects the entities this selection or `other` selects.
     #[must_use]
     pub fn or(mut self, other: Self) -> Self {

@@ -55,8 +55,8 @@ impl<K: SubscriptionKind> Subscription<Input, K> {
     /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every number that is not
     /// greater than 0, every empty list Table 5.2.12-1 forbids, a repeated trigger, and every rule of Tables
     /// 5.2.12-1, 5.2.14.1-1 and 5.2.33-1 the members break together.
-    #[builder(start_fn(name = kind_builder, vis = "pub(crate)"))]
-    pub fn new(
+    #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = "pub(crate)"))]
+    fn new(
         #[builder(field)] kind_members: K::Members,
         #[builder(into)] id: Option<SubscriptionId>,
         #[builder(into)] subscription_name: Option<String>,

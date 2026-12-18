@@ -7,7 +7,7 @@ use crate::model::{
     Property,
     Relationship,
     Scope,
-    evolution::{InstanceSpelling, ScopeInstance, TemporalEntity},
+    evolution::{InstanceSpelling, ScopeInstance, TemporalEntity, tests::read_request},
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
@@ -154,7 +154,7 @@ fn the_single_spelling_is_read_back_as_the_same_evolution() {
     for form in [Lossless::Normalized, Lossless::Concise] {
         let entity = one_instance();
         let single = entity.render_spelled(form, InstanceSpelling::SingleWhenOne).to_string();
-        assert_eq!(TemporalEntity::<Input>::parse(&single, form).unwrap(), entity, "{form:?}");
+        assert_eq!(read_request(&single, form).unwrap(), entity, "{form:?}");
         let read = TemporalEntity::<Output>::parse(&single, form).unwrap();
         assert_eq!(read.render(form).to_string(), entity.render(form).to_string(), "{form:?}");
     }

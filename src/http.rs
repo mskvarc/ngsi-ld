@@ -43,7 +43,7 @@
 //! # Responses
 //!
 //! [`ResponseContext`], [`ResponseHead`], [`ResponseError`], [`BodyError`], [`ShapeError`], [`Retrieved`], [`Page`],
-//! [`Coverage`].
+//! [`ResultStatus`], [`Coverage`].
 //!
 //! # Outcomes
 //!
@@ -54,6 +54,9 @@
 //! # Received notifications
 //!
 //! [`NotificationDelivery`], [`DeliveryError`].
+//!
+//! They read a notification request that a receiver's own HTTP server got. The `notification-receiver` feature gives a
+//! ready-made listener, in the `receiver` namespace.
 //!
 //! # Unchecked documents
 //!
@@ -66,7 +69,7 @@
 //!
 //! # Nested namespaces
 //!
-//! [`headers`], [`operation`], [`answer`].
+//! [`headers`], [`operation`].
 //!
 //! # Builders
 //!
@@ -85,12 +88,12 @@ pub use crate::http::{
     response::{BodyError, ResponseError, ShapeError},
     response_context::ResponseContext,
     response_head::ResponseHead,
+    result_status::ResultStatus,
     retrieved::Retrieved,
     unchecked::{NotAnObject, UncheckedDocument, UncheckedRequest},
     update_result::{NotUpdatedDetails, UpdateResult},
 };
 
-pub mod answer;
 mod batch_operation_result;
 pub mod builders;
 mod context_delivery;
@@ -110,6 +113,7 @@ mod response_context;
 mod response_head;
 pub(crate) mod response_links;
 pub(crate) mod result_headers;
+mod result_status;
 mod retrieved;
 mod unchecked;
 mod update_result;

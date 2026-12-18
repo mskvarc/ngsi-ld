@@ -18,13 +18,19 @@
 //! let near = geoquery::near_max(2000, point)
 //!     .geoproperty("observationSpace")
 //!     .build()?;
-//! assert_eq!(near.relation().to_string(), "near;maxDistance==2000");
+//! assert_eq!(
+//!     near.render().to_string(),
+//!     concat!(
+//!         r#"{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40],"#,
+//!         r#""geoproperty":"observationSpace"}"#
+//!     )
+//! );
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 //!
 //! # Geoqueries
 //!
-//! [`GeoQuery`], [`GeoRelation`], [`Distance`], [`NearDistance`], [`DistanceError`].
+//! [`GeoQuery`], [`DistanceError`].
 //!
 //! # Start functions
 //!
@@ -73,19 +79,9 @@ pub enum DistanceError {
 ///
 /// It is a JSON number other than zero and without a minus sign (the `PositiveNumber` production of NGSI-LD clause
 /// 4.10), kept in its lexical form.
-///
-/// ```
-/// use ngsi_ld::{model::Number, query::geoquery::Distance};
-///
-/// let distance = Distance::try_from(Number::from(2000))?;
-/// assert_eq!(distance.to_string(), "2000");
-/// assert_eq!("1e3".parse::<Distance>()?.to_string(), "1e3");
-/// assert!("0".parse::<Distance>().is_err());
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display, derive_more::AsRef, derive_more::Into)]
 #[display("{_0}")]
-pub struct Distance(Number);
+pub(crate) struct Distance(Number);
 
 impl Distance {
     /// Checks that `number` is greater than zero, by its lexical form.
@@ -103,12 +99,6 @@ impl Distance {
             Ok(()) => Deferred::valid(Self(number)),
             Err(source) => Deferred::invalid(Problem::InvalidDistance { distance: number, source }),
         }
-    }
-
-    /// Returns the number of metres.
-    #[must_use]
-    pub const fn as_number(&self) -> &Number {
-        &self.0
     }
 }
 
@@ -138,22 +128,9 @@ impl FromStr for Distance {
 
 /// The distance modifier of a `near` relation.
 ///
-/// It is the `distance` production of NGSI-LD clause 4.10.
-///
-/// The enum is exhaustive: clause 4.10 defines these two modifiers.
-///
-/// ```
-/// use ngsi_ld::{
-///     model::Number,
-///     query::geoquery::{Distance, NearDistance},
-/// };
-///
-/// let within_two_km = NearDistance::Max(Distance::try_from(Number::from(2000))?);
-/// assert_eq!(within_two_km.to_string(), "maxDistance==2000");
-/// # Ok::<(), anyhow::Error>(())
-/// ```
+/// It is the `distance` production of NGSI-LD clause 4.10, which defines these two modifiers.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
-pub enum NearDistance {
+pub(crate) enum NearDistance {
     /// `maxDistance`: the target geometry lies within the given distance of the reference geometry.
     #[display("maxDistance=={_0}")]
     Max(Distance),
@@ -162,33 +139,12 @@ pub enum NearDistance {
     Min(Distance),
 }
 
-impl NearDistance {
-    /// Returns the distance, whichever the modifier.
-    #[must_use]
-    pub const fn distance(&self) -> &Distance {
-        match self {
-            Self::Max(distance) | Self::Min(distance) => distance,
-        }
-    }
-}
-
 /// The spatial relationship a geoquery tests, written in the `georel` parameter.
 ///
-/// It is the `georel` production of NGSI-LD clause 4.10.
-///
-/// The enum is exhaustive: clause 4.10 closes the set of relationships. A `near` relation always carries one
-/// distance, and no other relation carries one.
-///
-/// ```
-/// use ngsi_ld::query::geoquery::GeoRelation;
-///
-/// let near: GeoRelation = "near;minDistance==0.5".parse()?;
-/// assert_eq!(near.to_string(), "near;minDistance==0.5");
-/// assert_eq!("within".parse::<GeoRelation>()?, GeoRelation::Within);
-/// # Ok::<(), anyhow::Error>(())
-/// ```
+/// It is the `georel` production of NGSI-LD clause 4.10, which closes the set of relationships. A `near` relation
+/// always carries one distance, and no other relation carries one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
-pub enum GeoRelation {
+pub(crate) enum GeoRelation {
     /// `near`, within or beyond a distance of the reference geometry.
     #[display("near;{_0}")]
     Near(NearDistance),
@@ -225,20 +181,19 @@ impl FromStr for GeoRelation {
 ///
 /// The relationship is applied to the `GeoProperty`, `location` when none is named (NGSI-LD clauses 4.10 and 5.2.13).
 ///
-/// Built by [`near_max`] and the other starting functions, or from validated parts with [`GeoQuery::new`].
+/// Built by [`near_max`] and the other starting functions, or read from its JSON form with [`GeoQuery::parse`].
 ///
 /// ```
 /// use ngsi_ld::{
 ///     model::geometry::{Position, Shape},
-///     query::geoquery::{GeoQuery, GeoRelation},
+///     query::geoquery,
 /// };
 ///
-/// let query = GeoQuery::new(
-///     GeoRelation::Intersects,
-///     Shape::Point(Position::try_new(8.0, 40.0)?),
+/// let query = geoquery::intersects(Shape::Point(Position::try_new(8.0, 40.0)?)).build()?;
+/// assert_eq!(
+///     query.render().to_string(),
+///     r#"{"georel":"intersects","geometry":"Point","coordinates":[8,40]}"#
 /// );
-/// assert_eq!(query.relation(), &GeoRelation::Intersects);
-/// assert!(query.geoproperty().is_none());
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -252,16 +207,6 @@ pub struct GeoQuery {
 }
 
 impl GeoQuery {
-    /// A geoquery testing `relation` against `geometry`, applied to `location`.
-    #[must_use]
-    pub const fn new(relation: GeoRelation, geometry: Shape) -> GeoQuery {
-        GeoQuery {
-            relation,
-            geometry,
-            geoproperty: None,
-        }
-    }
-
     /// Applies the geoquery to the `GeoProperty` `name` instead of `location`.
     #[must_use]
     pub fn with_geoproperty(self, name: AttributeName) -> Self {
@@ -272,20 +217,20 @@ impl GeoQuery {
     }
 
     /// Returns the spatial relationship (`georel`).
-    #[must_use]
-    pub const fn relation(&self) -> &GeoRelation {
+    #[cfg(feature = "http")]
+    pub(crate) const fn relation(&self) -> &GeoRelation {
         &self.relation
     }
 
     /// Returns the reference geometry (`geometry` and `coordinates`).
-    #[must_use]
-    pub const fn geometry(&self) -> &Shape {
+    #[cfg(feature = "http")]
+    pub(crate) const fn geometry(&self) -> &Shape {
         &self.geometry
     }
 
     /// Returns the `GeoProperty` the geoquery is applied to (`geoproperty`); `None` applies it to `location`.
-    #[must_use]
-    pub const fn geoproperty(&self) -> Option<&AttributeName> {
+    #[cfg(feature = "http")]
+    pub(crate) const fn geoproperty(&self) -> Option<&AttributeName> {
         self.geoproperty.as_ref()
     }
 }

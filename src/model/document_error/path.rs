@@ -31,16 +31,17 @@ pub enum PathSegment {
 ///
 /// ```
 /// use ngsi_ld::{
-///     model::{Input, PathSegment},
+///     model::{Output, PathSegment},
 ///     subscription::Subscription,
 /// };
 ///
 /// let text = r#"{
+///   "id": "urn:ngsi-ld:Subscription:mySubscription",
 ///   "type": "Subscription",
 ///   "entities": [{"type": "Vehicle"}, {"id": "urn:ngsi-ld:Vehicle:A4567"}],
 ///   "notification": {"endpoint": {"uri": "http://my.endpoint.org/notify"}}
 /// }"#;
-/// let path = Subscription::<Input>::parse(text)
+/// let path = Subscription::<Output>::parse(text)
 ///     .err()
 ///     .map(|error| error.path);
 /// assert_eq!(

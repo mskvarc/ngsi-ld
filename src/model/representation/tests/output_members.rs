@@ -8,7 +8,6 @@ use crate::model::{
     Entity,
     EntityId,
     GeoValue,
-    Input,
     Instances,
     LanguageKey,
     LanguageMap,
@@ -20,6 +19,7 @@ use crate::model::{
     Value,
     VocabTerm,
     geometry::{Geometry, Position, Shape},
+    representation::tests::read_request,
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
@@ -258,7 +258,7 @@ fn a_request_refuses_every_output_only_member_naming_it() {
         (r#"{"objectList":["urn:a:b"],"entityList":[{"id":"urn:a:b","type":"T"}]}"#, "entityList"),
     ];
     for (text, member) in cases {
-        let error = Attribute::<Input>::parse_input(text, Lossless::Concise).unwrap_err();
+        let error = read_request(&format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{text}}}"#), Lossless::Concise).unwrap_err();
         let DocumentErrorKind::Member(MemberError::UnexpectedMember { member: found }) = error.kind else {
             panic!("unexpected error {error} for {text}");
         };

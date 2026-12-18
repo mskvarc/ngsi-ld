@@ -22,9 +22,9 @@
 //!
 //! The query languages a broker returns in its subscriptions and registrations nest without a bound as well: the
 //! groups of a query (clause 4.9) and the linked projections of `pick` and `omit` (clause 4.21). Their parsers and
-//! the walks of their trees pass through [`grow`] once per level too, through
-//! [`Operands`](crate::query::q::Operands) and [`Projection`](crate::query::projection::Projection); a linked entity
-//! path of a query is a flat list of links, which needs no walk of its own.
+//! the walks of their trees pass through [`grow`] once per level too, through the operands of each AND and OR of a
+//! [`Query`](crate::query::q::Query) and through each [`Projection`](crate::query::projection::Projection); a linked
+//! entity path of a query is a flat list of links, which needs no walk of its own.
 
 /// How much stack must remain before a walk descends one more level without a new segment.
 const RED_ZONE: usize = 128 * 1024;

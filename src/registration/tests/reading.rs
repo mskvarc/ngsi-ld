@@ -4,13 +4,13 @@ use crate::{
     model::{Input, MemberError, OneOrMany, Output},
     query::Locality,
     registration::{
-        CSourceRegistration,
         ContextSourceInfoError,
         ContextSourceInfoKey,
         Problem,
         RegistrationManagementInfo,
         RegistrationMode,
         RegistrationStatus,
+        reader::read_registration,
         tests::{building::EVERY_MEMBER, read_error, read_problems, registration_text, round_trip},
     },
     subscription::{DocumentType, ReadErrorKind},
@@ -206,7 +206,7 @@ fn geometries_scopes_tenants_durations_and_intervals_are_checked() {
         assert_refused(&registration_text(member), path, matches);
     }
     let outside_wgs_84 = r#""location":{"type":"Point","coordinates":[-1,100]}"#;
-    let read = CSourceRegistration::<Input>::parse(&registration_text(outside_wgs_84)).unwrap();
+    let read = read_registration::<Input>(&registration_text(outside_wgs_84)).unwrap();
     assert_eq!(
         read.location().map(ToString::to_string).as_deref(),
         Some(r#"{"type":"Point","coordinates":[-1,100]}"#)
@@ -242,7 +242,7 @@ fn one_scope_stays_a_string_and_an_explicit_false_stays_written() {
     let registration = round_trip::<Input>(&registration_text(r#""management":{"localOnly":false},"scope":"/Madrid""#));
     assert!(!registration.scope().is_some_and(OneOrMany::is_many));
     assert_eq!(registration.management().map(RegistrationManagementInfo::locality), Some(Locality::Distributed));
-    let read = CSourceRegistration::<Input>::parse(&registration_text(r#""management":{}"#)).unwrap();
+    let read = read_registration::<Input>(&registration_text(r#""management":{}"#)).unwrap();
     assert_eq!(read.management().map(RegistrationManagementInfo::locality), Some(Locality::Unspecified));
 }
 
@@ -263,5 +263,5 @@ fn a_request_may_write_the_keywords_for_its_id_and_type_and_those_of_its_selecto
         r#""information":[{"entities":[{"@type":"Vehicle"}]}],"endpoint":"http://my.csource.org:1026/"}"#
     );
     let terms = aliased.replace("@id", "id").replace("@type", "type");
-    assert_eq!(CSourceRegistration::<Input>::parse(aliased).unwrap().render().to_string(), terms);
+    assert_eq!(read_registration::<Input>(aliased).unwrap().render().to_string(), terms);
 }

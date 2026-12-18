@@ -35,7 +35,10 @@ fn ordering_key(path: impl Into<PathBuilder>) -> Deferred<OrderingKey> {
 /// let ordering = EntityOrderingBuilder::from(order_by)
 ///     .collation("und-u-ks-identic")
 ///     .build()?;
-/// assert_eq!(ordering.order_by().to_string(), "name.observedAt");
+/// assert_eq!(
+///     ordering.render().to_string(),
+///     r#"{"orderBy":["name.observedAt"],"collation":"und-u-ks-identic"}"#
+/// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]

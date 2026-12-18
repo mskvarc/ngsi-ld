@@ -24,6 +24,7 @@ use ngsi_ld::{
             PurgeEntities,
             ReplaceAttribute,
             UpdateAttributes,
+            WithLocality,
         },
     },
     model::{
@@ -35,14 +36,13 @@ use ngsi_ld::{
         Change,
         DatasetId,
         EntityFragment,
-        Input,
-        InstanceDeletion,
+        EntityId,
         Lossless,
         OneOrMany,
         Property,
         ScopeChange,
     },
-    query::{Locality, SelectorType},
+    query::{IdPattern, Locality, SelectorType, geoquery::GeoQuery, q::Query, scope_query::ScopeQuery, type_selection::TypeSelection},
 };
 use pretty_assertions::assert_eq;
 
@@ -140,6 +140,24 @@ fn append_attributes_sends_post_and_no_overwrite_only_when_asked() {
         ..append
     };
     assert_eq!(keep.to_request(&endpoint()).unwrap().uri().query(), Some("options=noOverwrite"));
+}
+
+#[test]
+fn append_attributes_sends_its_type_selection_after_the_options() {
+    let id = vehicle_id();
+    let fragment = EntityFragment::builder().property("speed", 55).build().unwrap();
+    let vehicles: TypeSelection = "Vehicle|Car".parse().unwrap();
+    let append = AppendAttributes::builder()
+        .id(&id)
+        .fragment(&fragment)
+        .overwrite(Overwrite::Keep)
+        .entity_type(&vehicles)
+        .build();
+    let local = WithLocality::new(Locality::Local, &append);
+    assert_eq!(
+        local.to_request(&endpoint()).unwrap().uri().query(),
+        Some("options=noOverwrite&type=Vehicle%7CCar&local=true")
+    );
 }
 
 #[test]
@@ -261,34 +279,46 @@ fn replace_attribute_as_ld_json_carries_the_context_at_the_top_of_the_attribute_
 }
 
 #[test]
-fn an_attribute_body_sent_as_ld_json_reads_back_as_a_document_holding_the_endpoint_context() {
+fn an_attribute_body_sent_as_ld_json_is_the_attribute_document_holding_the_endpoint_context() {
     let id = vehicle_id();
     let name = speed();
     let endpoint = endpoint_with(ContextDelivery::LdJsonBody);
-    let attribute = Attribute::Property(Property::builder(55).build().unwrap());
+    // Each document owns a copy of the context the endpoint keeps.
+    let endpoint_context = || endpoint.context().cloned();
+    let replaced = AttributeDocument {
+        attribute: Attribute::Property(Property::builder(55).build().unwrap()),
+        context: endpoint_context(),
+    };
     let replace = ReplaceAttribute::builder()
         .id(&id)
         .name(&name)
-        .attribute(&attribute)
+        .attribute(&replaced.attribute)
         .build()
         .to_request(&endpoint)
         .unwrap();
-    let replaced = AttributeDocument::<Attribute<Input>>::parse(str::from_utf8(replace.body()).unwrap(), Lossless::Normalized).unwrap();
-    assert_eq!(replaced.attribute, attribute);
-    assert_eq!(replaced.context.as_ref(), endpoint.context());
+    assert_eq!(
+        str::from_utf8(replace.body()).unwrap(),
+        r#"{"type":"Property","value":55,"@context":"https://example.org/context.jsonld"}"#
+    );
     assert_eq!(replaced.render(Lossless::Normalized).to_string().as_bytes(), replace.body().as_ref());
-    let fragment = Change::Set(AttributeFragment::from(attribute.into_patch()));
+    let updated = AttributeDocument {
+        attribute: Change::Set(AttributeFragment::from(
+            Attribute::Property(Property::builder(55).build().unwrap()).into_patch(),
+        )),
+        context: endpoint_context(),
+    };
     let update = PartialAttributeUpdate::builder()
         .id(&id)
         .name(&name)
-        .attribute(&fragment)
+        .attribute(&updated.attribute)
         .form(Lossless::Concise)
         .build()
         .to_request(&endpoint)
         .unwrap();
-    let updated = AttributeDocument::<Change<AttributeFragment, InstanceDeletion>>::parse(str::from_utf8(update.body()).unwrap(), Lossless::Concise).unwrap();
-    assert_eq!(updated.attribute, fragment);
-    assert_eq!(updated.context.as_ref(), endpoint.context());
+    assert_eq!(
+        str::from_utf8(update.body()).unwrap(),
+        r#"{"value":55,"@context":"https://example.org/context.jsonld"}"#
+    );
     assert_eq!(updated.render(Lossless::Concise).to_string().as_bytes(), update.body().as_ref());
 }
 
@@ -329,6 +359,24 @@ fn to_b21_delete_attribute_selects_the_default_instance_a_dataset_or_all() {
 }
 
 #[test]
+fn delete_attribute_sends_its_type_selection_after_the_instances() {
+    let id = vehicle_id();
+    let name = speed();
+    let gps: DatasetId = "urn:ngsi-ld:dataset:gps".parse().unwrap();
+    let vehicles: TypeSelection = "Vehicle".parse().unwrap();
+    let delete = DeleteAttribute::builder()
+        .id(&id)
+        .name(&name)
+        .instances(InstanceSelection::Selected(Some(&gps)))
+        .entity_type(&vehicles)
+        .build();
+    assert_eq!(
+        delete.to_request(&endpoint()).unwrap().uri().query(),
+        Some("datasetId=urn%3Angsi-ld%3Adataset%3Agps&deleteAll=false&type=Vehicle")
+    );
+}
+
+#[test]
 fn purge_sends_delete_to_entities_with_its_selection() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let drop: [AttributeName; 1] = [speed()];
@@ -337,6 +385,40 @@ fn purge_sends_delete_to_entities_with_its_selection() {
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entities");
     assert_eq!(request.uri().query(), Some("type=Vehicle&drop=speed"));
+}
+
+#[test]
+fn purge_sends_every_parameter_of_its_table() {
+    let vehicles: SelectorType = "Vehicle".parse().unwrap();
+    let ids: [EntityId; 2] = [vehicle_id(), "urn:ngsi-ld:Vehicle:B9211".parse().unwrap()];
+    let pattern: IdPattern = "^urn:ngsi-ld:Vehicle:.*$".parse().unwrap();
+    let q: Query = "speed>50;brandName==\"Mercedes\"".parse().unwrap();
+    let geo_q = GeoQuery::parse(r#"{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40],"geoproperty":"observationSpace"}"#).unwrap();
+    let scope_q: ScopeQuery = "/Madrid/#".parse().unwrap();
+    let csf: Query = "p==1".parse().unwrap();
+    let drop: [AttributeName; 2] = [speed(), "brandName".parse().unwrap()];
+    let keep: [AttributeName; 1] = ["location".parse().unwrap()];
+    let purge = PurgeEntities::builder()
+        .entity_type(&vehicles)
+        .ids(&ids)
+        .id_pattern(&pattern)
+        .q(&q)
+        .geo_q(&geo_q)
+        .scope_q(&scope_q)
+        .csf(&csf)
+        .drop(&drop)
+        .keep(&keep)
+        .locality(Locality::Local)
+        .build();
+    assert_eq!(
+        purge.to_request(&endpoint()).unwrap().uri().query(),
+        Some(concat!(
+            "type=Vehicle&id=urn%3Angsi-ld%3AVehicle%3AA4567,urn%3Angsi-ld%3AVehicle%3AB9211",
+            "&idPattern=%5Eurn%3Angsi-ld%3AVehicle%3A.%2A%24&q=speed%3E50%3BbrandName%3D%3D%22Mercedes%22",
+            "&georel=near;maxDistance==2000&geometry=Point&coordinates=%5B8%2C40%5D&geoproperty=observationSpace",
+            "&scopeQ=/Madrid/%23&csf=p%3D%3D1&drop=speed,brandName&keep=location&local=true",
+        ))
+    );
 }
 
 #[test]

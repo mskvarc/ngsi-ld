@@ -19,13 +19,9 @@ use ngsi_ld::{
             InstancePaging,
             NormalizedTemporal,
             Operation,
-            ParameterError,
             QueryMethod,
             QueryTemporalEvolution,
-            QueryTemporalEvolutionParameters,
-            QueryTemporalEvolutionPostParameters,
             RetrieveTemporalEvolution,
-            RetrieveTemporalEvolutionParameters,
             TemporalSelection,
         },
     },
@@ -114,29 +110,6 @@ fn first_n_beside_a_last_n_is_refused_before_sending() {
         offset_n: Some(3),
     };
     assert!(retrieve(&b(), &last_three, offset_only).to_request(&endpoint()).is_ok());
-}
-
-#[test]
-fn a_received_temporal_request_reads_first_n_and_offset_n() {
-    let retrieve = RetrieveTemporalEvolutionParameters::parse(&format!("{WINDOW}&firstN=2&offsetN=4")).unwrap();
-    assert_eq!(
-        retrieve.instance_paging,
-        InstancePaging {
-            first_n: NonZeroU64::new(2),
-            offset_n: Some(4),
-        }
-    );
-    let get = QueryTemporalEvolutionParameters::parse(&format!("type=Vehicle&{WINDOW}&offsetN=1")).unwrap();
-    assert_eq!(get.instance_paging.offset_n, Some(1));
-    assert_eq!(get.instance_paging.first_n, None);
-    let post = QueryTemporalEvolutionPostParameters::parse("firstN=5").unwrap();
-    assert_eq!(post.instance_paging.first_n, NonZeroU64::new(5));
-    for refused in ["firstN=0", "firstN=-1", "offsetN=x"] {
-        assert!(
-            matches!(QueryTemporalEvolutionPostParameters::parse(refused), Err(ParameterError::Integer { .. })),
-            "{refused}"
-        );
-    }
 }
 
 #[test]

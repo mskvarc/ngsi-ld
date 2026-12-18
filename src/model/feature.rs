@@ -262,17 +262,14 @@ pub(crate) fn read_collection<E>(json: Json, mut read: impl FnMut(Json) -> Resul
     })
 }
 
-/// Writes a `FeatureCollection`: `type`, `features` and its `@context`, every entity written by `write`.
-pub(crate) fn collection_object<E>(collection: &FeatureCollection<E>, mut write: impl FnMut(&E) -> Object) -> Object {
+/// Writes a `FeatureCollection` of `features` with `context` as its `@context`: `type`, `features` and the
+/// `@context`, every entity written by `write`.
+pub(crate) fn collection_object<E>(features: &[Feature<E>], context: Option<&Context>, mut write: impl FnMut(&E) -> Object) -> Object {
     let mut object = Object::new();
     object.push("type".into(), Json::from(<&str>::from(GeoJsonType::FeatureCollection)));
-    let features = collection
-        .features
-        .iter()
-        .map(|feature| Json::Object(feature_object(feature, &mut write)))
-        .collect();
+    let features = features.iter().map(|feature| Json::Object(feature_object(feature, &mut write))).collect();
     object.push("features".into(), Json::Array(features));
-    write_context(&mut object, collection.context.as_ref());
+    write_context(&mut object, context);
     object
 }
 
@@ -325,7 +322,9 @@ impl FeatureCollection<Entity<Output>> {
     /// Writes the collection with every entity in `form`: `type`, `features` and the `@context`.
     #[must_use]
     pub fn render(&self, form: Lossless) -> RawJson {
-        RawJson::from_json(Json::Object(collection_object(self, |entity| entity_object(entity, form))))
+        RawJson::from_json(Json::Object(collection_object(&self.features, self.context.as_ref(), |entity| {
+            entity_object(entity, form)
+        })))
     }
 }
 
@@ -342,7 +341,11 @@ impl FeatureCollection<SimplifiedEntity> {
     /// Writes the collection: `type`, `features` and the `@context`.
     #[must_use]
     pub fn render(&self) -> RawJson {
-        RawJson::from_json(Json::Object(collection_object(self, SimplifiedEntity::to_object)))
+        RawJson::from_json(Json::Object(collection_object(
+            &self.features,
+            self.context.as_ref(),
+            SimplifiedEntity::to_object,
+        )))
     }
 }
 

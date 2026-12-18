@@ -3,7 +3,7 @@
 
 use crate::http::{
     QueryParameter,
-    operation::{ArgumentError, ParameterError, TemporalSelection, received_parameters::ReceivedQuery},
+    operation::{ArgumentError, TemporalSelection},
     query_string::QueryString,
 };
 use std::num::NonZeroU64;
@@ -51,14 +51,6 @@ impl InstancePaging {
     pub(crate) fn push_query(self, query: &mut QueryString) {
         query.push_some(QueryParameter::FirstN, self.first_n);
         query.push_some(QueryParameter::OffsetN, self.offset_n);
-    }
-
-    /// Reads `firstN` and `offsetN` from a received query string.
-    pub(crate) fn read(received: &ReceivedQuery<'_>) -> Result<InstancePaging, ParameterError> {
-        Ok(InstancePaging {
-            first_n: received.parsed(QueryParameter::FirstN, ParameterError::integer)?,
-            offset_n: received.parsed(QueryParameter::OffsetN, ParameterError::integer)?,
-        })
     }
 }
 

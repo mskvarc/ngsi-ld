@@ -1,23 +1,23 @@
 //! Subscription fragments.
 
 use crate::{
-    model::{MemberChange, MemberError, MemberProblem, Representation, SimplifiedSpelling},
-    query::{q::Query, temporal_query},
+    model::{ConformanceVersion, MemberChange, MemberProblem, Representation, SimplifiedSpelling},
+    query::{EntitySplitting, Locality, geoquery::GeoQuery, q::Query, temporal_query},
     subscription::{
         Activation,
         Endpoint,
         EndpointMember,
-        EntitySubscription,
         NotificationMember,
         NotificationParams,
+        NotificationTrigger,
         Problem,
-        ReadErrorKind,
-        RegistrationSubscription,
         SubscriptionField,
         SubscriptionFragment,
         SubscriptionMember,
-        read_error::tests::broken_rules,
-        tests::{building::FULL, problems},
+        tests::{
+            building::{full_notification, full_selectors},
+            problems,
+        },
     },
 };
 use pretty_assertions::assert_eq;
@@ -42,7 +42,7 @@ fn a_fragment_sets_q_and_deletes_the_watched_attributes() {
 /// Clause 4.5.0: where an array is required, the NGSI-LD Null is an array holding the single URI. Table 5.2.12-1
 /// types `entities`, `watchedAttributes`, `notificationTrigger` and `datasetId` as arrays alone.
 #[test]
-fn a_fragment_deletes_an_array_member_with_the_array_null_only() {
+fn a_fragment_deletes_an_array_member_with_the_array_null() {
     for member in [
         SubscriptionMember::Entities,
         SubscriptionMember::WatchedAttributes,
@@ -52,31 +52,20 @@ fn a_fragment_deletes_an_array_member_with_the_array_null_only() {
         let fragment = SubscriptionFragment::builder().delete(member).build().unwrap();
         let body = format!(r#"{{"type":"Subscription","{member}":["urn:ngsi-ld:null"]}}"#);
         assert_eq!(fragment.render().to_string(), body, "{member}");
-        assert_eq!(SubscriptionFragment::<EntitySubscription>::parse(&body).unwrap(), fragment, "{member}");
-        let bare = format!(r#"{{"{member}":"urn:ngsi-ld:null"}}"#);
-        assert!(
-            matches!(
-                SubscriptionFragment::<EntitySubscription>::parse(&bare).unwrap_err().kind,
-                ReadErrorKind::Member(MemberError::NotAnArray)
-            ),
-            "{member}"
-        );
     }
 }
 
 #[test]
-fn a_fragment_deletes_a_member_typed_other_than_an_array_with_the_bare_null_only() {
+fn a_fragment_deletes_a_member_typed_other_than_an_array_with_the_bare_null() {
     let fragment = SubscriptionFragment::builder()
         .delete(SubscriptionMember::Throttling)
         .delete(SubscriptionMember::Q)
         .build()
         .unwrap();
-    assert_eq!(
-        SubscriptionFragment::<EntitySubscription>::parse(r#"{"throttling":"urn:ngsi-ld:null","q":"urn:ngsi-ld:null"}"#).unwrap(),
-        fragment
+    insta::assert_snapshot!(
+        fragment.render(),
+        @r#"{"type":"Subscription","throttling":"urn:ngsi-ld:null","q":"urn:ngsi-ld:null"}"#
     );
-    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"throttling":["urn:ngsi-ld:null"]}"#).is_err());
-    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"q":["urn:ngsi-ld:null"]}"#).is_err());
 }
 
 #[test]
@@ -93,7 +82,7 @@ fn a_fragment_replaces_the_notification_whole() {
 }
 
 #[test]
-fn a_fragment_replaces_the_notification_with_the_key_values_format_and_reads_it_back() {
+fn a_fragment_replaces_the_notification_with_the_key_values_format() {
     let endpoint = Endpoint::builder("http://my.endpoint.org/notify").build().unwrap();
     let notification = NotificationParams::builder(endpoint)
         .format(Representation::Simplified)
@@ -101,16 +90,9 @@ fn a_fragment_replaces_the_notification_with_the_key_values_format_and_reads_it_
         .build()
         .unwrap();
     let fragment = SubscriptionFragment::builder().notification(notification).build().unwrap();
-    let text = fragment.render().to_string();
     assert_eq!(
-        text,
+        fragment.render().to_string(),
         r#"{"type":"Subscription","notification":{"format":"keyValues","endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#
-    );
-    let read = SubscriptionFragment::<EntitySubscription>::parse(&text).unwrap();
-    assert_eq!(read, fragment);
-    assert_eq!(
-        read.notification().map(NotificationParams::simplified_spelling),
-        Some(SimplifiedSpelling::KeyValues)
     );
 }
 
@@ -164,17 +146,42 @@ fn a_fragment_refuses_members_a_subscription_cannot_hold_together() {
 }
 
 #[test]
-fn a_fragment_body_with_every_member_of_an_entity_subscription_is_written_back_as_it_was_read() {
-    let body = FULL.replacen(r#""id":"urn:ngsi-ld:Subscription:full","#, "", 1);
-    let fragment = SubscriptionFragment::<EntitySubscription>::parse(&body).unwrap();
-    assert_eq!(fragment.render().to_string(), body);
+fn a_fragment_with_every_member_of_an_entity_subscription_is_written_in_canonical_order() {
+    let fragment = SubscriptionFragment::builder()
+        .subscription_name("Speed watch")
+        .description("Vehicles above 50")
+        .entities(full_selectors())
+        .watched_attributes(["speed"])
+        .notification_triggers([NotificationTrigger::AttributeUpdated, NotificationTrigger::EntityCreated])
+        .throttling(5)
+        .q("speed>50".parse().unwrap())
+        .geo_q(GeoQuery::parse(r#"{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40]}"#).unwrap())
+        .scope_q("/Madrid/#".parse().unwrap())
+        .csf("owner".parse().unwrap())
+        .dataset_ids(["@none".parse().unwrap(), "urn:ngsi-ld:dataset:gps".parse().unwrap()])
+        .lang("fr-CH,fr;q=0.9".parse().unwrap())
+        .expand_values(["gender", "colour"])
+        .json_keys(["parkingTickets"])
+        .locality(Locality::Distributed)
+        .split_entities(EntitySplitting::Split)
+        .notification(full_notification())
+        .activation(Activation::Paused)
+        .expires_at("2024-05-01T10:00:00Z".parse().unwrap())
+        .jsonld_context("https://example.org/context.jsonld")
+        .ngsild_conformance(ConformanceVersion::new(1, 8))
+        .build()
+        .unwrap();
+    insta::assert_snapshot!(
+        fragment.render(),
+        @r#"{"type":"Subscription","subscriptionName":"Speed watch","description":"Vehicles above 50","entities":[{"type":"Vehicle","id":["urn:ngsi-ld:Vehicle:A4567","urn:ngsi-ld:Vehicle:B9211"]},{"type":"Vehicle","idPattern":"urn:ngsi-ld:Vehicle:.*"}],"watchedAttributes":["speed"],"notificationTrigger":["entityCreated","attributeUpdated"],"throttling":5,"q":"speed>50","geoQ":{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40]},"scopeQ":"/Madrid/#","csf":"owner","datasetId":["@none","urn:ngsi-ld:dataset:gps"],"lang":"fr-CH,fr;q=0.9","expandValues":"gender,colour","jsonKeys":"parkingTickets","localOnly":false,"splitEntities":true,"notification":{"attributes":["speed"],"pick":["speed","brandName"],"omit":["owner"],"format":"concise","showChanges":true,"sysAttrs":false,"join":"inline","joinLevel":2,"endpoint":{"uri":"http://my.endpoint.org/notify","accept":"application/ld+json","timeout":2000,"cooldown":1000,"receiverInfo":[{"key":"Authorization","value":"Bearer abc"}],"notifierInfo":[{"key":"MQTT-Version","value":"mqtt5.0"}]}},"isActive":false,"expiresAt":"2024-05-01T10:00:00Z","jsonldContext":"https://example.org/context.jsonld","ngsildConformance":"1.8"}"#
+    );
     assert_eq!(fragment.q(), Some(MemberChange::Set(&"speed>50".parse().unwrap())));
     assert_eq!(fragment.csf(), Some(MemberChange::Set(&"owner".parse().unwrap())));
     assert_eq!(fragment.activation(), Some(MemberChange::Set(Activation::Paused)));
 }
 
 #[test]
-fn a_fragment_body_reads_back_as_the_builder_writes_it_in_both_kinds() {
+fn a_fragment_of_either_kind_writes_the_members_it_sets_and_deletes_in_canonical_order() {
     let entity = SubscriptionFragment::builder()
         .q("speed>50".parse().unwrap())
         .csf("owner".parse().unwrap())
@@ -182,7 +189,10 @@ fn a_fragment_body_reads_back_as_the_builder_writes_it_in_both_kinds() {
         .delete(SubscriptionMember::Lang)
         .build()
         .unwrap();
-    assert_eq!(SubscriptionFragment::<EntitySubscription>::parse(&entity.render().to_string()).unwrap(), entity);
+    insta::assert_snapshot!(
+        entity.render(),
+        @r#"{"type":"Subscription","watchedAttributes":["urn:ngsi-ld:null"],"q":"speed>50","csf":"owner","lang":"urn:ngsi-ld:null"}"#
+    );
     let temporal = temporal_query::between("2018-08-01T12:00:00Z".parse().unwrap(), "2018-08-01T13:00:00Z".parse().unwrap())
         .build()
         .unwrap();
@@ -191,68 +201,9 @@ fn a_fragment_body_reads_back_as_the_builder_writes_it_in_both_kinds() {
         .delete(SubscriptionMember::Throttling)
         .build()
         .unwrap();
-    assert_eq!(
-        SubscriptionFragment::<RegistrationSubscription>::parse(&registration.render().to_string()).unwrap(),
-        registration
-    );
-    let deleted = SubscriptionFragment::registration_builder()
-        .delete(SubscriptionMember::TemporalQ)
-        .build()
-        .unwrap();
-    assert_eq!(
-        SubscriptionFragment::<RegistrationSubscription>::parse(&deleted.render().to_string()).unwrap(),
-        deleted
-    );
-}
-
-#[test]
-fn a_fragment_body_may_leave_out_its_type_and_name_its_target_and_carry_a_context() {
-    let paused = SubscriptionFragment::builder().activation(Activation::Paused).build().unwrap();
-    assert_eq!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"isActive":false}"#).unwrap(), paused);
-    let named = concat!(
-        r#"{"@context":"https://example.org/context.jsonld","id":"urn:ngsi-ld:Subscription:mySubscription","#,
-        r#""type":"Subscription","isActive":false}"#
-    );
-    let fragment = SubscriptionFragment::<EntitySubscription>::parse(named).unwrap();
-    assert_eq!(fragment, paused);
-    // The fragment is always written with its `type`, which Tables 6.11.3.2-1 and 6.13.3.2-1 ask for.
-    assert_eq!(fragment.render().to_string(), r#"{"type":"Subscription","isActive":false}"#);
-}
-
-#[test]
-fn a_fragment_body_refuses_what_a_subscription_cannot_hold() {
-    let refused = |body: &str| SubscriptionFragment::<EntitySubscription>::parse(body).unwrap_err();
-    let unexpected =
-        |body: &str, member: &str| matches!(refused(body).kind, ReadErrorKind::Member(MemberError::UnexpectedMember { member: ref found }) if found == member);
-    // The notification replaces the whole member and cannot be deleted.
-    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"notification":"urn:ngsi-ld:null"}"#).is_err());
-    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"notification":{}}"#).is_err());
-    assert!(SubscriptionFragment::<EntitySubscription>::parse(r#"{"entities":[]}"#).is_err());
-    assert!(
-        SubscriptionFragment::<EntitySubscription>::parse(r#"{"entities":["urn:ngsi-ld:null"]}"#)
-            .is_ok_and(|fragment| fragment.deletes(SubscriptionMember::Entities))
-    );
-    assert!(unexpected(r#"{"temporalQ":"urn:ngsi-ld:null"}"#, "temporalQ"));
-    assert!(unexpected(r#"{"status":"active"}"#, "status"));
-    assert!(unexpected(r#"{"createdAt":"2024-05-01T10:00:00Z"}"#, "createdAt"));
-    assert!(matches!(
-        refused(r#"{"type":"ContextSourceRegistration"}"#).kind,
-        ReadErrorKind::WrongType { .. }
-    ));
-    assert!(matches!(refused(r#"{"throttling":0}"#).kind, ReadErrorKind::NotPositive { .. }));
-    assert!(matches!(
-        refused(r#"{"q":"speed>50","q":"urn:ngsi-ld:null"}"#).kind,
-        ReadErrorKind::Member(MemberError::DuplicateMember { .. })
-    ));
-    assert_eq!(
-        broken_rules(refused(r#"{"timeInterval":60,"watchedAttributes":["speed"],"throttling":5}"#)),
-        [Problem::WatchedAttributesWithTimeInterval, Problem::ThrottlingWithTimeInterval]
-    );
-    assert_eq!(
-        broken_rules(refused(
-            r#"{"notification":{"format":"simplified","showChanges":true,"endpoint":{"uri":"http://my.endpoint.org/notify"}}}"#
-        )),
-        [Problem::ShowChangesWithSimplified]
+    insta::assert_snapshot!(
+        registration.render(),
+        @r#"{"type":"Subscription","throttling":"urn:ngsi-ld:null","temporalQ":{"timerel":"between","timeAt":"2018-08-01T12:00:00Z","endTimeAt":"2018-08-01T13:00:00Z"}}"#
     );
 }
 

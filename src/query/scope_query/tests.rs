@@ -4,7 +4,14 @@ use crate::{
         Expected,
         ParseError,
         Problem,
-        scope_query::{self, LevelPattern, ScopeAlternative, ScopePattern, ScopeQuery, builders::ScopeQueryBuilder},
+        scope_query::{
+            self,
+            ScopeAlternative,
+            ScopeQuery,
+            Selection,
+            builders::ScopeQueryBuilder,
+            pattern::{LevelPattern, ScopePattern},
+        },
     },
 };
 use pretty_assertions::assert_eq;
@@ -16,13 +23,26 @@ fn parse(text: &str) -> ScopeQuery {
 
 /// The text of each level of a pattern.
 fn levels(pattern: &ScopePattern) -> Vec<String> {
-    pattern.levels().iter().map(ToString::to_string).collect()
+    pattern.0.iter().map(ToString::to_string).collect()
+}
+
+/// The alternatives of a query; none for `/#`.
+fn alternatives(query: &ScopeQuery) -> &[ScopeAlternative] {
+    match &query.0 {
+        Selection::AnyScope => &[],
+        Selection::Alternatives(alternatives) => alternatives,
+    }
+}
+
+/// Whether the query is `/#`.
+const fn is_any_scope(query: &ScopeQuery) -> bool {
+    matches!(query.0, Selection::AnyScope)
 }
 
 #[test]
 fn example_1_one_scope() {
     let query = scope_query::scope("/Madrid").build().unwrap();
-    assert!(matches!(query.alternatives(), [ScopeAlternative::Scope(pattern)] if levels(pattern) == ["Madrid"]));
+    assert!(matches!(alternatives(&query), [ScopeAlternative::Scope(pattern)] if levels(pattern) == ["Madrid"]));
     assert_eq!(query.to_string(), "/Madrid");
     assert_eq!(parse("/Madrid"), query);
 }
@@ -30,7 +50,7 @@ fn example_1_one_scope() {
 #[test]
 fn example_2_a_scope_and_the_tree_below_it() {
     let query = scope_query::subtree("/Madrid/Gardens").build().unwrap();
-    assert!(matches!(query.alternatives(), [ScopeAlternative::Subtree(pattern)] if levels(pattern) == ["Madrid", "Gardens"]));
+    assert!(matches!(alternatives(&query), [ScopeAlternative::Subtree(pattern)] if levels(pattern) == ["Madrid", "Gardens"]));
     assert_eq!(query.to_string(), "/Madrid/Gardens/#");
     assert_eq!(parse("/Madrid/Gardens/#"), query);
 }
@@ -38,10 +58,10 @@ fn example_2_a_scope_and_the_tree_below_it() {
 #[test]
 fn example_3_a_wildcard_level() {
     let query = scope_query::scope("/Madrid/+/ParqueNorte").build().unwrap();
-    let [ScopeAlternative::Scope(pattern)] = query.alternatives() else {
+    let [ScopeAlternative::Scope(pattern)] = alternatives(&query) else {
         panic!("{query:?}");
     };
-    assert_eq!(pattern.levels()[1], LevelPattern::AnyLevel);
+    assert_eq!(pattern.0[1], LevelPattern::AnyLevel);
     assert_eq!(levels(pattern), ["Madrid", "+", "ParqueNorte"]);
     assert_eq!(query.to_string(), "/Madrid/+/ParqueNorte");
 }
@@ -49,7 +69,7 @@ fn example_3_a_wildcard_level() {
 #[test]
 fn example_4_a_conjunction() {
     let query = scope_query::all_of(["/Madrid/Districts", "/CompanyA"]).build().unwrap();
-    assert!(matches!(query.alternatives(), [ScopeAlternative::AllOf(conjunction)] if conjunction.patterns().len() == 2));
+    assert!(matches!(alternatives(&query), [ScopeAlternative::AllOf(conjunction)] if conjunction.0.len() == 2));
     assert_eq!(query.to_string(), "(/Madrid/Districts;/CompanyA)");
     assert_eq!(parse("(/Madrid/Districts;/CompanyA)"), query);
 }
@@ -65,11 +85,11 @@ fn example_5_reads_both_or_operators_and_the_scope_without_its_slash() {
 #[test]
 fn any_scope() {
     let query = scope_query::any_scope();
-    assert!(query.is_any_scope());
-    assert_eq!(query.alternatives(), []);
+    assert!(is_any_scope(&query));
+    assert_eq!(alternatives(&query), []);
     assert_eq!(query.to_string(), "/#");
     assert_eq!(parse("/#"), query);
-    assert!(!parse("/Madrid").is_any_scope());
+    assert!(!is_any_scope(&parse("/Madrid")));
 }
 
 #[test]
@@ -150,6 +170,6 @@ fn the_builder_reports_every_problem() {
 #[test]
 fn scope_patterns_alone() {
     assert_eq!("Madrid".parse::<ScopePattern>().unwrap().to_string(), "/Madrid");
-    assert_eq!("/+".parse::<ScopePattern>().unwrap().levels(), [LevelPattern::AnyLevel]);
+    assert_eq!("/+".parse::<ScopePattern>().unwrap().0, [LevelPattern::AnyLevel]);
     assert_eq!("/Madrid/".parse::<ScopePattern>(), Err(ScopeError::EmptyLevel { position: 8 }));
 }

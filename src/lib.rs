@@ -95,6 +95,9 @@
 //! | `reqwest-system-proxy` | yes | The system proxy settings |
 //! | `reqwest-native-tls` | no | TLS through the platform's native library |
 //! | `linked-data` | no | JSON-LD processing of the `@context` |
+//! | `mock` | no | A scripted endpoint: a mock broker or a static context source |
+//! | `mock-server` | no | The scripted endpoint on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
+//! | `notification-receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
 //! | `chrono` | no | Conversions to and from `chrono` types |
 //! | `geo-types` | no | Conversions to and from `geo-types` geometries |
 //! | `geojson` | no | Conversions to and from `geojson` geometries |
@@ -109,7 +112,11 @@
 
 #[macro_use]
 mod flag_choice;
+#[cfg(any(feature = "mock-server", feature = "notification-receiver"))]
+mod listener;
 mod seal;
+#[cfg(any(feature = "mock", feature = "notification-receiver"))]
+mod shareable;
 #[macro_use]
 mod uri_identifier;
 
@@ -120,9 +127,13 @@ pub mod context_file;
 pub mod http;
 #[cfg(feature = "linked-data")]
 pub mod linked_data;
+#[cfg(feature = "mock")]
+pub mod mock;
 #[macro_use]
 pub mod model;
 pub mod query;
+#[cfg(feature = "notification-receiver")]
+pub mod receiver;
 pub mod registration;
 pub mod snapshot;
 pub mod subscription;

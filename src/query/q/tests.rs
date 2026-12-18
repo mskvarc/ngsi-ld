@@ -12,17 +12,15 @@ use crate::{
             self,
             AttributePath,
             ComparableValue,
-            Comparison,
             EqualityValue,
-            Link,
-            LinkedPath,
-            Pattern,
+            Node,
             PatternError,
             Query,
-            QueryTerm,
             UnquotedUri,
-            ValuePath,
             builders::QueryBuilder,
+            path::PathKind,
+            pattern::Pattern,
+            term::{Comparison, QueryTerm},
         },
     },
 };
@@ -261,8 +259,8 @@ fn booleans_round_trip() {
 #[test]
 fn unquoted_uri_parses_and_prints() {
     let query = parse("color==http://example.org/red;speed>5");
-    let Query::And(operands) = &query else { panic!("{query:?}") };
-    let Some(Query::Term(term)) = operands.as_slice().first() else {
+    let Query(Node::And(operands)) = &query else { panic!("{query:?}") };
+    let Some(Node::Term(term)) = operands.iter().next() else {
         panic!("{query:?}")
     };
     let uri: Uri = "http://example.org/red".parse().unwrap();
@@ -495,14 +493,14 @@ fn a_path_through_200000_relationships_round_trips_and_walks() {
     let text = format!("{}b{}==1", "a{".repeat(DEPTH), "}".repeat(DEPTH));
     let query = parse(&text);
     assert_eq!(query.to_string(), text);
-    let Query::Term(QueryTerm {
-        path: AttributePath::Linked(path),
+    let Query(Node::Term(QueryTerm {
+        path: AttributePath(PathKind::Linked(path)),
         ..
-    }) = &query
+    })) = &query
     else {
         panic!("not a linked path")
     };
-    assert_eq!(path.links().len(), DEPTH);
+    assert_eq!(path.links.len(), DEPTH);
     let built = (0..DEPTH).fold(q::attr("a"), |path, _| path.linked("a"));
     assert_eq!(
         built.eq(1).build().unwrap().to_string(),
@@ -512,20 +510,19 @@ fn a_path_through_200000_relationships_round_trips_and_walks() {
 }
 
 #[test]
-fn a_linked_path_built_around_a_linked_path_flattens_its_links() {
-    let humidity = AttributePath::from(ValuePath::new("humidity".parse().unwrap()));
-    let inner = LinkedPath::new(Link::new("sensor".parse().unwrap()).with_entity_types(["Device".parse().unwrap()]), humidity);
-    let outer = LinkedPath::new(Link::new("building".parse().unwrap()), AttributePath::Linked(inner));
-    assert_eq!(outer.to_string(), "building{sensor{Device:humidity}}");
-    assert_eq!(outer.links().len(), 2);
-    assert_eq!(outer.target().to_string(), "humidity");
-    assert_eq!(
-        parse("building{sensor{Device:humidity}}"),
-        Query::Term(QueryTerm {
-            path: AttributePath::Linked(outer),
-            comparison: None
-        })
-    );
+fn a_linked_path_through_two_relationships_holds_its_links_flat() {
+    let query = parse("building{sensor{Device:humidity}}");
+    let Query(Node::Term(QueryTerm {
+        path: AttributePath(PathKind::Linked(path)),
+        comparison: None,
+    })) = &query
+    else {
+        panic!("{query:?}")
+    };
+    assert_eq!(path.to_string(), "building{sensor{Device:humidity}}");
+    assert_eq!(path.links.len(), 2);
+    assert_eq!(path.target.to_string(), "humidity");
+    assert_eq!(query, build(q::attr("building").linked("sensor").linked_typed(["Device"], "humidity").exists()));
 }
 
 #[test]

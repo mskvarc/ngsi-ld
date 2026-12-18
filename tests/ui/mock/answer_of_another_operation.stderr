@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/mock/answer_of_another_operation.rs:17:60
+   |
+17 |     let _ = Expectation::of(&query).answer(Answer::outcome(created));
+   |                                            --------------- ^^^^^^^ expected `Page<Entity<Output>>`, found `CreateOutcome`
+   |                                            |
+   |                                            arguments to this function are incorrect
+   |
+   = note: expected struct `Page<ngsi_ld::model::Entity<ngsi_ld::model::Output>>`
+                found enum `CreateOutcome`
+note: associated function defined here
+  --> src/mock/answer.rs
+   |
+   |     pub const fn outcome(outcome: T) -> Answer<T> {
+   |                  ^^^^^^^

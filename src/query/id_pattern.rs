@@ -14,8 +14,8 @@ fn validate_id_pattern(value: &str) -> Result<(), RegularExpressionError> {
 /// A regular expression (IEEE 1003.2, POSIX extended syntax) entity ids are matched against: the `idPattern`
 /// parameter (Table 6.4.3.2-1) and the `idPattern` member of an `EntitySelector` (clause 5.2.33).
 ///
-/// An id pattern is a whole value of its own, so unlike a [`Pattern`](crate::query::q::Pattern) of the
-/// query language (clause 4.9), which a `;`, a `|` or an unmatched `)` would end inside a query, it may hold a
+/// An id pattern is a whole value of its own, so unlike a regular expression of the [query language](crate::query::q)
+/// (clause 4.9), which a `;`, a `|` or an unmatched `)` would end inside a query, it may hold a
 /// top-level alternation such as `^a$|^b$`. The expression is not compiled, since a broker evaluates it: it is only
 /// checked to be non-empty and to close its groups, bracket expressions and escapes.
 ///

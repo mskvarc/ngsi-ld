@@ -35,12 +35,12 @@ pub enum SnapshotMember {
 }
 
 impl NullShaped for SnapshotMember {
-    /// `receiverInfo`, which Table 5.2.41-1 types as an array alone, is deleted with the array Null of clause 4.5.0.
-    /// The Core term of each member has no type mapping, so each also takes the Null as a value object.
+    /// `receiverInfo`, which Table 5.2.41-1 types as an array alone, is deleted with the array Null of clause 4.5.0;
+    /// every other member takes the URI on its own.
     fn null_shape(self) -> NullShape {
         match self {
-            Self::ReceiverInfo => NullShape::CoreList,
-            Self::SnapshotLifetime | Self::SnapshotPriority | Self::Endpoint => NullShape::Core,
+            Self::ReceiverInfo => NullShape::List,
+            Self::SnapshotLifetime | Self::SnapshotPriority | Self::Endpoint => NullShape::Bare,
         }
     }
 }

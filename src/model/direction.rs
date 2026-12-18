@@ -57,10 +57,6 @@ pub trait Direction: sealed::Sealed + Debug + Clone + Copy + PartialEq + Eq + De
     /// (clauses 5.5.8 and 5.5.12), which clause 5.5.8 refuses for `datasetId` alone.
     type Member<T: Debug + Clone + PartialEq + Eq>: Debug + Clone + PartialEq + Eq + Default;
 
-    /// Places an attribute in a slot of this direction.
-    #[doc(hidden)]
-    fn slot(seal: Seal, attribute: Attribute<Self>) -> Self::Slot;
-
     /// The member that sets `value`, or that is absent.
     #[doc(hidden)]
     fn set_member<T: Debug + Clone + PartialEq + Eq>(seal: Seal, value: Option<T>) -> Self::Member<T>;
@@ -119,10 +115,6 @@ impl Direction for Input {
     type Member<T: Debug + Clone + PartialEq + Eq> = Option<T>;
     type Slot = Attribute<Self>;
 
-    fn slot(_: Seal, attribute: Attribute<Self>) -> Self::Slot {
-        attribute
-    }
-
     fn set_member<T: Debug + Clone + PartialEq + Eq>(_: Seal, value: Option<T>) -> Option<T> {
         value
     }
@@ -149,10 +141,6 @@ impl Direction for Patch {
     type Member<T: Debug + Clone + PartialEq + Eq> = Option<MemberChange<T>>;
     type Slot = Change<Attribute<Self>>;
 
-    fn slot(_: Seal, attribute: Attribute<Self>) -> Self::Slot {
-        Change::Set(attribute)
-    }
-
     fn set_member<T: Debug + Clone + PartialEq + Eq>(_: Seal, value: Option<T>) -> Option<MemberChange<T>> {
         value.map(MemberChange::Set)
     }
@@ -168,10 +156,6 @@ impl Direction for Output {
     type KindOutput<K: Debug + Clone + PartialEq + Eq + Default> = K;
     type Member<T: Debug + Clone + PartialEq + Eq> = Option<T>;
     type Slot = Attribute<Self>;
-
-    fn slot(_: Seal, attribute: Attribute<Self>) -> Self::Slot {
-        attribute
-    }
 
     fn set_member<T: Debug + Clone + PartialEq + Eq>(_: Seal, value: Option<T>) -> Option<T> {
         value

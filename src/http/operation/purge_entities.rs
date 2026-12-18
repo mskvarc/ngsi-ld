@@ -26,8 +26,6 @@ use crate::{
 use bytes::Bytes;
 use http::{Method, Request, Response};
 
-pub(super) mod parameters;
-
 /// Deletes every matching entity, or only some of their attributes.
 ///
 /// Its request is `DELETE /entities` (NGSI-LD clause 6.4.3.3). With `drop` or `keep`, it deletes only some of their

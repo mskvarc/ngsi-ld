@@ -97,7 +97,7 @@ The canonical form is the default everywhere. A value whose spelling the crate n
 
 URIs are compared at two layers. NGSI-LD clause 5.5.1 has URIs compared as IETF RFC 3986 section 6 recommends, so a `Uri` and every identifier built on it compare by what the specifications make equivalent. A URN compares as RFC 8141 section 3 normalizes it. Anything else is held in its RFC 3987 section 5.3.2 syntax-based normal form and compares by the URL that form's RFC 3987 section 3.1 URI parses to under the WHATWG URL standard, which drops a default port and gives an `http` or `https` host its IDNA form. An escaped UTF-8 sequence and the character it encodes are therefore one URI (RFC 3987 section 5.3.2.3), and an IRI with non-ASCII characters is still written as the IRI. A bare `iri-rs` value (a link target, a context reference, an expanded IRI) compares by RFC 3987 section 5.3.1 simple string comparison, which JSON-LD and RDF require. Where NGSI-LD semantics apply to such a value, such as recognising an error type of Table 5.5.2-1 or the URL of a bundled context, the comparison calls `equivalent()` explicitly.
 
-Every type on the specification's side round-trips: serializing what was read from a document in canonical form yields the same JSON value, and entity members keep their order.
+Every type on the specification's side is tested on the exact JSON it writes, and reading a document in canonical form and serializing it again yields the same JSON value, with entity members in their order.
 
 ## HTTP
 

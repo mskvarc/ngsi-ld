@@ -14,7 +14,7 @@ use ngsi_ld::{
         BodyError,
         ResponseError,
         headers::RelationType,
-        operation::{GeoJson, Operation, QueryEntities, QueryMethod, Simplified},
+        operation::{GeoJson, Operation, QueryEntities, QueryMethod, RepresentationSpelling, Simplified},
     },
     model::{AttributeName, Lossless},
     query::{SelectorType, projection::Projection},
@@ -70,6 +70,25 @@ fn a_geo_json_query_via_get_sends_the_format_and_the_geometry_property() {
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("type=Vehicle&format=simplified&geometryProperty=site"));
     assert_eq!(header_value(&request, &header::ACCEPT), Some("application/geo+json"));
+}
+
+#[test]
+fn a_geo_json_query_of_every_type_states_normalized_before_the_geometry_property() {
+    let every = SelectorType::All;
+    let site = site();
+    let query = QueryEntities {
+        spelling: RepresentationSpelling::default().explicit_normalized(),
+        ..query_vehicles(
+            Some(&every),
+            None,
+            GeoJson {
+                form: Lossless::Normalized,
+                geometry_property: Some(&site),
+            },
+        )
+    };
+    let request = query.to_request(&endpoint()).unwrap();
+    assert_eq!(request.uri().query(), Some("type=*&format=normalized&geometryProperty=site"));
 }
 
 #[test]

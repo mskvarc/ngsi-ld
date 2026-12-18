@@ -4,6 +4,7 @@
 
 use crate::http::{
     Coverage,
+    ResultStatus,
     headers::{NgsiLdEntityMap, NgsiLdWarnings, OptionalHeader, PreferenceApplied, SpecVersion},
     response::Success,
 };
@@ -33,6 +34,22 @@ impl ResultHeaders {
                 .map(|applied| applied.version()),
             warnings: OptionalHeader::read(response.headers()),
             coverage: Coverage::read(response),
+        }
+    }
+
+    /// The headers of an answer with `status` that carries the headers given, as a builder of an answer sets them;
+    /// the coverage follows from the status as [`ResultHeaders::read`] reads it.
+    pub(crate) fn of(
+        status: ResultStatus,
+        entity_map: Option<NgsiLdEntityMap>,
+        preference_applied: Option<SpecVersion>,
+        warnings: Option<NgsiLdWarnings>,
+    ) -> ResultHeaders {
+        ResultHeaders {
+            entity_map: entity_map.map_or(OptionalHeader::Absent, OptionalHeader::Valid),
+            preference_applied,
+            warnings: warnings.map_or(OptionalHeader::Absent, OptionalHeader::Valid),
+            coverage: status.into_coverage(),
         }
     }
 }

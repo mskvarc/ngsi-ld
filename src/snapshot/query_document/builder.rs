@@ -52,8 +52,8 @@ impl<K: QueryKind> QueryDocument<K> {
     ///
     /// `build()` returns [`BuildError`] listing every invalid attribute name, an empty `entities` or `attrs`, a
     /// `joinLevel` of 0, and every rule of Table 5.2.23-1 the members break together.
-    #[builder(start_fn(name = kind_builder, vis = ""))]
-    pub fn new(
+    #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = ""))]
+    fn new(
         #[builder(field)] kind_members: <K::Members as KindMembers>::Pending,
         #[builder(with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
         entities: Option<Vec<EntitySelectorDraft>>,
@@ -157,8 +157,8 @@ impl QueryDocument<TemporalEvolutionQuery> {
     ///         .entities(["Vehicle"])
     ///         .build()?;
     /// assert_eq!(
-    ///     history.temporal_q().time_at().to_string(),
-    ///     "2024-05-01T10:00:00Z"
+    ///     history.temporal_q().render().to_string(),
+    ///     r#"{"timerel":"after","timeAt":"2024-05-01T10:00:00Z"}"#
     /// );
     /// # Ok::<(), anyhow::Error>(())
     /// ```

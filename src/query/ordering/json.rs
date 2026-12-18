@@ -101,8 +101,8 @@ fn origin(geometry_type: Option<String>, coordinates: Option<Json>) -> Result<Op
 }
 
 impl EntityOrdering {
-    /// Reads the text of an `OrderingParams` object (NGSI-LD clause 5.2.43), as a `Query` body carries it in its
-    /// `ordering` member (Table 5.2.23-1).
+    /// Reads the text of an `OrderingParams` object (NGSI-LD clause 5.2.43), the JSON form of the `ordering` member of
+    /// a query (Table 5.2.23-1).
     ///
     /// ```
     /// use ngsi_ld::query::ordering::EntityOrdering;
@@ -110,7 +110,6 @@ impl EntityOrdering {
     /// let nearest = EntityOrdering::parse(
     ///     r#"{"orderBy": ["location;dist-asc", "name"], "coordinates": [8, 40]}"#,
     /// )?;
-    /// assert_eq!(nearest.order_by().to_string(), "location;dist-asc,name");
     /// assert_eq!(
     ///     nearest.render().to_string(),
     ///     r#"{"orderBy":["location;dist-asc","name"],"coordinates":[8,40]}"#

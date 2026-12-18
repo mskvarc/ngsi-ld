@@ -5,16 +5,15 @@
 //! notification is a JSON-LD object whose `id` and `type` are its `@id` and `@type` (clauses 5.16.6 and 5.3.4).
 //!
 //! Each member whose Core term has no type mapping and that holds a string reads in every spelling of JSON-LD 1.1 API
-//! section 6.3.2 as the bare string does, and is written back bare. A fragment deletes each member whose Core term has
-//! no type mapping with the NGSI-LD Null in either spelling (clause 4.5.0).
+//! section 6.3.2 as the bare string does, and is written back bare.
 
-use crate::core_strings::{NULL, reads_as_bare};
+use crate::core_strings::reads_as_bare;
 use ngsi_ld::{
     model::{ContextSourceIdentity, Output},
     query::temporal_query::TemporalQuery,
-    registration::{CSourceNotification, CSourceRegistration, EntityMap, Problem, RegistrationFragment, RegistrationMember},
-    snapshot::{EntityQuery, QueryDocument, Snapshot, SnapshotFragment, SnapshotMember, SnapshotNotification, TemporalEvolutionQuery},
-    subscription::{EntitySubscription, ReadErrorKind, RegistrationSubscription, Subscription, SubscriptionFragment, SubscriptionMember},
+    registration::{CSourceNotification, CSourceRegistration, EntityMap},
+    snapshot::{Snapshot, SnapshotNotification},
+    subscription::Subscription,
 };
 
 /// The `entities` of a subscription on vehicles.
@@ -92,54 +91,6 @@ fn each_core_string_of_the_notification_parameters_of_a_subscription_reads_as_th
     }
 }
 
-#[test]
-fn a_subscription_fragment_deletes_each_core_string_with_the_null_in_either_spelling() {
-    for (member, written) in [
-        (SubscriptionMember::SubscriptionName, r#"{"subscriptionName":%}"#),
-        (SubscriptionMember::Description, r#"{"description":%}"#),
-        (SubscriptionMember::Entities, r#"{"entities":[%]}"#),
-        (SubscriptionMember::NotificationTrigger, r#"{"notificationTrigger":[%]}"#),
-        (SubscriptionMember::TimeInterval, r#"{"timeInterval":%}"#),
-        (SubscriptionMember::Throttling, r#"{"throttling":%}"#),
-        (SubscriptionMember::Q, r#"{"q":%}"#),
-        (SubscriptionMember::GeoQ, r#"{"geoQ":%}"#),
-        (SubscriptionMember::ScopeQ, r#"{"scopeQ":%}"#),
-        (SubscriptionMember::Csf, r#"{"csf":%}"#),
-        (SubscriptionMember::Lang, r#"{"lang":%}"#),
-        (SubscriptionMember::ExpandValues, r#"{"expandValues":%}"#),
-        (SubscriptionMember::JsonKeys, r#"{"jsonKeys":%}"#),
-        (SubscriptionMember::LocalOnly, r#"{"localOnly":%}"#),
-        (SubscriptionMember::SplitEntities, r#"{"splitEntities":%}"#),
-        (SubscriptionMember::IsActive, r#"{"isActive":%}"#),
-        (SubscriptionMember::JsonldContext, r#"{"jsonldContext":%}"#),
-        (SubscriptionMember::NgsildConformance, r#"{"ngsildConformance":%}"#),
-    ] {
-        let fragment = reads_as_bare(written, NULL, SubscriptionFragment::<EntitySubscription>::parse, |read| {
-            read.render().to_string()
-        });
-        assert!(fragment.deletes(member), "{written}");
-    }
-    let fragment = reads_as_bare(r#"{"temporalQ":%}"#, NULL, SubscriptionFragment::<RegistrationSubscription>::parse, |read| {
-        read.render().to_string()
-    });
-    assert!(fragment.deletes(SubscriptionMember::TemporalQ));
-}
-
-/// `watchedAttributes` maps to `@vocab`, `tenant` and `datasetId` to `@id` and `expiresAt` to `DateTime`, so
-/// compaction writes the Null of clause 4.5.0 there bare, and a value object is a literal of another meaning.
-#[test]
-fn a_fragment_refuses_the_value_object_null_of_a_member_whose_term_has_a_type_mapping() {
-    let null = r#"{"@value":"urn:ngsi-ld:null"}"#;
-    for written in [r#"{"watchedAttributes":[%]}"#, r#"{"datasetId":[%]}"#, r#"{"expiresAt":%}"#] {
-        let text = written.replace('%', null);
-        assert!(SubscriptionFragment::<EntitySubscription>::parse(&text).is_err(), "{text}");
-    }
-    for written in [r#"{"tenant":%}"#, r#"{"datasetId":[%]}"#, r#"{"expiresAt":%}"#] {
-        let text = written.replace('%', null);
-        assert!(RegistrationFragment::parse(&text).is_err(), "{text}");
-    }
-}
-
 /// A registration with `members` after its mandatory ones.
 fn registration(members: &str) -> String {
     format!(
@@ -186,43 +137,6 @@ fn each_core_string_of_a_registration_reads_as_the_bare_string() {
 }
 
 #[test]
-fn a_registration_fragment_deletes_each_core_string_with_the_null_in_either_spelling() {
-    for (member, written) in [
-        (RegistrationMember::RegistrationName, r#"{"registrationName":%}"#),
-        (RegistrationMember::Description, r#"{"description":%}"#),
-        (RegistrationMember::ContextSourceInfo, r#"{"contextSourceInfo":[%]}"#),
-        (RegistrationMember::ContextSourceAlias, r#"{"contextSourceAlias":%}"#),
-        (RegistrationMember::Mode, r#"{"mode":%}"#),
-        (RegistrationMember::Operations, r#"{"operations":[%]}"#),
-        (RegistrationMember::Management, r#"{"management":%}"#),
-        (RegistrationMember::Scope, r#"{"scope":%}"#),
-        (RegistrationMember::Location, r#"{"location":%}"#),
-        (RegistrationMember::ObservationSpace, r#"{"observationSpace":%}"#),
-        (RegistrationMember::OperationSpace, r#"{"operationSpace":%}"#),
-        (RegistrationMember::ObservationInterval, r#"{"observationInterval":%}"#),
-        (RegistrationMember::ManagementInterval, r#"{"managementInterval":%}"#),
-        (RegistrationMember::RefreshRate, r#"{"refreshRate":%}"#),
-    ] {
-        let fragment = reads_as_bare(written, NULL, RegistrationFragment::parse, |read| read.render().to_string());
-        assert!(fragment.deletes(member), "{written}");
-    }
-}
-
-/// Clause 4.5.0 gives a mandatory member no Null, in either spelling.
-#[test]
-fn a_registration_fragment_refuses_the_null_of_its_endpoint_and_information_in_either_spelling() {
-    for null in [NULL, r#"{"@value":"urn:ngsi-ld:null","@language":"fr"}"#] {
-        for text in [format!(r#"{{"endpoint":{null}}}"#), format!(r#"{{"information":[{null}]}}"#)] {
-            let error = RegistrationFragment::parse(&text).unwrap_err();
-            assert!(
-                matches!(&error.kind, ReadErrorKind::Invalid { source } if matches!(source.problems(), [Problem::MandatoryMemberDeleted { .. }])),
-                "{text}: {error:?}"
-            );
-        }
-    }
-}
-
-#[test]
 fn the_trigger_reason_of_a_context_source_notification_reads_as_the_bare_string() {
     let notification = format!(
         r#"{{"id":"urn:ngsi-ld:Notification:2","type":"ContextSourceNotification","subscriptionId":"urn:ngsi-ld:Subscription:registrations","notifiedAt":"2024-05-01T10:00:00Z","triggerReason":%,"data":[{}]}}"#,
@@ -265,20 +179,7 @@ fn each_core_string_of_a_snapshot_and_its_notification_reads_as_the_bare_string(
 }
 
 #[test]
-fn a_snapshot_fragment_deletes_each_core_string_with_the_null_in_either_spelling() {
-    for (member, written) in [
-        (SnapshotMember::SnapshotLifetime, r#"{"snapshotLifetime":%}"#),
-        (SnapshotMember::SnapshotPriority, r#"{"snapshotPriority":%}"#),
-        (SnapshotMember::Endpoint, r#"{"endpoint":%}"#),
-        (SnapshotMember::ReceiverInfo, r#"{"receiverInfo":[%]}"#),
-    ] {
-        let fragment = reads_as_bare(written, NULL, SnapshotFragment::parse, |read| read.render().to_string());
-        assert!(fragment.deletes(member), "{written}");
-    }
-}
-
-#[test]
-fn each_core_string_of_a_query_reads_as_the_bare_string() {
+fn each_core_string_of_a_query_of_a_snapshot_reads_as_the_bare_string() {
     for (member, text) in [
         (r#""q":%"#, r#""speed>50""#),
         (r#""scopeQ":%"#, r#""/Madrid""#),
@@ -299,13 +200,13 @@ fn each_core_string_of_a_query_reads_as_the_bare_string() {
             r#""LineString""#,
         ),
     ] {
-        let query = format!(r#"{{"type":"Query","entities":[{{"type":"Vehicle"}}],{member}}}"#);
-        reads_as_bare(&query, text, QueryDocument::<EntityQuery>::parse, |read| read.render().to_string());
+        let queries = format!(r#""snapshotQueries":[{{"type":"Query","entities":[{{"type":"Vehicle"}}],{member}}}]"#);
+        reads_as_bare(&snapshot(&queries), text, Snapshot::<Output>::parse, |read| read.render().to_string());
     }
 }
 
 #[test]
-fn each_core_string_of_a_temporal_query_reads_as_the_bare_string() {
+fn each_core_string_of_a_temporal_query_of_a_snapshot_reads_as_the_bare_string() {
     for (members, text) in [
         (r#""temporalQ":{"timerel":%,"timeAt":"2030-01-01T00:00:00Z"}"#, r#""before""#),
         (
@@ -321,8 +222,8 @@ fn each_core_string_of_a_temporal_query_reads_as_the_bare_string() {
             r#""PT1H""#,
         ),
     ] {
-        let query = format!(r#"{{"type":"Query","entities":[{{"type":"Vehicle"}}],{members}}}"#);
-        reads_as_bare(&query, text, QueryDocument::<TemporalEvolutionQuery>::parse, |read| read.render().to_string());
+        let queries = format!(r#""snapshotTemporalQueries":[{{"type":"Query","entities":[{{"type":"Vehicle"}}],{members}}}]"#);
+        reads_as_bare(&snapshot(&queries), text, Snapshot::<Output>::parse, |read| read.render().to_string());
     }
     for (members, text) in [
         (r#""aggrMethods":%,"aggrPeriodDuration":"PT1H""#, r#""min,max""#),

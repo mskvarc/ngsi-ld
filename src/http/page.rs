@@ -5,14 +5,16 @@ use crate::{
         Coverage,
         ResponseContext,
         ResponseError,
+        ResultStatus,
         headers::{NgsiLdEntityMap, NgsiLdResultsCount, NgsiLdWarnings, OptionalHeader, SpecVersion},
         response::{Success, classify},
         response_links::{IntervalLinks, ResponseLinks},
         result_headers::ResultHeaders,
     },
-    model::{Context, Tenant},
+    model::{Context, Feature, Tenant},
     snapshot::SnapshotId,
 };
+use bon::bon;
 use bytes::Bytes;
 use http::{HeaderValue, Response, StatusCode};
 use url::Url;
@@ -69,6 +71,102 @@ pub struct Page<T> {
     headers: ResultHeaders,
     /// The success status the broker answered.
     status: StatusCode,
+}
+
+#[bon]
+impl<T> Page<T> {
+    /// Starts the builder of a page as a broker answers it, for a test double or a scripted answer: the items, the
+    /// links to the neighbouring pages, the total and the headers a response carries.
+    ///
+    /// What a page learns from the request it answers is not set here: the tenant, the snapshot and the entity map
+    /// the request named are empty, and a page read from a response takes them from its request. The `Content-Range`
+    /// of a 206 Partial Content answer is part of its [`ResultStatus`] (clause 6.3.10). The `@context` of the body as
+    /// a whole is set only on a page of `GeoJSON` Features, the one a `FeatureCollection` carries (clause 4.5.16.3).
+    ///
+    /// ```
+    /// use http::StatusCode;
+    /// use ngsi_ld::http::Page;
+    /// use url::Url;
+    ///
+    /// let page = Page::builder()
+    ///     .items(["first", "second"])
+    ///     .total(7)
+    ///     .next(Url::parse(
+    ///         "http://broker.test/ngsi-ld/v1/entities?type=Vehicle&offset=2",
+    ///     )?)
+    ///     .build();
+    /// assert_eq!(page.status(), StatusCode::OK);
+    /// assert!(page.coverage().is_whole());
+    /// assert!(page.tenant().is_none());
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    #[builder]
+    pub fn new(
+        /// The `@context` of the body as a whole, which the builder of a page of Features sets.
+        #[builder(field)]
+        context: Option<Context>,
+        /// The items of the page, in order.
+        #[builder(with = |items: impl IntoIterator<Item = T>| items.into_iter().collect())]
+        items: Vec<T>,
+        /// The success status: [`ResultStatus::Ok`] by default.
+        #[builder(default)]
+        status: ResultStatus,
+        /// The number of matching items over all pages (`NGSILD-Results-Count`, clause 6.3.13).
+        total: Option<u64>,
+        /// The first page (`rel="first"`).
+        first: Option<Url>,
+        /// The previous page (`rel="prev"`).
+        prev: Option<Url>,
+        /// The next page (`rel="next"`).
+        next: Option<Url>,
+        /// The last page (`rel="last"`).
+        last: Option<Url>,
+        /// The next page of the attribute instances in ascending order (`rel="intervalafter"`).
+        interval_after: Option<Url>,
+        /// The next page of the attribute instances in descending order (`rel="intervalbefore"`).
+        interval_before: Option<Url>,
+        /// The entity map the broker used (`NGSILD-EntityMap`, clause 6.4.3.2).
+        entity_map: Option<NgsiLdEntityMap>,
+        /// The version the payload conforms to (`Preference-Applied`, clause 6.3.6).
+        preference_applied: Option<SpecVersion>,
+        /// The warnings of a distributed operation (`NGSILD-Warning`, clause 6.3.17).
+        warnings: Option<NgsiLdWarnings>,
+    ) -> Page<T> {
+        let code = status.code();
+        Page {
+            items,
+            next,
+            prev,
+            first,
+            last,
+            intervals: IntervalLinks {
+                after: interval_after,
+                before: interval_before,
+            },
+            total,
+            requested_entity_map: None,
+            context,
+            tenant: None,
+            snapshot: None,
+            unread_links: Vec::new(),
+            headers: ResultHeaders::of(status, entity_map, preference_applied, warnings),
+            status: code,
+        }
+    }
+}
+
+impl<E, S: page_builder::State> PageBuilder<Feature<E>, S> {
+    /// Sets the `@context` of the `FeatureCollection` as a whole (Table 5.2.30-1).
+    pub fn context(mut self, context: Context) -> Self {
+        self.context = Some(context);
+        self
+    }
+
+    /// Sets the `@context` of the `FeatureCollection` as a whole (Table 5.2.30-1), or none.
+    pub fn maybe_context(mut self, context: Option<Context>) -> Self {
+        self.context = context;
+        self
+    }
 }
 
 impl<T> Page<T> {
@@ -198,6 +296,12 @@ impl<T> Page<T> {
     #[must_use]
     pub const fn coverage(&self) -> &Coverage {
         &self.headers.coverage
+    }
+
+    /// The entity map, version, warnings and coverage the headers carry.
+    #[cfg(feature = "mock")]
+    pub(crate) const fn result_headers(&self) -> &ResultHeaders {
+        &self.headers
     }
 
     /// Reads a page whose status is one of `statuses`: its items and the `@context` of the body as a whole with

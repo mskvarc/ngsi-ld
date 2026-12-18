@@ -53,12 +53,22 @@ jobs:
             features: http
           - name: linked-data
             features: linked-data
+          - name: mock
+            features: mock
+          - name: mock-server
+            features: mock-server
+          - name: notification-receiver
+            features: notification-receiver
           - name: reqwest
             features: reqwest
+          - name: reqwest-http2
+            features: reqwest-http2
           - name: reqwest-rustls
             features: reqwest-rustls
           - name: reqwest-native-tls
             features: reqwest-native-tls
+          - name: reqwest-system-proxy
+            features: reqwest-system-proxy
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned toolchain

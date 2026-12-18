@@ -49,7 +49,6 @@ fn main() -> anyhow::Result<()> {
 
     let sol = Shape::Point(Position::try_new(-3.7038, 40.4168)?);
     let near = geoquery::near_max(2000, sol.clone()).geoproperty("location").build()?;
-    println!("georel: {}", near.relation());
     println!("geoQ: {}", near.render());
     let corners = [(-3.8, 40.3), (-3.6, 40.3), (-3.6, 40.5), (-3.8, 40.5), (-3.8, 40.3)];
     let ring = LinearRing::try_new(
@@ -80,7 +79,7 @@ fn main() -> anyhow::Result<()> {
         .origin(sol)
         .collation("de-u-co-phonebk")
         .build()?;
-    println!("orderBy: {}", ordering.order_by());
+    println!("ordering: {}", ordering.render());
     let parsed: OrderBy = "name,speed;desc".parse()?;
     println!("  parsed: {parsed}");
 

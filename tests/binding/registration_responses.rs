@@ -2,8 +2,9 @@
 //! 6.9): the registration created, the registration read, the statuses that succeed and the problems.
 
 use crate::{
+    context_sources::vehicle_source,
     fixtures::{context, response},
-    registration_fixtures::{R, RETRIEVED, id, postpone, registration_error, vehicle_source},
+    registration_fixtures::{R, RETRIEVED, id, postpone, registration_error},
 };
 use http::{HeaderName, header};
 use iri_rs::IriRefBuf;

@@ -2,11 +2,12 @@
 
 use crate::{
     model::{BuildError, DocumentError, EntityTypeName},
-    registration::{CSourceRegistration, EntityInfo, Problem, RegistrationDirection, RegistrationInfo},
+    registration::{CSourceRegistration, EntityInfo, Problem, RegistrationDirection, RegistrationInfo, reader::read_registration},
     subscription::{ReadErrorKind, read_error::tests::broken_rules},
 };
 use std::fmt::Debug;
 
+mod annex_c;
 mod building;
 mod fragments;
 mod notifications;
@@ -39,14 +40,14 @@ fn problems<T: Debug>(result: Result<T, BuildError<Problem>>) -> Vec<Problem> {
 
 /// Reads a registration in direction `D` and checks that it is written back as the same text.
 fn round_trip<D: RegistrationDirection>(text: &str) -> CSourceRegistration<D> {
-    let registration = CSourceRegistration::<D>::parse(text).unwrap();
+    let registration: CSourceRegistration<D> = read_registration(text).unwrap();
     pretty_assertions::assert_eq!(registration.render().to_string(), text);
     registration
 }
 
 /// The error of a read that must fail.
 fn read_error<D: RegistrationDirection>(text: &str) -> DocumentError<ReadErrorKind<Problem>> {
-    CSourceRegistration::<D>::parse(text).unwrap_err()
+    read_registration::<D>(text).unwrap_err()
 }
 
 /// The problems of a read refused for breaking the rules.

@@ -194,12 +194,9 @@ impl PatchMember {
 mod tests {
     use crate::model::{
         Attribute,
-        AttributeFragment,
         AttributeKind,
-        Change,
         EntityId,
         GeoProperty,
-        InstanceDeletion,
         ListProperty,
         Lossless,
         MemberChange,
@@ -303,20 +300,5 @@ mod tests {
                 kind: AttributeKind::Property
             })
         );
-    }
-
-    #[test]
-    fn a_deleted_member_reads_back_as_a_deletion() {
-        let deleted = || {
-            level()
-                .delete_member(PatchMember::ObservedAt)
-                .and_then(|level| level.delete_member(PatchMember::UnitCode))
-                .unwrap()
-        };
-        for form in [Lossless::Normalized, Lossless::Concise] {
-            let text = deleted().render(form).to_string();
-            let read = Change::<AttributeFragment, InstanceDeletion>::parse(&text, form).unwrap();
-            assert_eq!(read, Change::Set(deleted().into()), "{text}");
-        }
     }
 }

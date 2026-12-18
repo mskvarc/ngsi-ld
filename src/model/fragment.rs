@@ -88,7 +88,7 @@ pub struct EntityFragment<C: Completeness = Projected> {
     pub expires_at: Option<DateTime>,
     /// The attribute changes, in document order.
     pub attributes: Attributes<Patch>,
-    /// The `@context` the document carried (clause 4.5.1), as a fragment forwarded in JSON-LD holds it.
+    /// The `@context` of the fragment as a JSON-LD document of its own (clause 4.5.1).
     /// [`render`](EntityFragment::render) writes it; a request body never carries it, because the request pipeline
     /// delivers the endpoint's (clause 6.3.5).
     pub context: Option<Context>,

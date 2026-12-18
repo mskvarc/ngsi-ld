@@ -6,11 +6,9 @@ use std::{fmt, str::FromStr};
 
 /// One level of a [`ScopePattern`].
 ///
-/// It is the `ScopeQLevel` production of NGSI-LD clause 4.19.
-///
-/// The enum is exhaustive: clause 4.19 defines a level as a name or `+`.
+/// It is the `ScopeQLevel` production of NGSI-LD clause 4.19, which defines a level as a name or `+`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display)]
-pub enum LevelPattern {
+pub(super) enum LevelPattern {
     /// A scope level, matched as written.
     #[display("{_0}")]
     Level(ScopeLevel),
@@ -25,25 +23,11 @@ pub enum LevelPattern {
 ///
 /// The production starts with `/`, but clause 4.19 example 5 writes the scope `/CompanyB` as `CompanyB`; a pattern
 /// is read with or without its leading `/`, and always printed with it.
-///
-/// ```
-/// use ngsi_ld::query::scope_query::{LevelPattern, ScopePattern};
-///
-/// let pattern: ScopePattern = "/Madrid/+/ParqueNorte".parse()?;
-/// assert_eq!(pattern.levels()[1], LevelPattern::AnyLevel);
-/// assert_eq!("CompanyB".parse::<ScopePattern>()?.to_string(), "/CompanyB");
-/// # Ok::<(), anyhow::Error>(())
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ScopePattern(Vec<LevelPattern>);
-
-impl ScopePattern {
-    /// Returns the levels, from the root; there is at least one.
-    #[must_use]
-    pub fn levels(&self) -> &[LevelPattern] {
-        &self.0
-    }
-}
+pub(super) struct ScopePattern(
+    /// The levels, from the root; there is at least one.
+    pub(super) Vec<LevelPattern>,
+);
 
 // Every level is introduced by `/`, which a derive cannot express.
 impl fmt::Display for ScopePattern {

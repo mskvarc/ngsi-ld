@@ -23,6 +23,7 @@ use crate::model::{
     Property,
     Representation,
     geometry::{Geometry, Position, Shape},
+    representation::tests::read_request,
 };
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
@@ -37,7 +38,7 @@ fn point(longitude: f64, latitude: f64) -> Geometry {
 
 /// Writes the entity in `form` and reads it back as a request entity.
 fn round_trip(entity: &Entity<Input>, representation: Representation, form: Lossless) -> Entity<Input> {
-    Entity::<Input>::parse(&entity.render(representation).to_string(), form).unwrap()
+    read_request(&entity.render(representation).to_string(), form).unwrap()
 }
 
 #[test]

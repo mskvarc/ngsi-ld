@@ -9,9 +9,9 @@ use ngsi_ld::{
         ResponseError,
         operation::{Operation, QueryRegistrations},
     },
-    model::{DateTime, DocumentError, Input},
+    model::{DateTime, DocumentError},
     query::type_selection::TypeSelection,
-    registration::{CSourceRegistration, Problem as RegistrationProblem, RegistrationFragment, RegistrationId},
+    registration::{Problem as RegistrationProblem, RegistrationFragment, RegistrationId},
     subscription::ReadErrorKind,
 };
 use std::str;
@@ -28,11 +28,6 @@ pub(crate) const RETRIEVED: &str = concat!(
     r#""information":[{"entities":[{"type":"Vehicle"}],"propertyNames":["speed"]}],"endpoint":"http://my.csource.org:1026/","#,
     r#""status":"ok","timesSent":2,"createdAt":"2024-04-01T10:00:00Z"}"#
 );
-
-/// `vehicle_source`.
-pub(crate) fn vehicle_source() -> CSourceRegistration<Input> {
-    CSourceRegistration::parse(VEHICLE_SOURCE).unwrap()
-}
 
 /// `postpone`: a fragment moving the expiry.
 pub(crate) fn postpone() -> RegistrationFragment {

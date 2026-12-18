@@ -300,7 +300,7 @@ pub(crate) fn fragment_object(fragment: &RegistrationFragment) -> Object {
     });
     for (name, change) in &fragment.properties {
         // A Context Source Property takes any value, a string among them, so the URI on its own deletes it.
-        push(&mut object, name.as_ref(), change.write(NullShape::Plain, |value| Some(value.to_json())));
+        push(&mut object, name.as_ref(), change.write(NullShape::Bare, |value| Some(value.to_json())));
     }
     object
 }
