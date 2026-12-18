@@ -15,7 +15,7 @@ use http::{
 };
 use ngsi_ld::{
     http::{DeliveryError, headers::NgsiLdTenant},
-    model::{DocumentError, Entity, ErrorType, Lossless, MemberError, Output, ProblemDetails, SimplifiedEntity},
+    model::{DocumentError, Entity, ErrorType, FeatureCollection, Lossless, MemberError, Output, ProblemDetails, Projected, SimplifiedEntity},
     receiver::{Listener, ListenerError, Notifications, ReceiveError, Reply, Serving},
     registration::CSourceNotification,
     snapshot::SnapshotNotification,
@@ -41,6 +41,18 @@ const NORMALIZED: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notificat
 
 /// A notification of one vehicle, in the simplified representation.
 const SIMPLIFIED: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":80}]}"#;
+
+/// A notification of one vehicle whose `pick` kept only its speed, in the normalized representation.
+const PROJECTED: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{"speed":{"type":"Property","value":80}}]}"#;
+
+/// A notification of one vehicle whose `pick` kept only its speed, in the simplified representation.
+const PROJECTED_SIMPLIFIED: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{"speed":80}]}"#;
+
+/// A notification of one vehicle as a `GeoJSON` `FeatureCollection`, in the normalized representation.
+const GEO_JSON: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":{"type":"FeatureCollection","features":[{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Feature","geometry":{"type":"Point","coordinates":[8,40]},"properties":{"type":"Vehicle","location":{"type":"GeoProperty","value":{"type":"Point","coordinates":[8,40]}}}}],"@context":"https://example.org/context.jsonld"}}"#;
+
+/// A notification of one vehicle as a `GeoJSON` `FeatureCollection`, in the simplified representation.
+const GEO_JSON_SIMPLIFIED: &str = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":{"type":"FeatureCollection","features":[{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Feature","geometry":{"type":"Point","coordinates":[8,40]},"properties":{"type":"Vehicle","location":{"type":"Point","coordinates":[8,40]}}}]}}"#;
 
 /// A context source notification of one registration.
 const REGISTRATIONS: &str = r#"{"id":"urn:ngsi-ld:Notification:2","type":"ContextSourceNotification","subscriptionId":"urn:ngsi-ld:Subscription:registrations","notifiedAt":"2024-05-01T10:00:00Z","triggerReason":"newlyMatching","data":[{"id":"urn:ngsi-ld:ContextSourceRegistration:csr1","type":"ContextSourceRegistration","information":[{"entities":[{"type":"Vehicle"}]}],"endpoint":"http://my.csource.org:1026/"}]}"#;
@@ -131,6 +143,49 @@ async fn a_simplified_notification_is_yielded() {
     assert_eq!(send(notification(&url, &[], SIMPLIFIED)).await.status(), StatusCode::NO_CONTENT);
     let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
     assert_eq!(delivered.notification(), &Notification::<Vec<SimplifiedEntity>>::parse(SIMPLIFIED).unwrap());
+}
+
+#[tokio::test]
+async fn a_notification_of_entities_a_projection_reduced_is_yielded() {
+    let (url, _serving, mut notifications) = listen(|listener| listener.projected(Lossless::Normalized));
+    assert_eq!(send(notification(&url, &[], PROJECTED)).await.status(), StatusCode::NO_CONTENT);
+    let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    assert_eq!(delivered.notification().data()[0].id, None);
+    let expected = Notification::<Vec<Entity<Output, Projected>>>::parse(PROJECTED, Lossless::Normalized).unwrap();
+    assert_eq!(delivered.into_notification(), expected);
+}
+
+#[tokio::test]
+async fn a_simplified_notification_of_entities_a_projection_reduced_is_yielded() {
+    let (url, _serving, mut notifications) = listen(Listener::projected_simplified);
+    assert_eq!(send(notification(&url, &[], PROJECTED_SIMPLIFIED)).await.status(), StatusCode::NO_CONTENT);
+    let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    let expected = Notification::<Vec<SimplifiedEntity<Projected>>>::parse(PROJECTED_SIMPLIFIED).unwrap();
+    assert_eq!(delivered.into_notification(), expected);
+}
+
+/// A notification request to `url` of `body` as `application/geo+json`.
+fn geo_json_notification(url: &Url, body: &str) -> Request<Vec<u8>> {
+    request(Method::POST, url, &[(&CONTENT_TYPE, "application/geo+json")], body)
+}
+
+#[tokio::test]
+async fn a_geo_json_notification_is_yielded_with_its_feature_collection() {
+    let (url, _serving, mut notifications) = listen(|listener| listener.geo_json(Lossless::Normalized));
+    assert_eq!(send(geo_json_notification(&url, GEO_JSON)).await.status(), StatusCode::NO_CONTENT);
+    let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    assert_eq!(delivered.notification().data().features.len(), 1);
+    let expected = Notification::<FeatureCollection<Entity<Output>>>::parse(GEO_JSON, Lossless::Normalized).unwrap();
+    assert_eq!(delivered.into_notification(), expected);
+}
+
+#[tokio::test]
+async fn a_simplified_geo_json_notification_is_yielded_with_its_feature_collection() {
+    let (url, _serving, mut notifications) = listen(Listener::geo_json_simplified);
+    assert_eq!(send(geo_json_notification(&url, GEO_JSON_SIMPLIFIED)).await.status(), StatusCode::NO_CONTENT);
+    let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    let expected = Notification::<FeatureCollection<SimplifiedEntity>>::parse(GEO_JSON_SIMPLIFIED).unwrap();
+    assert_eq!(delivered.into_notification(), expected);
 }
 
 #[tokio::test]

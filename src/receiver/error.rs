@@ -17,7 +17,8 @@ pub enum ReceiveError {
     /// of a notification, a `Link` or `NGSILD-Tenant` header that cannot be read, or a body that is not UTF-8 text.
     #[error("the request is not a notification request")]
     Delivery(#[source] DeliveryError),
-    /// The body is not a notification of entities in the representation the listener reads (clause 5.3.1).
+    /// The body is not a notification of entities in the representation, the projection and the media type the
+    /// listener reads (clause 5.3.1).
     #[error("the notification cannot be read")]
     Notification(#[source] DocumentError<ReadErrorKind<Infallible>>),
     /// The body is not a context source notification (clause 5.3.2).

@@ -2,7 +2,7 @@
 
 use crate::{
     listener::Socket,
-    model::{Entity, Lossless, Output, SimplifiedEntity},
+    model::{Entity, FeatureCollection, Lossless, Output, Projected, SimplifiedEntity},
     receiver::{ListenerError, Notifications, ReceiveError, Reply, Serving, courier::Courier, notifications::queue, reply::Replies},
     registration::CSourceNotification,
     shareable::shareable,
@@ -15,15 +15,27 @@ use std::{
 };
 use url::Url;
 
+/// A notification of entities in the normalized or concise representation that a projection may have reduced.
+type ProjectedNotification = Notification<Vec<Entity<Output, Projected>>>;
+
 /// A socket that a broker sends notifications to (NGSI-LD clause 6.3.8).
 ///
 /// [`Listener::bind`] binds the socket, or `Listener::try_from` takes over a [`TcpListener`] already bound and
 /// listening, such as one a test answered itself until the listener takes over, and keeps its port.
 /// [`Listener::url`] is the URI to give as the notification endpoint (clause 5.2.15). A method then reads each
 /// notification as one kind of notification the crate reads, and returns the [`Serving`] future, which serves the
-/// socket, with the [`Notifications`] it fills: [`Listener::entities`] and [`Listener::simplified`] for the notifications of a
-/// subscription to entities (clause 5.3.1), [`Listener::registrations`] for those of a subscription to context source
-/// registrations (clause 5.3.2), and [`Listener::snapshots`] for those a snapshot sends (clause 5.3.4).
+/// socket, with the [`Notifications`] it fills. The kind follows from the subscription, which says the representation
+/// (`format`), the media type (`endpoint.accept`) and the projection (`pick`, `omit`) of the entities it notifies
+/// (clauses 5.2.14 and 5.3.1):
+///
+/// - [`Listener::entities`] and [`Listener::simplified`] read the entities of a subscription in the normalized or
+///   concise representation, or in the simplified one;
+/// - [`Listener::projected`] and [`Listener::projected_simplified`] read them when a `pick` or `omit` may remove their
+///   `id` or `type`;
+/// - [`Listener::geo_json`] and [`Listener::geo_json_simplified`] read the `FeatureCollection` of a subscription whose
+///   endpoint accepts `application/geo+json`;
+/// - [`Listener::registrations`] reads the notifications of a subscription to context source registrations (clause
+///   5.3.2), and [`Listener::snapshots`] those a snapshot sends (clause 5.3.4).
 ///
 /// The listener answers every path, over HTTP/1.1 and, to a client that starts with it, HTTP/2, as the HTTP binding of
 /// notifications says (clause 6.3.8):
@@ -126,6 +138,34 @@ impl Listener {
     /// the notifications it fills.
     pub fn simplified(self) -> (Serving, Notifications<Notification<Vec<SimplifiedEntity>>>) {
         self.reading(|text| Notification::<Vec<SimplifiedEntity>>::parse(text).map_err(ReceiveError::Notification))
+    }
+
+    /// Reads the notifications of a subscription to entities in the normalized or concise representation `form` whose
+    /// `pick` or `omit` may remove the `id` or the `type` of an entity (NGSI-LD Table 6.4.3.2-1), and returns the
+    /// future serving the socket with the notifications it fills.
+    pub fn projected(self, form: Lossless) -> (Serving, Notifications<ProjectedNotification>) {
+        self.reading(move |text| ProjectedNotification::parse(text, form).map_err(ReceiveError::Notification))
+    }
+
+    /// Reads the notifications of a subscription to entities in the simplified representation whose `pick` or `omit`
+    /// may remove the `id` or the `type` of an entity (NGSI-LD Table 6.4.3.2-1), and returns the future serving the
+    /// socket with the notifications it fills.
+    pub fn projected_simplified(self) -> (Serving, Notifications<Notification<Vec<SimplifiedEntity<Projected>>>>) {
+        self.reading(|text| Notification::<Vec<SimplifiedEntity<Projected>>>::parse(text).map_err(ReceiveError::Notification))
+    }
+
+    /// Reads the notifications of a subscription to entities in the normalized or concise representation `form` whose
+    /// endpoint accepts `application/geo+json`, whose `data` is a `FeatureCollection` (clauses 4.5.16 and 5.3.1), and
+    /// returns the future serving the socket with the notifications it fills.
+    pub fn geo_json(self, form: Lossless) -> (Serving, Notifications<Notification<FeatureCollection<Entity<Output>>>>) {
+        self.reading(move |text| Notification::<FeatureCollection<Entity<Output>>>::parse(text, form).map_err(ReceiveError::Notification))
+    }
+
+    /// Reads the notifications of a subscription to entities in the simplified representation whose endpoint accepts
+    /// `application/geo+json`, whose `data` is a `FeatureCollection` (clauses 4.5.16 and 5.3.1), and returns the future
+    /// serving the socket with the notifications it fills.
+    pub fn geo_json_simplified(self) -> (Serving, Notifications<Notification<FeatureCollection<SimplifiedEntity>>>) {
+        self.reading(|text| Notification::<FeatureCollection<SimplifiedEntity>>::parse(text).map_err(ReceiveError::Notification))
     }
 
     /// Reads the context source notifications of a subscription to context source registrations (clause 5.3.2), and
