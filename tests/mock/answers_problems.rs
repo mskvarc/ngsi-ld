@@ -3,7 +3,12 @@ use crate::{
     fixtures::{ROOT, endpoint, fast_vehicles, refused, returned_vehicle, vehicle_id, vehicles},
 };
 use headers::HeaderMapExt;
-use http::{HeaderValue, StatusCode, header::LINK};
+use http::{
+    HeaderName,
+    HeaderValue,
+    StatusCode,
+    header::{CONTENT_TYPE, LINK, RETRY_AFTER},
+};
 use iri_rs::IriRefBuf;
 use mediatype::MediaTypeBuf;
 use ngsi_ld::{
@@ -72,6 +77,25 @@ fn a_problem_whose_type_table_6_3_2_1_does_not_map_is_answered_with_its_status_m
         // The answer owns its problem, and the comparison keeps the problem scripted.
         assert_eq!(problem_read(details.clone()), (status, details));
     }
+}
+
+#[test]
+fn a_problem_whose_status_member_is_an_error_status_is_answered_with_it_whatever_its_type() {
+    for (error_type, status) in [
+        (ErrorType::InternalError, StatusCode::SERVICE_UNAVAILABLE),
+        (ErrorType::ResourceNotFound, StatusCode::GONE),
+    ] {
+        let details = problem(error_type, Some(status.as_u16()));
+        // The answer owns its problem, and the comparison keeps the problem scripted.
+        assert_eq!(problem_read(details.clone()), (status, details));
+    }
+}
+
+#[test]
+fn a_problem_whose_status_member_is_no_error_status_is_answered_with_the_status_of_its_type() {
+    let details = problem(ErrorType::ResourceNotFound, Some(200));
+    // The answer owns its problem, and the comparison keeps the problem scripted.
+    assert_eq!(problem_read(details.clone()), (StatusCode::NOT_FOUND, details));
 }
 
 #[test]
@@ -224,6 +248,51 @@ fn a_multi_status_answer_carries_no_link() {
     assert_eq!(response.status(), StatusCode::MULTI_STATUS);
     assert!(request.headers().contains_key(LINK));
     assert!(!response.headers().contains_key(LINK));
+}
+
+#[test]
+fn an_unchecked_answer_carries_its_header_fields_after_its_content_type_as_given() {
+    let id = vehicle_id();
+    let delete = DeleteEntity::builder().id(&id).build();
+    let unavailable = UncheckedAnswer::builder()
+        .status(StatusCode::SERVICE_UNAVAILABLE)
+        .media_type("text/plain".parse::<MediaTypeBuf>().unwrap())
+        .header(RETRY_AFTER, HeaderValue::from_static("5"))
+        .header(LINK, HeaderValue::from_static("<https://example.org/a>; rel=\"help\""))
+        .header(LINK, HeaderValue::from_static("<https://example.org/b>; rel=\"help\""))
+        .body("down")
+        .build();
+    let (_, response) = exchanged_on(endpoint(), &delete, Answer::unchecked(unavailable));
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let names: Vec<&str> = response.headers().keys().map(HeaderName::as_str).collect();
+    assert_eq!(names, [CONTENT_TYPE.as_str(), RETRY_AFTER.as_str(), LINK.as_str()]);
+    assert_eq!(response.headers()[RETRY_AFTER], "5");
+    assert_eq!(
+        link_lines(response.headers()),
+        [
+            &HeaderValue::from_static("<https://example.org/a>; rel=\"help\""),
+            &HeaderValue::from_static("<https://example.org/b>; rel=\"help\"")
+        ]
+    );
+    assert_eq!(response.body().as_ref(), b"down");
+}
+
+#[test]
+fn a_relative_next_link_of_an_unchecked_page_is_read_resolved_against_the_request() {
+    let vehicles = vehicles();
+    let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
+    let page = UncheckedAnswer::builder()
+        .status(StatusCode::OK)
+        .media_type("application/json".parse::<MediaTypeBuf>().unwrap())
+        .header(LINK, HeaderValue::from_static("</ngsi-ld/v1/entities?type=Vehicle&offset=2>; rel=\"next\""))
+        .body("[]")
+        .build();
+    let read = answered(&query, Answer::unchecked(page)).unwrap();
+    assert_eq!(read.items().len(), 0);
+    assert_eq!(
+        read.next().map(Url::as_str),
+        Some("http://broker.test/ngsi-ld/v1/entities?type=Vehicle&offset=2")
+    );
 }
 
 #[test]

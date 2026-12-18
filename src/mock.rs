@@ -30,8 +30,8 @@
 //! Features carry an `@context` of their own is refused, as the Features of a `FeatureCollection` carry none (clause
 //! 4.5.16.3). [`Script::respond`] says how each answer carries the `@context`.
 //!
-//! A problem is answered with the status Table 6.3.2-1 gives its type (clause 6.3.3), and an [`UncheckedAnswer`] is an
-//! answer outside the specification.
+//! A problem is answered with its own `status` member, or else with the status Table 6.3.2-1 gives its type (clause
+//! 6.3.3), and an [`UncheckedAnswer`] is an answer outside the specification.
 //! [`Script::verify`] reports the expectations that were not called as often as they asked, and every
 //! request no expectation matched unless the script tolerates them ([`Unmatched`]); [`Script::received`] lists every
 //! request the script answered, as it received it.

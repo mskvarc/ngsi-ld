@@ -30,15 +30,14 @@ const fn error_status(error_type: &ErrorType) -> Option<StatusCode> {
     }
 }
 
-/// The status a problem is answered with: the one Table 6.3.2-1 gives its type, or else its own `status` member when
-/// that is a client or server error status, 400 to 599.
+/// The status a problem is answered with: its own `status` member when that is a client or server error status, 400 to
+/// 599, or else the one Table 6.3.2-1 gives its type.
 fn status(details: &ProblemDetails) -> Option<StatusCode> {
-    details.error_type.as_ref().and_then(error_status).or_else(|| {
-        details
-            .status
-            .and_then(|status| StatusCode::from_u16(status).ok())
-            .filter(|status| status.is_client_error() || status.is_server_error())
-    })
+    details
+        .status
+        .and_then(|status| StatusCode::from_u16(status).ok())
+        .filter(|status| status.is_client_error() || status.is_server_error())
+        .or_else(|| details.error_type.as_ref().and_then(error_status))
 }
 
 /// The answer of `details` with `status`, the response of a problem.
@@ -110,8 +109,20 @@ mod tests {
     }
 
     #[test]
-    fn the_status_of_the_type_wins_over_the_status_member() {
-        assert_eq!(status(&problem(ErrorType::ResourceNotFound, Some(500))), Some(StatusCode::NOT_FOUND));
+    fn an_error_status_member_wins_over_the_status_of_the_type() {
+        assert_eq!(status(&problem(ErrorType::ResourceNotFound, Some(410))), Some(StatusCode::GONE));
+        assert_eq!(status(&problem(ErrorType::InternalError, Some(503))), Some(StatusCode::SERVICE_UNAVAILABLE));
+    }
+
+    #[test]
+    fn a_status_member_outside_the_error_statuses_gives_way_to_the_status_of_the_type() {
+        for member in [200, 302, 600] {
+            assert_eq!(
+                status(&problem(ErrorType::ResourceNotFound, Some(member))),
+                Some(StatusCode::NOT_FOUND),
+                "{member}"
+            );
+        }
     }
 
     #[test]

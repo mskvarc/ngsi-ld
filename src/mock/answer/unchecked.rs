@@ -2,16 +2,18 @@
 
 use crate::mock::answer::encoded::{EncodedAnswer, Unencodable};
 use bytes::Bytes;
-use http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
+use http::{HeaderName, HeaderValue, StatusCode, header::CONTENT_TYPE};
 use mediatype::MediaTypeBuf;
 
-/// An answer given as it is: a status, a media type and a raw body.
+/// An answer given as it is: a status, a media type, header fields and a raw body.
 ///
-/// It holds an answer a conformant broker never gives, such as a body that is not JSON. Nothing is added to it: no
-/// `Link`, and no `Content-Type` without a media type.
+/// It holds an answer a conformant broker never gives, such as a body that is not JSON, or one the typed answers do not
+/// write, such as a `Link` to the next page whose target is relative (IETF RFC 8288 section 3.1), which a client
+/// resolves against the URI of its request. Nothing is added to it: no `Link`, and no `Content-Type` without a media
+/// type.
 ///
 /// ```
-/// use http::{StatusCode, header};
+/// use http::{HeaderValue, StatusCode, header};
 /// use iri_rs::iri;
 /// use mediatype::MediaTypeBuf;
 /// use ngsi_ld::{
@@ -30,6 +32,7 @@ use mediatype::MediaTypeBuf;
 /// let garbled = UncheckedAnswer::builder()
 ///     .status(StatusCode::OK)
 ///     .media_type("text/plain".parse::<MediaTypeBuf>()?)
+///     .header(header::RETRY_AFTER, HeaderValue::from_static("5"))
 ///     .body("x")
 ///     .build();
 /// let script = Script::builder()
@@ -44,6 +47,7 @@ use mediatype::MediaTypeBuf;
 /// let request = delete.to_request(script.endpoint())?;
 /// let response = script.respond(&request);
 /// assert_eq!(response.headers()[header::CONTENT_TYPE], "text/plain");
+/// assert_eq!(response.headers()[header::RETRY_AFTER], "5");
 /// assert!(response.headers().get(header::LINK).is_none());
 /// assert!(
 ///     delete
@@ -54,6 +58,9 @@ use mediatype::MediaTypeBuf;
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, bon::Builder)]
 pub struct UncheckedAnswer {
+    /// The header fields sent after the `Content-Type`, in the order they were added; none by default.
+    #[builder(field)]
+    headers: Vec<(HeaderName, HeaderValue)>,
     /// The status.
     status: StatusCode,
     /// The media type of the `Content-Type`; none sends no `Content-Type`.
@@ -62,6 +69,14 @@ pub struct UncheckedAnswer {
     /// The body; empty by default.
     #[builder(into, default)]
     body: Bytes,
+}
+
+impl<S: unchecked_answer_builder::State> UncheckedAnswerBuilder<S> {
+    /// Adds the header field `name: value`, sent as it is after the `Content-Type` and the fields added before it.
+    pub fn header(mut self, name: HeaderName, value: HeaderValue) -> Self {
+        self.headers.push((name, value));
+        self
+    }
 }
 
 impl UncheckedAnswer {
@@ -77,6 +92,12 @@ impl UncheckedAnswer {
         self.media_type.as_ref()
     }
 
+    /// The header fields sent after the `Content-Type`, in the order they were added.
+    #[must_use]
+    pub fn headers(&self) -> &[(HeaderName, HeaderValue)] {
+        &self.headers
+    }
+
     /// The body.
     #[must_use]
     pub const fn body(&self) -> &Bytes {
@@ -87,12 +108,13 @@ impl UncheckedAnswer {
     pub(crate) fn encode(&self) -> Result<EncodedAnswer, Unencodable> {
         // The answer owns its body; the bytes are shared, so the copy is a reference count.
         let answer = EncodedAnswer::empty(self.status).with_body(self.body.clone());
-        match &self.media_type {
+        let answer = match &self.media_type {
             Some(media_type) => {
                 let line = HeaderValue::from_str(media_type.as_str()).map_err(|_| Unencodable::Header { name: CONTENT_TYPE })?;
-                Ok(answer.with_lines(&CONTENT_TYPE, [&line]))
+                answer.with_lines(&CONTENT_TYPE, [&line])
             }
-            None => Ok(answer),
-        }
+            None => answer,
+        };
+        Ok(self.headers.iter().fold(answer, |answer, (name, value)| answer.with_lines(name, [value])))
     }
 }

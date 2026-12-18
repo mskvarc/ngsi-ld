@@ -134,9 +134,10 @@ impl<T> Answer<T> {
 
     /// Answers with the problem `details` (NGSI-LD clause 6.3.3), as `application/json` and with no `Link`.
     ///
-    /// Its status is the one Table 6.3.2-1 gives the type of the problem, or else the `status` member of `details`
-    /// when that is a client or server error status, 400 to 599; a problem with neither is refused when the script is
-    /// built. The body is `details` as given; an answer to a HEAD request has none.
+    /// Its status is the `status` member of `details` when that is a client or server error status, 400 to 599, as the
+    /// member states the status of the answer that carries it (IETF RFC 9457 section 3.1.2), or else the one Table
+    /// 6.3.2-1 gives the type of the problem; a problem with neither is refused when the script is built. The body is
+    /// `details` as given; an answer to a HEAD request has none.
     #[must_use]
     pub const fn problem(details: ProblemDetails) -> Answer<T> {
         Answer::at_once(Reply::Problem(details))
