@@ -124,7 +124,7 @@ impl FromStr for StoredContextKind {
 /// assert_eq!(metadata.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct ContextMetadata {
     /// `URL`: where the context can be downloaded; for a `Cached` context, the URL the broker downloaded it from.
@@ -146,22 +146,6 @@ pub struct ContextMetadata {
 }
 
 impl ContextMetadata {
-    /// The metadata of the context `local_id` of `kind`, downloadable at `url` and stored at `created_at`, with
-    /// none of the optional members.
-    #[must_use]
-    pub const fn new(url: Url, local_id: ContextId, kind: StoredContextKind, created_at: DateTime) -> ContextMetadata {
-        ContextMetadata {
-            url,
-            local_id,
-            kind,
-            created_at,
-            expires_at: None,
-            last_usage: None,
-            number_of_hits: None,
-            extra_info: None,
-        }
-    }
-
     /// Reads the metadata.
     ///
     /// # Errors

@@ -26,6 +26,10 @@
 //! # Document types
 //!
 //! [`DiscoveryType`].
+//!
+//! # Builders
+//!
+//! The builders of these types are in [`builders`].
 
 pub use crate::model::discovery::{
     attribute::{AttributeDetails, AttributeInfo, AttributeList, EntityTypeAttribute},
@@ -33,6 +37,7 @@ pub use crate::model::discovery::{
 };
 
 mod attribute;
+pub mod builders;
 mod entity_type;
 mod members;
 #[cfg(feature = "linked-data")]

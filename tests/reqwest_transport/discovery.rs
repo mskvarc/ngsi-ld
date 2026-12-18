@@ -157,12 +157,12 @@ async fn the_details_of_stored_contexts_are_read_and_a_member_outside_their_tabl
     let created_at = "2024-05-01T10:00:00Z".parse().unwrap();
     assert_eq!(
         listed,
-        [ContextMetadata::new(
-            Url::parse(&url).unwrap(),
-            C.parse().unwrap(),
-            StoredContextKind::Hosted,
-            created_at
-        )]
+        [ContextMetadata::builder()
+            .url(Url::parse(&url).unwrap())
+            .local_id(C.parse().unwrap())
+            .kind(StoredContextKind::Hosted)
+            .created_at(created_at)
+            .build()]
     );
     let cached_details = client.contexts().serve_details(&id).send().await.unwrap();
     assert_eq!((cached_details.kind, cached_details.number_of_hits), (StoredContextKind::Cached, Some(3)));

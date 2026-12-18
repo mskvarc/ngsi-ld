@@ -123,11 +123,11 @@ fn every_http_token_is_an_alias() {
 
 #[test]
 fn a_built_identity_renders_in_canonical_order() {
-    let identity = ContextSourceIdentity::new(
-        "urn:ngsi-ld:ContextSource:cs1".parse::<ContextSourceId>().unwrap(),
-        "broker-1".parse().unwrap(),
-        "P1DT2H".parse().unwrap(),
-        "2024-05-01T10:00:00Z".parse().unwrap(),
-    );
+    let identity = ContextSourceIdentity::builder()
+        .id("urn:ngsi-ld:ContextSource:cs1".parse::<ContextSourceId>().unwrap())
+        .alias("broker-1".parse().unwrap())
+        .uptime("P1DT2H".parse().unwrap())
+        .time_at("2024-05-01T10:00:00Z".parse().unwrap())
+        .build();
     assert_eq!(identity.render().to_string(), WITHOUT_EXTRAS);
 }

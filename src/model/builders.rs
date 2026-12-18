@@ -1,6 +1,7 @@
 //! The builders of the types of [`model`](crate::model).
 //!
-//! [`AttributeDeletedBuilder`], [`AttributeMembersBuilder`], [`EntityBuilder`], [`EntityFragmentBuilder`], [`EntityFragmentForEntityBuilder`],
+//! [`AttributeDeletedBuilder`], [`AttributeMembersBuilder`], [`ContextMetadataBuilder`],
+//! [`ContextSourceIdentityBuilder`], [`EntityBuilder`], [`EntityFragmentBuilder`], [`EntityFragmentForEntityBuilder`],
 //! [`EntityOutputBuilder`], [`GeoPropertyBuilder`], [`GeoPropertyDeletedBuilder`], [`GeoPropertyOutputBuilder`],
 //! [`JsonPropertyBuilder`], [`JsonPropertyDeletedBuilder`], [`JsonPropertyOutputBuilder`], [`LanguagePropertyBuilder`],
 //! [`LanguagePropertyDeletedBuilder`], [`LanguagePropertyOutputBuilder`], [`ListPropertyBuilder`],
@@ -52,4 +53,6 @@ pub use crate::model::{
     fragment::{EntityFragmentBuilder, EntityFragmentForEntityBuilder},
     problem::ProblemDetailsBuilder,
     simplified::fragment::SimplifiedFragmentBuilder,
+    source_identity::ContextSourceIdentityBuilder,
+    stored_context::ContextMetadataBuilder,
 };

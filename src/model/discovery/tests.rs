@@ -263,14 +263,17 @@ fn a_member_written_twice_is_refused() {
 }
 
 #[test]
-fn documents_built_by_their_constructors_render_in_canonical_order() {
-    let list = EntityTypeList::new(
-        iri!("urn:ngsi-ld:EntityTypeList:1").into(),
-        names(&["Vehicle", "https://example.org/OffStreetParking"]),
-    );
+fn documents_built_by_their_builders_render_in_canonical_order() {
+    let list = EntityTypeList::builder()
+        .id(iri!("urn:ngsi-ld:EntityTypeList:1"))
+        .type_list(names(&["Vehicle", "https://example.org/OffStreetParking"]))
+        .build();
     assert_eq!(list.render().to_string(), TYPE_LIST);
-    let mut speed = AttributeInfo::new(iri!("https://example.org/speed").into(), "speed".parse().unwrap());
-    speed.attribute_count = Some(3);
+    let speed = AttributeInfo::builder()
+        .id(iri!("https://example.org/speed"))
+        .attribute_name("speed".parse().unwrap())
+        .attribute_count(3)
+        .build();
     assert_eq!(
         speed.render().to_string(),
         r#"{"id":"https://example.org/speed","type":"Attribute","attributeName":"speed","attributeCount":3}"#

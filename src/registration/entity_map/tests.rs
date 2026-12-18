@@ -175,7 +175,10 @@ fn a_key_or_member_written_twice_is_refused() {
 
 #[test]
 fn a_built_map_renders_both_maps_even_when_empty() {
-    let mut map = EntityMap::new(iri!("urn:ngsi-ld:EntityMap:1").into(), "2030-01-01T00:00:00Z".parse().unwrap());
+    let mut map = EntityMap::builder()
+        .id(iri!("urn:ngsi-ld:EntityMap:1"))
+        .expires_at("2030-01-01T00:00:00Z".parse().unwrap())
+        .build();
     assert_eq!(
         map.render().to_string(),
         r#"{"id":"urn:ngsi-ld:EntityMap:1","type":"EntityMap","expiresAt":"2030-01-01T00:00:00Z","entityMap":{},"linkedMaps":{}}"#

@@ -110,10 +110,11 @@ pub struct ContextSourceAlias(String);
 /// assert_eq!(identity.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct ContextSourceIdentity {
     /// `id`: the context source.
+    #[builder(into)]
     pub id: ContextSourceId,
     /// `contextSourceAlias`: the alias used to detect loops.
     pub alias: ContextSourceAlias,
@@ -129,20 +130,6 @@ pub struct ContextSourceIdentity {
 }
 
 impl ContextSourceIdentity {
-    /// The identity of the context source `id`, known as `alias`, available for `uptime` at `time_at`, with no
-    /// extras and no `@context`.
-    #[must_use]
-    pub const fn new(id: ContextSourceId, alias: ContextSourceAlias, uptime: Duration, time_at: DateTime) -> ContextSourceIdentity {
-        ContextSourceIdentity {
-            id,
-            alias,
-            uptime,
-            time_at,
-            extras: None,
-            context: None,
-        }
-    }
-
     /// Reads the identity.
     ///
     /// # Errors

@@ -11,7 +11,7 @@ use ngsi_ld::{
         Page,
         operation::{QueryEntities, RetrieveSourceIdentity},
     },
-    model::{ContextSourceId, ContextSourceIdentity, DateTime, Entity, Lossless, Representation, UrlDraft},
+    model::{ContextSourceIdentity, DateTime, Entity, Lossless, Representation, UrlDraft},
     query::SelectorType,
     registration::{CSourceRegistration, RegistrationInfo},
     scripted::{Answer, Calls, Expectation, Script, Server},
@@ -54,12 +54,12 @@ async fn main() -> anyhow::Result<()> {
     client.entities().create(&on_the_road).send().await?;
     println!("the broker holds {}", on_the_road.id);
 
-    let identity = ContextSourceIdentity::new(
-        ContextSourceId::from(iri!("urn:ngsi-ld:ContextSource:depot")),
-        "depot".parse()?,
-        "PT0S".parse()?,
-        DateTime::now(),
-    );
+    let identity = ContextSourceIdentity::builder()
+        .id(iri!("urn:ngsi-ld:ContextSource:depot"))
+        .alias("depot".parse()?)
+        .uptime("PT0S".parse()?)
+        .time_at(DateTime::now())
+        .build();
     let depot = Page::builder()
         .items([
             Entity::output_builder()

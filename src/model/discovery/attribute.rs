@@ -37,28 +37,20 @@ use jstrict::{Object, Value as Json, object::Entry};
 /// assert_eq!(list.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct AttributeList {
     /// `id`: a URI identifying the list.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeList`: the attribute names, short where the request's context defines them.
+    #[builder(default, with = |items: impl IntoIterator<Item = AttributeName>| items.into_iter().collect())]
     pub attribute_list: Vec<AttributeName>,
     /// The document's `@context`, when it carries one.
     pub context: Option<Context>,
 }
 
 impl AttributeList {
-    /// The list `id` of `attribute_list`, without an `@context`.
-    #[must_use]
-    pub const fn new(id: Uri, attribute_list: Vec<AttributeName>) -> AttributeList {
-        AttributeList {
-            id,
-            attribute_list,
-            context: None,
-        }
-    }
-
     /// Reads the list.
     ///
     /// # Errors
@@ -112,34 +104,28 @@ impl AttributeList {
 /// use iri_rs::iri;
 /// use ngsi_ld::model::{AttributeKind, discovery::EntityTypeAttribute};
 ///
-/// let mut speed =
-///     EntityTypeAttribute::new(iri!("https://example.org/speed").into(), "speed".parse()?);
-/// speed.attribute_types = Some(vec![AttributeKind::Property]);
+/// let speed = EntityTypeAttribute::builder()
+///     .id(iri!("https://example.org/speed"))
+///     .attribute_name("speed".parse()?)
+///     .attribute_types([AttributeKind::Property])
+///     .build();
 /// assert_eq!(speed.attribute_name.as_ref(), "speed");
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct EntityTypeAttribute {
     /// `id`: the Fully Qualified Name of the attribute.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeName`: the name of the attribute, short where the request's context defines it.
     pub attribute_name: AttributeName,
     /// `attributeTypes`: the kinds of the attribute's instances; `None` when the member is absent.
+    #[builder(with = |items: impl IntoIterator<Item = AttributeKind>| items.into_iter().collect())]
     pub attribute_types: Option<Vec<AttributeKind>>,
 }
 
 impl EntityTypeAttribute {
-    /// The attribute `id`, named `attribute_name`, with no `attributeTypes`.
-    #[must_use]
-    pub const fn new(id: Uri, attribute_name: AttributeName) -> EntityTypeAttribute {
-        EntityTypeAttribute {
-            id,
-            attribute_name,
-            attribute_types: None,
-        }
-    }
-
     /// Reads an element of `attributeDetails`.
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError> {
         let members = AttributeMembers::read(json, AttributeShape::EntityTypeElement)?;
@@ -173,31 +159,22 @@ impl EntityTypeAttribute {
 /// assert_eq!(speed.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct AttributeDetails {
     /// `id`: the Fully Qualified Name of the attribute.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeName`: the name of the attribute, short where the request's context defines it.
     pub attribute_name: AttributeName,
     /// `typeNames`: the entity types whose instances have the attribute; `None` when the member is absent.
+    #[builder(with = |items: impl IntoIterator<Item = EntityTypeName>| items.into_iter().collect())]
     pub type_names: Option<Vec<EntityTypeName>>,
     /// The document's `@context`, when it carries one.
     pub context: Option<Context>,
 }
 
 impl AttributeDetails {
-    /// The attribute `id`, named `attribute_name`, with no `typeNames` and no `@context`.
-    #[must_use]
-    pub const fn new(id: Uri, attribute_name: AttributeName) -> AttributeDetails {
-        AttributeDetails {
-            id,
-            attribute_name,
-            type_names: None,
-            context: None,
-        }
-    }
-
     /// Reads the document.
     ///
     /// # Errors
@@ -250,37 +227,27 @@ impl AttributeDetails {
 /// assert_eq!(speed.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct AttributeInfo {
     /// `id`: the Fully Qualified Name of the attribute.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeName`: the name of the attribute, short where the request's context defines it.
     pub attribute_name: AttributeName,
     /// `attributeCount`: how many instances of the attribute there are.
     pub attribute_count: Option<u64>,
     /// `attributeTypes`: the kinds of the attribute's instances.
+    #[builder(with = |items: impl IntoIterator<Item = AttributeKind>| items.into_iter().collect())]
     pub attribute_types: Option<Vec<AttributeKind>>,
     /// `typeNames`: the entity types whose instances have the attribute.
+    #[builder(with = |items: impl IntoIterator<Item = EntityTypeName>| items.into_iter().collect())]
     pub type_names: Option<Vec<EntityTypeName>>,
     /// The document's `@context`, when it carries one.
     pub context: Option<Context>,
 }
 
 impl AttributeInfo {
-    /// The attribute `id`, named `attribute_name`, with none of the optional members.
-    #[must_use]
-    pub const fn new(id: Uri, attribute_name: AttributeName) -> AttributeInfo {
-        AttributeInfo {
-            id,
-            attribute_name,
-            attribute_count: None,
-            attribute_types: None,
-            type_names: None,
-            context: None,
-        }
-    }
-
     /// Reads the document.
     ///
     /// # Errors

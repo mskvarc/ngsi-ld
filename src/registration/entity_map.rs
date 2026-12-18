@@ -121,34 +121,25 @@ impl EntitySource {
 /// assert_eq!(map.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct EntityMap {
     /// `id`.
+    #[builder(into)]
     pub id: EntityMapId,
     /// `expiresAt`: when the map can no longer be used.
     pub expires_at: DateTime,
     /// `entityMap`: each entity the map holds, with the sources that returned data for it, in the order written.
+    #[builder(default, with = |entries: impl IntoIterator<Item = (EntityId, Vec<EntitySource>)>| entries.into_iter().collect())]
     pub entity_map: IndexMap<EntityId, Vec<EntitySource>>,
     /// `linkedMaps`: for each registration the query was forwarded to, the entity map its context source used.
+    #[builder(default, with = |entries: impl IntoIterator<Item = (RegistrationId, EntityMapId)>| entries.into_iter().collect())]
     pub linked_maps: IndexMap<RegistrationId, EntityMapId>,
     /// The `@context` the document carried (clause 4.5.25).
     pub context: Option<Context>,
 }
 
 impl EntityMap {
-    /// The map `id`, expiring at `expires_at`, holding no entity and linking no map.
-    #[must_use]
-    pub fn new(id: EntityMapId, expires_at: DateTime) -> EntityMap {
-        EntityMap {
-            id,
-            expires_at,
-            entity_map: IndexMap::new(),
-            linked_maps: IndexMap::new(),
-            context: None,
-        }
-    }
-
     /// Reads the map.
     ///
     /// # Errors

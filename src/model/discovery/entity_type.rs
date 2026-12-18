@@ -37,24 +37,20 @@ use jstrict::{Value as Json, object::Entry};
 /// assert_eq!(list.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct EntityTypeList {
     /// `id`: a URI identifying the list.
+    #[builder(into)]
     pub id: Uri,
     /// `typeList`: the entity type names, short where the request's context defines them.
+    #[builder(default, with = |items: impl IntoIterator<Item = EntityTypeName>| items.into_iter().collect())]
     pub type_list: Vec<EntityTypeName>,
     /// The document's `@context`, when it carries one.
     pub context: Option<Context>,
 }
 
 impl EntityTypeList {
-    /// The list `id` of `type_list`, without an `@context`.
-    #[must_use]
-    pub const fn new(id: Uri, type_list: Vec<EntityTypeName>) -> EntityTypeList {
-        EntityTypeList { id, type_list, context: None }
-    }
-
     /// Reads the list.
     ///
     /// # Errors
@@ -117,12 +113,14 @@ impl EntityTypeList {
 /// assert_eq!(vehicle.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct EntityTypeDetails {
     /// `id`: the Fully Qualified Name of the entity type.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeNames`: the names of the attributes instances of the type have.
+    #[builder(default, with = |items: impl IntoIterator<Item = AttributeName>| items.into_iter().collect())]
     pub attribute_names: Vec<AttributeName>,
     /// `typeName`: the name of the type, short where the request's context defines it.
     pub type_name: EntityTypeName,
@@ -131,17 +129,6 @@ pub struct EntityTypeDetails {
 }
 
 impl EntityTypeDetails {
-    /// The type `id`, named `type_name`, whose instances have `attribute_names`, without an `@context`.
-    #[must_use]
-    pub const fn new(id: Uri, type_name: EntityTypeName, attribute_names: Vec<AttributeName>) -> EntityTypeDetails {
-        EntityTypeDetails {
-            id,
-            attribute_names,
-            type_name,
-            context: None,
-        }
-    }
-
     /// Reads the document.
     ///
     /// # Errors
@@ -220,12 +207,14 @@ impl EntityTypeDetails {
 /// assert_eq!(vehicle.render().to_string(), text);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 #[non_exhaustive]
 pub struct EntityTypeInfo {
     /// `id`: the Fully Qualified Name of the entity type.
+    #[builder(into)]
     pub id: Uri,
     /// `attributeDetails`: the attributes instances of the type have, with their kinds.
+    #[builder(default, with = |items: impl IntoIterator<Item = EntityTypeAttribute>| items.into_iter().collect())]
     pub attribute_details: Vec<EntityTypeAttribute>,
     /// `entityCount`: how many instances of the type there are.
     pub entity_count: u64,
@@ -236,19 +225,6 @@ pub struct EntityTypeInfo {
 }
 
 impl EntityTypeInfo {
-    /// The type `id`, named `type_name`, with `entity_count` instances whose attributes are `attribute_details`,
-    /// without an `@context`.
-    #[must_use]
-    pub const fn new(id: Uri, type_name: EntityTypeName, entity_count: u64, attribute_details: Vec<EntityTypeAttribute>) -> EntityTypeInfo {
-        EntityTypeInfo {
-            id,
-            attribute_details,
-            entity_count,
-            type_name,
-            context: None,
-        }
-    }
-
     /// Reads the document.
     ///
     /// # Errors
