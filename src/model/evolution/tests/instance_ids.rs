@@ -71,3 +71,16 @@ fn joining_two_large_answers_keeps_each_identified_instance_once() {
             .all(|(number, instance)| instance.meta().output.instance_id.as_ref() == Some(&instance_id(number)))
     );
 }
+
+#[test]
+fn temporal_attributes_iterate_in_document_order_from_either_end() {
+    let brand: AttributeName = "brandName".parse().unwrap();
+    let mut attributes = TemporalAttributes::<Input>::new();
+    attributes.insert(speed(), value(1)).unwrap();
+    attributes.insert(brand.clone(), value(2)).unwrap();
+    attributes.insert(speed(), value(3)).unwrap();
+    let forwards: Vec<(&AttributeName, usize)> = attributes.iter().map(|(name, evolution)| (name, evolution.len())).collect();
+    assert_eq!(forwards, [(&speed(), 2), (&brand, 1)]);
+    assert_eq!(attributes.iter().len(), 2);
+    assert_eq!(attributes.iter().next_back().map(|(name, _)| name), Some(&brand));
+}

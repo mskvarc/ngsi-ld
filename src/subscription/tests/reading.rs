@@ -10,6 +10,7 @@ use crate::{
         EntitySubscription,
         NotificationStatus,
         NotificationTrigger,
+        NotificationTriggers,
         NotificationTriggersError,
         Problem,
         ReadErrorKind,
@@ -178,6 +179,21 @@ fn each_accepted_media_type_round_trips() {
         read_error::<Input>(plain).kind,
         ReadErrorKind::Member(MemberError::InvalidToken { member: "accept", .. })
     ));
+}
+
+#[test]
+fn triggers_iterate_in_the_order_of_the_table_from_either_end() {
+    let triggers = NotificationTriggers::try_from_iter([NotificationTrigger::EntityDeleted, NotificationTrigger::EntityCreated]).unwrap();
+    assert_eq!(triggers.iter().len(), 2);
+    assert_eq!(
+        triggers.iter().collect::<Vec<_>>(),
+        [NotificationTrigger::EntityCreated, NotificationTrigger::EntityDeleted]
+    );
+    assert_eq!(
+        triggers.iter().rev().collect::<Vec<_>>(),
+        [NotificationTrigger::EntityDeleted, NotificationTrigger::EntityCreated]
+    );
+    assert_eq!((&triggers).into_iter().next(), Some(NotificationTrigger::EntityCreated));
 }
 
 #[test]

@@ -385,9 +385,14 @@ impl RegistrationFragment {
     }
 
     /// Returns the changes to the Context Source Properties (clause 4.9), in order.
+    pub fn properties(&self) -> impl ExactSizeIterator<Item = (&ContextSourcePropertyName, MemberChange<&Value>)> + DoubleEndedIterator {
+        self.properties.iter().map(|(name, change)| (name, change.as_ref()))
+    }
+
+    /// Returns the change to the Context Source Property `name`, if the fragment makes one.
     #[must_use]
-    pub const fn properties(&self) -> &IndexMap<ContextSourcePropertyName, MemberChange<Value>> {
-        &self.properties
+    pub fn property(&self, name: &ContextSourcePropertyName) -> Option<MemberChange<&Value>> {
+        self.properties.get(name).map(MemberChange::as_ref)
     }
 
     /// Returns whether the fragment writes `type`.

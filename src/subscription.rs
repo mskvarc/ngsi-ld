@@ -58,7 +58,7 @@
 //! [`RegistrationSubscription`], [`EntitySubscriptionMembers`], [`EntitySubscriptionChanges`],
 //! [`RegistrationSubscriptionMembers`], [`RegistrationSubscriptionChanges`], [`SubscriptionDirection`],
 //! [`SubscriptionOutputMembers`], [`SubscriptionStatus`], [`Activation`], [`NotificationTriggers`],
-//! [`NotificationTrigger`], [`NotificationTriggerIter`], [`NotificationTriggersError`].
+//! [`NotificationTrigger`], [`NotificationTriggerIter`], [`NotificationTriggersIter`], [`NotificationTriggersError`].
 //!
 //! # Notification parameters
 //!
@@ -104,7 +104,7 @@ pub use crate::subscription::{
     notification_params::{ChangeReporting, NotificationParams, NotificationStatus, SystemAttributeReporting},
     read_error::ReadErrorKind,
     status::{Activation, SubscriptionStatus},
-    trigger::{NotificationTrigger, NotificationTriggerIter, NotificationTriggers, NotificationTriggersError},
+    trigger::{NotificationTrigger, NotificationTriggerIter, NotificationTriggers, NotificationTriggersError, NotificationTriggersIter},
 };
 use crate::{
     model::{

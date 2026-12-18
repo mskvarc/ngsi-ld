@@ -23,7 +23,7 @@ fn name(text: &str) -> ContextSourcePropertyName {
 
 /// The names of the properties of a registration, in order.
 fn names<D: RegistrationDirection>(registration: &CSourceRegistration<D>) -> Vec<&str> {
-    registration.properties().keys().map(AsRef::as_ref).collect()
+    registration.properties().map(|(name, _)| name.as_ref()).collect()
 }
 
 #[test]
@@ -32,10 +32,10 @@ fn properties_are_read_in_order_with_any_value_and_round_trip() {
         registration_text(r#""csourceProperty1":"aValue","csourceProperty2":42,"jsonldContext":{"speed":"https://example.org/speed"},"ex:flags":[true,false]"#);
     let registration = round_trip::<Input>(&text);
     assert_eq!(names(&registration), ["csourceProperty1", "csourceProperty2", "jsonldContext", "ex:flags"]);
-    assert_eq!(registration.properties().get(&name("csourceProperty1")), Some(&Value::from("aValue")));
-    assert_eq!(registration.properties().get(&name("csourceProperty2")), Some(&Value::from(42)));
+    assert_eq!(registration.property(&name("csourceProperty1")), Some(&Value::from("aValue")));
+    assert_eq!(registration.property(&name("csourceProperty2")), Some(&Value::from(42)));
     assert_eq!(
-        registration.properties().get(&name("jsonldContext")).map(ToString::to_string).as_deref(),
+        registration.property(&name("jsonldContext")).map(ToString::to_string).as_deref(),
         Some(r#"{"speed":"https://example.org/speed"}"#)
     );
 }
@@ -177,7 +177,7 @@ fn a_fragment_sets_and_deletes_properties_after_its_members() {
         fragment.render().to_string(),
         r#"{"type":"ContextSourceRegistration","description":"Vehicles","csourceProperty1":"anotherValue","csourceProperty2":"urn:ngsi-ld:null"}"#
     );
-    assert_eq!(fragment.properties().get(&name("csourceProperty2")), Some(&MemberChange::Delete));
+    assert_eq!(fragment.property(&name("csourceProperty2")), Some(MemberChange::Delete));
     assert_eq!(
         problems(
             RegistrationFragment::builder()

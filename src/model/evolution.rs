@@ -9,7 +9,7 @@
 //!
 //! # Normalized and concise
 //!
-//! [`TemporalEntity`], [`TemporalAttributes`], [`Evolution`], [`TemporalAttributeName`],
+//! [`TemporalEntity`], [`TemporalAttributes`], [`TemporalAttributesIter`], [`Evolution`], [`TemporalAttributeName`],
 //! [`TemporalAttributeNameDraft`], [`ScopeInstance`], [`ScopeValue`], [`InstanceSpelling`], [`DeletedInstance`],
 //! [`TemporalInstanceMembers`].
 //!
@@ -29,7 +29,7 @@
 pub use crate::model::evolution::{
     aggregated::{AggregatedAttribute, AggregatedKind, AggregatedTemporalEntity, AggregatedValue, AggregationMethod, AggregationMethodIter, NotAggregatable},
     attribute_name::{TemporalAttributeName, TemporalAttributeNameDraft},
-    attributes::{Evolution, TemporalAttributes},
+    attributes::{Evolution, TemporalAttributes, TemporalAttributesIter},
     deleted_instance::DeletedInstance,
     instance_members::TemporalInstanceMembers,
     scope::{ScopeInstance, ScopeValue},

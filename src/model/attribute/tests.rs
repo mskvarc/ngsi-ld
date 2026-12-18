@@ -1,10 +1,12 @@
 //! Every rejection the attribute builders promise.
 
 use crate::model::{
+    AttributeName,
     AttributesError,
     BuildError,
     BuildProblem,
     DatasetId,
+    Entity,
     EntityId,
     GeoProperty,
     InstancesError,
@@ -13,7 +15,9 @@ use crate::model::{
     LanguageProperty,
     ListProperty,
     ListRelationship,
+    Lossless,
     NullMember,
+    Output,
     ProblemKind,
     Property,
     RawJson,
@@ -171,4 +175,20 @@ fn a_value_validated_by_hand_converts_its_error_into_a_build_error() {
             ..
         }]
     ));
+}
+
+#[test]
+fn attributes_iterate_in_document_order_from_either_end_and_by_value() {
+    let entity = Entity::<Output>::parse(
+        r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":{"type":"Property","value":80},"brandName":{"type":"Property","value":"Mercedes"},"isParked":{"type":"Relationship","object":"urn:ngsi-ld:OffStreetParking:Downtown1"}}"#,
+        Lossless::Normalized,
+    )
+    .unwrap();
+    let forwards: Vec<&str> = entity.attributes.iter().map(|(name, _)| name.as_ref()).collect();
+    assert_eq!(forwards, ["speed", "brandName", "isParked"]);
+    assert_eq!(entity.attributes.iter().len(), 3);
+    let backwards: Vec<&str> = entity.attributes.iter().rev().map(|(name, _)| name.as_ref()).collect();
+    assert_eq!(backwards, ["isParked", "brandName", "speed"]);
+    let owned: Vec<AttributeName> = entity.attributes.into_iter().map(|(name, _)| name).collect();
+    assert_eq!(owned.iter().map(AsRef::as_ref).collect::<Vec<&str>>(), ["speed", "brandName", "isParked"]);
 }

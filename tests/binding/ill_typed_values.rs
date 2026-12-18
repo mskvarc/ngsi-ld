@@ -73,7 +73,7 @@ fn assert_vehicle_holds_the_value_objects(vehicle: &Entity<Output>) {
 fn assert_registration_holds_the_value_objects(registration: &CSourceRegistration<Output>) {
     for (name, written) in MEMBERS {
         let name: ContextSourcePropertyName = name.parse().unwrap();
-        assert_written(registration.properties().get(&name).unwrap(), written);
+        assert_written(registration.property(&name).unwrap(), written);
     }
 }
 

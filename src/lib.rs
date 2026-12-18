@@ -115,6 +115,8 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 #[macro_use]
+mod delegated_iterator;
+#[macro_use]
 mod flag_choice;
 #[cfg(any(feature = "scripted-server", feature = "notification-receiver"))]
 mod listener;

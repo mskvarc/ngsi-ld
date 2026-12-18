@@ -221,8 +221,8 @@ impl<D: EntityDirection> TemporalAttributes<D> {
 
     /// Iterates over the attributes in document order.
     #[must_use]
-    pub fn iter(&self) -> Iter<'_, AttributeName, Evolution<D>> {
-        self.0.iter()
+    pub fn iter(&self) -> TemporalAttributesIter<'_, D> {
+        TemporalAttributesIter(self.0.iter())
     }
 
     /// Returns the attribute names in document order.
@@ -432,10 +432,16 @@ const fn output_instance_id(instance: &Attribute<Output>) -> Option<&InstanceId>
 }
 
 impl<'a, D: EntityDirection> IntoIterator for &'a TemporalAttributes<D> {
-    type IntoIter = Iter<'a, AttributeName, Evolution<D>>;
+    type IntoIter = TemporalAttributesIter<'a, D>;
     type Item = (&'a AttributeName, &'a Evolution<D>);
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.iter()
+        self.iter()
     }
 }
+
+/// An iterator over the attributes of [`TemporalAttributes`], by reference, in document order.
+#[derive(Debug, Clone)]
+pub struct TemporalAttributesIter<'a, D: EntityDirection>(Iter<'a, AttributeName, Evolution<D>>);
+
+delegated_iterator!(['a, D: EntityDirection] TemporalAttributesIter<'a, D> => (&'a AttributeName, &'a Evolution<D>));

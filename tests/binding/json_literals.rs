@@ -229,7 +229,7 @@ fn a_json_literal_reads_as_a_temporal_value_an_aggregated_value_and_a_context_so
         registration.render().to_string()
     });
     let note: ContextSourcePropertyName = "note".parse().unwrap();
-    assert_eq!(read.properties().get(&note), Some(&held()));
+    assert_eq!(read.property(&note), Some(&held()));
 }
 
 /// The member `json` holds a literal written bare, and clause 5.5.4 states its rule on the JSON as written, so the Null

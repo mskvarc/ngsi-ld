@@ -44,7 +44,8 @@
 //! [`GeoPropertyOutputMembers`], [`GeoValue`], [`LanguageProperty`], [`LanguagePropertyOutputMembers`],
 //! [`VocabProperty`], [`VocabPropertyOutputMembers`], [`JsonProperty`], [`JsonPropertyOutputMembers`],
 //! [`ListProperty`], [`ListPropertyOutputMembers`], [`ListRelationship`], [`ListRelationshipOutputMembers`],
-//! [`AttributeMeta`], [`Proof`], [`Attributes`], [`AttributesError`], [`Instances`], [`InstanceKey`],
+//! [`AttributeMeta`], [`Proof`], [`Attributes`], [`AttributesIter`], [`AttributesIntoIter`], [`AttributesError`],
+//! [`Instances`], [`InstanceKey`],
 //! [`InstancesError`], [`AttributeFragment`], [`AttributeMembers`], [`PatchMember`], [`PatchMemberIter`],
 //! [`MemberOfOtherKind`], [`NullMember`].
 //!
@@ -111,7 +112,7 @@ pub use crate::model::{
         AttributeKind,
         AttributeKindIter,
         AttributeSlot,
-        attributes::{Attributes, AttributesError},
+        attributes::{Attributes, AttributesError, AttributesIntoIter, AttributesIter},
         document::AttributeDocument,
         fragment::{AttributeFragment, AttributeMembers},
         geo_property::{GeoProperty, GeoPropertyOutputMembers, GeoValue},

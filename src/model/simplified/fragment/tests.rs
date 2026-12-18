@@ -29,6 +29,10 @@ fn rendered(fragment: &SimplifiedFragment) -> String {
 fn a_value_is_written_bare_as_the_default_instance() {
     let fragment = SimplifiedFragment::builder().value("speed", 55).value("brandName", "Mercedes").build().unwrap();
     assert_eq!(rendered(&fragment), r#"{"speed":55,"brandName":"Mercedes"}"#);
+    let names: Vec<&str> = fragment.attributes().rev().map(|(name, _)| name.as_ref()).collect();
+    assert_eq!(names, ["brandName", "speed"]);
+    assert!(fragment.attribute(&"speed".parse().unwrap()).is_some());
+    assert!(fragment.attribute(&"color".parse().unwrap()).is_none());
 }
 
 #[test]

@@ -296,6 +296,6 @@ async fn a_registration_sends_and_reads_its_context_source_properties() {
     let created = client.registrations().register(&registration).send().await.unwrap();
     let id = created.id().unwrap();
     let retrieved = client.registrations().retrieve(&id).send().await.unwrap();
-    let properties: Vec<(&str, String)> = retrieved.properties().iter().map(|(name, value)| (name.as_ref(), value.to_string())).collect();
+    let properties: Vec<(&str, String)> = retrieved.properties().map(|(name, value)| (name.as_ref(), value.to_string())).collect();
     assert_eq!(properties, [("csourceProperty1", r#""aValue""#.to_owned())]);
 }

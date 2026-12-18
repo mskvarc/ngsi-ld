@@ -274,7 +274,7 @@ fn a_context_source_property_of_a_registration_reads_as_a_value() {
         CSourceRegistration::<Output>::parse,
         |registration| registration.render().to_string(),
     );
-    let property = |name: &str| read.properties().get(&name.parse::<ContextSourcePropertyName>().unwrap()).unwrap();
+    let property = |name: &str| read.property(&name.parse::<ContextSourcePropertyName>().unwrap()).unwrap();
     assert_eq!(property("note"), &Value::from("x"));
     assert_eq!(property("label"), &Value::from(TaggedString::new("y", tag("de"))));
 }

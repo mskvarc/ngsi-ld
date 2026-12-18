@@ -107,16 +107,23 @@ impl NotificationTriggers {
     }
 
     /// Iterates over the triggers in the order Table 5.2.12-1 lists them.
-    pub fn iter(&self) -> impl Iterator<Item = NotificationTrigger> + '_ {
-        self.into_iter()
+    #[must_use]
+    pub fn iter(&self) -> NotificationTriggersIter<'_> {
+        NotificationTriggersIter(self.0.iter().copied())
     }
 }
 
 impl<'a> IntoIterator for &'a NotificationTriggers {
-    type IntoIter = Copied<btree_set::Iter<'a, NotificationTrigger>>;
+    type IntoIter = NotificationTriggersIter<'a>;
     type Item = NotificationTrigger;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.iter().copied()
+        self.iter()
     }
 }
+
+/// An iterator over the triggers of [`NotificationTriggers`], in the order Table 5.2.12-1 lists them.
+#[derive(Debug, Clone)]
+pub struct NotificationTriggersIter<'a>(Copied<btree_set::Iter<'a, NotificationTrigger>>);
+
+delegated_iterator!(['a] NotificationTriggersIter<'a> => NotificationTrigger);

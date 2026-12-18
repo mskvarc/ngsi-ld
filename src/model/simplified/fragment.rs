@@ -334,9 +334,14 @@ impl SimplifiedFragment {
     }
 
     /// The attribute changes, in document order.
+    pub fn attributes(&self) -> impl ExactSizeIterator<Item = (&AttributeName, &SimplifiedAttributeChange)> + DoubleEndedIterator {
+        self.attributes.iter()
+    }
+
+    /// The change to the attribute `name`, if the fragment makes one.
     #[must_use]
-    pub const fn attributes(&self) -> &IndexMap<AttributeName, SimplifiedAttributeChange> {
-        &self.attributes
+    pub fn attribute(&self, name: &AttributeName) -> Option<&SimplifiedAttributeChange> {
+        self.attributes.get(name)
     }
 
     /// Writes the fragment in simplified representation (clause 4.5.4): `id`, `type` and `scope` when set, then the

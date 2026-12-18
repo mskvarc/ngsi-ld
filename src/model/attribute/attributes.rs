@@ -210,8 +210,8 @@ impl<D: Direction> Attributes<D> {
 
     /// Iterates over the attributes in document order.
     #[must_use]
-    pub fn iter(&self) -> Iter<'_, AttributeName, Instances<D::Slot>> {
-        self.0.iter()
+    pub fn iter(&self) -> AttributesIter<'_, D> {
+        AttributesIter(self.0.iter())
     }
 
     /// Returns the attribute names in document order.
@@ -277,20 +277,32 @@ impl<D: MapDirection> MapNames for Attributes<D> {
 }
 
 impl<'a, D: Direction> IntoIterator for &'a Attributes<D> {
-    type IntoIter = Iter<'a, AttributeName, Instances<D::Slot>>;
+    type IntoIter = AttributesIter<'a, D>;
     type Item = (&'a AttributeName, &'a Instances<D::Slot>);
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.iter()
+        self.iter()
     }
 }
 
 // The map is taken out first: a type with a `Drop` implementation cannot be moved out of.
 impl<D: Direction> IntoIterator for Attributes<D> {
-    type IntoIter = IntoIter<AttributeName, Instances<D::Slot>>;
+    type IntoIter = AttributesIntoIter<D>;
     type Item = (AttributeName, Instances<D::Slot>);
 
     fn into_iter(mut self) -> Self::IntoIter {
-        mem::take(&mut self.0).into_iter()
+        AttributesIntoIter(mem::take(&mut self.0).into_iter())
     }
 }
+
+/// An iterator over the attributes of [`Attributes`], by reference, in document order.
+#[derive(Debug, Clone)]
+pub struct AttributesIter<'a, D: Direction>(Iter<'a, AttributeName, Instances<D::Slot>>);
+
+delegated_iterator!(['a, D: Direction] AttributesIter<'a, D> => (&'a AttributeName, &'a Instances<D::Slot>));
+
+/// An iterator over the attributes of [`Attributes`], by value, in document order.
+#[derive(Debug)]
+pub struct AttributesIntoIter<D: Direction>(IntoIter<AttributeName, Instances<D::Slot>>);
+
+delegated_iterator!([D: Direction] AttributesIntoIter<D> => (AttributeName, Instances<D::Slot>));

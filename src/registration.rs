@@ -380,9 +380,14 @@ impl<D: RegistrationDirection> CSourceRegistration<D> {
     /// Returns the Context Source Properties (clause 4.9): the members beyond Tables 5.2.9-1 and 5.2.9-2 that
     /// describe the context source and that a context source filter (`csf`) targets, in the order the document
     /// holds them.
+    pub fn properties(&self) -> impl ExactSizeIterator<Item = (&ContextSourcePropertyName, &Value)> + DoubleEndedIterator {
+        self.properties.iter()
+    }
+
+    /// Returns the Context Source Property `name`, if the registration holds it.
     #[must_use]
-    pub const fn properties(&self) -> &IndexMap<ContextSourcePropertyName, Value> {
-        &self.properties
+    pub fn property(&self, name: &ContextSourcePropertyName) -> Option<&Value> {
+        self.properties.get(name)
     }
 
     /// Returns the `@context` the document carried.

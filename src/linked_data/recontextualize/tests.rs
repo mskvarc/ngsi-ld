@@ -223,7 +223,7 @@ async fn a_registration_translates_the_names_of_its_properties_and_keeps_their_v
     let translated = b.recontextualize(registration, &a).unwrap();
     let expected = r#"{"type":"ContextSourceRegistration","information":[{"propertyNames":["velocity"]}],"endpoint":"http://my.csource.org:1026/","velocity":{"speed":1},"csourceProperty1":"aValue","https://example.org/brand":["Mercedes"]}"#;
     assert_eq!(translated.render().to_string(), with_context(expected, B));
-    let names: Vec<&str> = translated.properties().keys().map(AsRef::as_ref).collect();
+    let names: Vec<&str> = translated.properties().map(|(name, _)| name.as_ref()).collect();
     assert_eq!(names, ["velocity", "csourceProperty1", "https://example.org/brand"]);
 }
 
