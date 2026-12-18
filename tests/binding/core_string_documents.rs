@@ -55,6 +55,7 @@ fn each_core_string_of_a_subscription_reads_as_the_bare_string() {
             r#""geoQ":{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40],"geoproperty":%}"#,
             r#""location""#,
         ),
+        (r#""geoQ":{"georel":"within","geometry":"Point","coordinates":[%]}"#, r#""[8,40]""#),
     ] {
         subscription_reads_as_bare(&format!("{VEHICLES},{member}"), ENDPOINT, text);
     }

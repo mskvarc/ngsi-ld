@@ -179,6 +179,55 @@ fn coordinates_written_as_a_string_are_read_and_written_as_the_array() {
 }
 
 #[test]
+fn coordinates_written_as_a_string_are_read_from_the_one_item_array_compaction_writes() {
+    let compacted = [
+        r#"["[8,40]"]"#,
+        r#"[{"@value":"[8,40]"}]"#,
+        r#"[{"@value":"[8,40]","@language":"fr"}]"#,
+        r#"[{"@direction":"rtl","@value":"[8,40]"}]"#,
+    ];
+    for coordinates in compacted {
+        let query = GeoQuery::parse(&format!(r#"{{"georel":"within","geometry":"Point","coordinates":{coordinates}}}"#)).unwrap();
+        assert_eq!(query, geoquery::within(point()).build().unwrap(), "{coordinates}");
+        assert_eq!(
+            query.render().to_string(),
+            r#"{"georel":"within","geometry":"Point","coordinates":[8,40]}"#,
+            "{coordinates}"
+        );
+    }
+    let query =
+        GeoQuery::parse(r#"{"georel":"within","geometry":"Polygon","coordinates":["[[[100.0,0.0],[101.0,0.0],[101.0,1.0],[100.0,1.0],[100.0,0.0]]]"]}"#)
+            .unwrap();
+    assert_eq!(query, geoquery::within(polygon()).build().unwrap());
+    assert_eq!(coordinates(&query), "[[[100.0,0.0],[101.0,0.0],[101.0,1.0],[100.0,1.0],[100.0,0.0]]]");
+}
+
+#[test]
+fn arrays_that_are_not_one_string_are_read_as_the_coordinates_they_are() {
+    let refused = [
+        r#"["8","40"]"#,
+        r#"[{"@value":"[8,40]","@type":"https://example.org/Coordinates"}]"#,
+        r#"[{"@value":"[8,40]","@index":"i"}]"#,
+        r#"[{"@value":8}]"#,
+    ];
+    for coordinates in refused {
+        let error = GeoQuery::parse(&format!(r#"{{"georel":"within","geometry":"Point","coordinates":{coordinates}}}"#)).unwrap_err();
+        assert!(
+            matches!(
+                error.kind,
+                GeoQueryError::Member(MemberError::Geometry {
+                    source: GeometryError::InvalidPosition
+                })
+            ),
+            "{coordinates}: {error:?}"
+        );
+    }
+    let error = GeoQuery::parse(r#"{"georel":"within","geometry":"Point","coordinates":["not json"]}"#).unwrap_err();
+    assert!(matches!(error.kind, GeoQueryError::CoordinatesNotJson), "{error:?}");
+    assert_eq!(error.path.to_string(), "coordinates.0");
+}
+
+#[test]
 fn every_geometry_type_round_trips_in_the_json_form() {
     let geometries = [
         ("MultiPoint", "[[8,40],[9,41]]"),

@@ -126,6 +126,25 @@ async fn a_subscription_and_a_notification_read_under_their_active_context() {
     );
 }
 
+/// A subscription on vehicles whose `geoQ` has the `coordinates` `coordinates`.
+fn geo_subscription(coordinates: &str) -> String {
+    format!(
+        r#"{{"id":"urn:ngsi-ld:Subscription:1","type":"Subscription","entities":[{{"type":"Vehicle"}}],"geoQ":{{"georel":"within","geometry":"Point","coordinates":{coordinates}}},"notification":{{"endpoint":{{"uri":"http://my.endpoint.org/notify"}}}}}}"#
+    )
+}
+
+/// JSON-LD 1.1 API section 6.1.2, step 12.8.7.1: under the list container of `coordinates`, compaction writes the
+/// coordinates written as a string (clause 4.7.2) as the one item of an array.
+#[tokio::test]
+async fn geoquery_coordinates_written_as_a_string_read_under_a_default_language() {
+    let active = active(r#"{"@language": "fr"}"#).await;
+    let expected = Subscription::<Output>::parse(&geo_subscription("[8,40]")).unwrap();
+    for coordinates in [r#"[{"@value":"[8,40]"}]"#, r#"["[8,40]"]"#] {
+        let text = active.core_spelling(&geo_subscription(coordinates)).unwrap();
+        assert_eq!(Subscription::<Output>::parse(&text).unwrap(), expected, "{coordinates}");
+    }
+}
+
 #[tokio::test]
 async fn a_response_context_reads_the_answers_under_an_active_context() {
     let active = active(r#"{"v": "@value", "@language": "fr"}"#).await;

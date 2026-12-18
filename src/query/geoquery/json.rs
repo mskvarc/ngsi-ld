@@ -7,7 +7,7 @@ use crate::{
         MemberError,
         RawJson,
         geometry::Shape,
-        reader::{core_parsed, core_string, object, once, parse_json, required, unexpected, within},
+        reader::{core_parsed, core_string, core_text, object, once, parse_json, required, unexpected, within},
     },
     query::{
         ParseError,
@@ -58,7 +58,7 @@ pub enum GeoQueryError {
         #[source]
         source: ParseError,
     },
-    /// `coordinates` is a string that does not hold JSON (clause 4.7.2).
+    /// `coordinates` is a string, alone or as the one item of an array, that does not hold JSON (clause 4.7.2).
     #[error("coordinates written as a string must hold JSON")]
     CoordinatesNotJson,
 }
@@ -71,17 +71,35 @@ fn read_relation(json: Json) -> Result<GeoRelation, DocumentError<GeoQueryError>
 }
 
 /// Reads `coordinates`: a JSON array or, for JSON-LD compatibility, a string holding one (clause 4.7.2).
+///
+/// The Core term `coordinates` has a `@list` container, so JSON-LD compaction writes the string as the one item of an
+/// array (JSON-LD 1.1 API section 6.1.2, step 12.8.7.1), and as a value object under a user context that sets a
+/// default language or base direction (see [`core_text`]). A one-item array holding a string is never `GeoJSON`
+/// coordinates, so it is read as the string.
 fn read_coordinates(json: Json) -> Result<Json, DocumentError<GeoQueryError>> {
     match json {
-        Json::String(encoded) => encoded.as_str().parse().map_err(|_| DocumentError::top(GeoQueryError::CoordinatesNotJson)),
-        coordinates @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::Array(_) | Json::Object(_)) => Ok(coordinates),
+        Json::String(encoded) => encoded_coordinates(encoded.as_str()),
+        Json::Array(items) => {
+            if let [item] = items.as_slice()
+                && let Some(encoded) = core_text(item)
+            {
+                return encoded_coordinates(encoded).map_err(|error| error.at_index(0));
+            }
+            Ok(Json::Array(items))
+        }
+        coordinates @ (Json::Null | Json::Boolean(_) | Json::Number(_) | Json::Object(_)) => Ok(coordinates),
     }
+}
+
+/// Reads coordinates written as a string (clause 4.7.2).
+fn encoded_coordinates(encoded: &str) -> Result<Json, DocumentError<GeoQueryError>> {
+    encoded.parse().map_err(|_| DocumentError::top(GeoQueryError::CoordinatesNotJson))
 }
 
 impl GeoQuery {
     /// Reads the text of a `GeoQuery` object (NGSI-LD clause 5.2.13), the JSON form of the `geoQ` member of a
     /// subscription or a query. `coordinates` is a JSON array or, for JSON-LD compatibility, a string holding one
-    /// (clauses 5.2.13 and 4.7.2).
+    /// (clauses 5.2.13 and 4.7.2), which JSON-LD compaction writes as the one item of an array.
     ///
     /// ```
     /// use ngsi_ld::query::geoquery::GeoQuery;
@@ -111,7 +129,7 @@ impl GeoQuery {
     }
 
     /// Reads a `GeoQuery` object (Table 5.2.13-1). `coordinates` is a JSON array or, for JSON-LD compatibility, a
-    /// string holding one (clauses 5.2.13 and 4.7.2).
+    /// string holding one (clauses 5.2.13 and 4.7.2), alone or as the one item of an array.
     pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<GeoQueryError>> {
         let mut relation = None;
         let mut geometry_type = None;
@@ -127,7 +145,7 @@ impl GeoQuery {
                 GeoQueryMember::Georel => once(&mut relation, key, within(key, read_relation(value))?)?,
                 // `georel`, `geometry` and `geoproperty` are strings under Core terms with no type mapping.
                 // `coordinates` has a list container, under which JSON-LD compaction writes an array of numbers or
-                // of arrays as the array it is.
+                // of arrays as the array it is, and a string as an array of that string.
                 GeoQueryMember::Geometry => once(&mut geometry_type, key, within(key, core_string(value, key))?)?,
                 GeoQueryMember::Coordinates => once(&mut coordinates, key, within(key, read_coordinates(value))?)?,
                 GeoQueryMember::Geoproperty => once(&mut geoproperty, key, within(key, core_parsed(value, key))?)?,
