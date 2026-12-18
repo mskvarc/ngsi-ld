@@ -1,7 +1,7 @@
 //! Scripts served on a socket by `mock::Server`: a client reaches a script over HTTP/1.1 and HTTP/2, the script keeps
-//! each request as the client sent it, the server routes each request to the script below whose root it is, refuses
-//! a body over its limit and goes on serving, answers in the HTTP version of each request, answers concurrent requests,
-//! and closes its socket once its task ends.
+//! each request as the client sent it, the server routes each request to the script below whose root it is, gives a
+//! delayed answer once its delay has passed, refuses a body over its limit and goes on serving, answers in the HTTP
+//! version of each request, answers concurrent requests, and closes its socket once its task ends.
 
 use bytes::Bytes;
 use headers::{ETag, HeaderMapExt};
@@ -27,7 +27,7 @@ use std::{
     net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream},
     sync::Arc,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     net::TcpStream as AsyncTcpStream,
@@ -224,6 +224,48 @@ async fn two_scripts_answering_below_the_same_root_are_refused() {
         matches!(&error, ServerError::SharedRoot { endpoint } if endpoint.as_str() == "http://source.test/east/ngsi-ld/v1/"),
         "{error:?}"
     );
+}
+
+/// A script answering as `endpoint` the query of the vehicles with [`fast_vehicles`], the first time once `delay` has
+/// passed, then at once.
+fn delayed_query_script(endpoint: Endpoint, delay: Duration) -> Arc<Script> {
+    let vehicles = vehicles();
+    let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
+    let expectation = Expectation::of(&query)
+        .answer(Answer::outcome(fast_vehicles()).delayed(delay))
+        .then(Answer::outcome(fast_vehicles()));
+    Arc::new(Script::builder().endpoint(endpoint).expectation(expectation).build().unwrap())
+}
+
+#[tokio::test]
+async fn a_delayed_answer_arrives_once_its_delay_has_passed_and_the_next_answer_at_once() {
+    const DELAY: Duration = Duration::from_millis(400);
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let endpoint = server.endpoint().unwrap();
+    let script = delayed_query_script(endpoint.clone(), DELAY);
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
+    let client = client(&endpoint);
+    let started = Instant::now();
+    assert_fast_vehicles(&client.entities().query().entity_type("Vehicle").send().await.unwrap());
+    assert!(started.elapsed() >= DELAY, "{:?}", started.elapsed());
+    let started = Instant::now();
+    assert_fast_vehicles(&client.entities().query().entity_type("Vehicle").send().await.unwrap());
+    assert!(started.elapsed() < DELAY, "{:?}", started.elapsed());
+    script.verify().unwrap();
+    serving.abort();
+}
+
+#[tokio::test]
+async fn a_client_that_stops_waiting_before_the_delay_has_passed_gets_no_answer() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let endpoint = server.endpoint().unwrap();
+    let script = delayed_query_script(endpoint.clone(), Duration::from_secs(60));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
+    let impatient = reqwest::Client::builder().timeout(Duration::from_millis(200)).build().unwrap();
+    let error = impatient.get(format!("{}entities?type=Vehicle", endpoint.base_url())).send().await.unwrap_err();
+    assert!(error.is_timeout(), "{error:?}");
+    assert_eq!(script.received().len(), 1);
+    serving.abort();
 }
 
 /// The size of a body just over the 16 MiB a server collects.

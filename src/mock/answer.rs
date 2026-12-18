@@ -20,6 +20,7 @@ use crate::{
 };
 use bytes::Bytes;
 use http::Request;
+use std::time::Duration;
 use strum::IntoEnumIterator;
 
 /// Implements [`Answerable`] for each operation, whose outcome `encode` writes; `infallible` marks an `encode` that
@@ -76,7 +77,8 @@ pub(super) mod unchecked;
 mod update;
 mod upsert;
 
-/// What an expectation answers: an outcome of its operation, a problem, or an answer outside the specification.
+/// What an expectation answers: an outcome of its operation, a problem, or an answer outside the specification, given
+/// at once or [`delayed`](Self::delayed).
 ///
 /// `T` is the outcome of the operation, so an expectation is answered only with what its operation reads:
 /// answering Query Entities with the outcome of Create Entity does not compile.
@@ -87,6 +89,7 @@ mod upsert;
 ///     mock::Answer,
 ///     model::{ErrorType, ProblemDetails},
 /// };
+/// use std::time::Duration;
 ///
 /// let done = Answer::outcome(BatchOutcome::Done);
 /// let missing = Answer::<BatchOutcome>::problem(
@@ -96,10 +99,16 @@ mod upsert;
 ///         .detail("urn:ngsi-ld:Vehicle:B9211")
 ///         .build(),
 /// );
-/// # let _ = (done, missing);
+/// let late = Answer::outcome(BatchOutcome::Done).delayed(Duration::from_secs(3));
+/// # let _ = (done, missing, late);
 /// ```
 #[derive(Debug, Clone, PartialEq)]
-pub struct Answer<T>(Reply<T>);
+pub struct Answer<T> {
+    /// The answer.
+    reply: Reply<T>,
+    /// How long a server waits before it gives the answer.
+    delay: Duration,
+}
 
 /// The three kinds of answer.
 #[derive(Debug, Clone, PartialEq)]
@@ -120,7 +129,7 @@ impl<T> Answer<T> {
     /// own is refused when the script is built.
     #[must_use]
     pub const fn outcome(outcome: T) -> Answer<T> {
-        Answer(Reply::Outcome(outcome))
+        Answer::at_once(Reply::Outcome(outcome))
     }
 
     /// Answers with the problem `details` (NGSI-LD clause 6.3.3), as `application/json` and with no `Link`.
@@ -130,13 +139,30 @@ impl<T> Answer<T> {
     /// built. The body is `details` as given; an answer to a HEAD request has none.
     #[must_use]
     pub const fn problem(details: ProblemDetails) -> Answer<T> {
-        Answer(Reply::Problem(details))
+        Answer::at_once(Reply::Problem(details))
     }
 
     /// Answers with `answer` as it is, unchecked against the specification.
     #[must_use]
     pub const fn unchecked(answer: UncheckedAnswer) -> Answer<T> {
-        Answer(Reply::Unchecked(answer))
+        Answer::at_once(Reply::Unchecked(answer))
+    }
+
+    /// The answer given once `delay` has passed since its request arrived, when a `Server` serves the script: an
+    /// answer that arrives late, or one a client stops waiting for. [`Script::respond`](crate::mock::Script::respond),
+    /// and a client sending through the script as its transport, get it at once.
+    ///
+    /// A server waits on the timer of the Tokio runtime it runs on, which must have its timer enabled, as
+    /// `#[tokio::main]` and `#[tokio::test]` do.
+    #[must_use]
+    pub const fn delayed(mut self, delay: Duration) -> Answer<T> {
+        self.delay = delay;
+        self
+    }
+
+    /// `reply`, given at once.
+    const fn at_once(reply: Reply<T>) -> Answer<T> {
+        Answer { reply, delay: Duration::ZERO }
     }
 }
 
@@ -146,19 +172,20 @@ impl<T> Answer<T> {
     /// An outcome is read back by its operation, which refuses a status it does not define and an outcome it would not
     /// read from its own answer.
     pub(crate) fn encode<O: Answerable<Outcome = T>>(&self, operation: &O, request: &Request<Bytes>, index: usize) -> Result<EncodedAnswer, ScriptError> {
-        match &self.0 {
+        let answer = match &self.reply {
             Reply::Outcome(outcome) => {
                 let answer = operation.encode_outcome(Seal::new(), outcome).map_err(|error| refusal(error, index))?;
                 read_back(operation, request, &answer, index)?;
-                Ok(answer)
+                answer
             }
             Reply::Problem(details) => problem::encode(details).ok_or_else(|| ScriptError::ProblemStatus {
                 index,
                 // The error owns the type it names, and the answer keeps its own.
                 error_type: details.error_type.clone(),
-            }),
-            Reply::Unchecked(answer) => answer.encode().map_err(|error| refusal(error, index)),
-        }
+            })?,
+            Reply::Unchecked(answer) => answer.encode().map_err(|error| refusal(error, index))?,
+        };
+        Ok(answer.with_delay(self.delay))
     }
 }
 

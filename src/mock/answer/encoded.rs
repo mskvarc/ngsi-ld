@@ -9,6 +9,7 @@ use bytes::Bytes;
 use headers::Header;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, StatusCode, Version, header::LOCATION};
 use iri_rs::IriRefBuf;
+use std::time::Duration;
 
 /// Why an outcome cannot be written as an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +37,8 @@ pub struct EncodedAnswer {
     body: Bytes,
     /// How the answer carries the `@context` of its body.
     context: Carriage,
+    /// How long a server waits before it gives the answer.
+    delay: Duration,
 }
 
 impl EncodedAnswer {
@@ -47,6 +50,7 @@ impl EncodedAnswer {
             headers: HeaderMap::new(),
             body: Bytes::new(),
             context: Carriage::Unlinked,
+            delay: Duration::ZERO,
         }
     }
 
@@ -59,6 +63,7 @@ impl EncodedAnswer {
             headers: parts.headers,
             body,
             context: Carriage::Unlinked,
+            delay: Duration::ZERO,
         }
     }
 
@@ -86,6 +91,12 @@ impl EncodedAnswer {
     /// The answer with `body` as its body.
     pub(crate) fn with_body(mut self, body: Bytes) -> EncodedAnswer {
         self.body = body;
+        self
+    }
+
+    /// The answer given once `delay` has passed, when a server gives it.
+    pub(crate) const fn with_delay(mut self, delay: Duration) -> EncodedAnswer {
+        self.delay = delay;
         self
     }
 
@@ -143,6 +154,11 @@ impl EncodedAnswer {
     /// The status.
     pub(crate) const fn status(&self) -> StatusCode {
         self.status
+    }
+
+    /// How long a server waits before it gives the answer.
+    pub(crate) const fn delay(&self) -> Duration {
+        self.delay
     }
 
     /// The response to `request`, with the `@context` of its body where `request` asks for it: by its `Accept` for

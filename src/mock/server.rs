@@ -21,6 +21,8 @@ const API_ROOT: &str = "/ngsi-ld/v1/";
 /// for a script to answer as, and [`Server::serve`] answers every request with [`Script::respond`]. The server speaks
 /// HTTP/1.1 and, to a client that starts with it, HTTP/2, and each response has the HTTP version of the request it
 /// answers. It collects each request body whole, up to 16 MiB, and answers a larger body with 413 Payload Too Large.
+/// An answer scripted with a [delay](crate::mock::Answer::delayed) is given once its delay has passed since the
+/// request arrived.
 ///
 /// A server serves one script or several, each answering as an endpoint whose root is a path of its own on the
 /// server, as context sources registered under several paths of one address: a request goes to the script whose root

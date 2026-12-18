@@ -6,7 +6,8 @@ use crate::{
 };
 use bytes::Bytes;
 use http::{Request, Response, StatusCode};
-use std::{future, sync::Arc};
+use std::sync::Arc;
+use tokio::time;
 
 /// The scripts a server serves, the deepest root first, so that a request goes to the script whose root is the longest
 /// one its path is below.
@@ -42,11 +43,16 @@ impl Scripts {
 }
 
 impl Responder for Scripts {
-    // A script answers at once, so the future is ready when made.
-    fn answer(&self, request: Request<Bytes>) -> impl Future<Output = Response<Bytes>> + Send {
-        let response = self
-            .below(request.uri().path())
-            .map_or_else(|| empty_response(StatusCode::NOT_FOUND), |script| script.respond(&request));
-        future::ready(response)
+    /// Answers `request` with the script below whose root it is, once the delay of its answer has passed, or with 404
+    /// Not Found when it is below no root.
+    async fn answer(&self, request: Request<Bytes>) -> Response<Bytes> {
+        let Some(script) = self.below(request.uri().path()) else {
+            return empty_response(StatusCode::NOT_FOUND);
+        };
+        let (response, delay) = script.answer(&request);
+        if !delay.is_zero() {
+            time::sleep(delay).await;
+        }
+        response
     }
 }

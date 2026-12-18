@@ -21,6 +21,7 @@ use crate::{
 use bon::bon;
 use bytes::Bytes;
 use http::{Request, Response};
+use std::time::Duration;
 
 pub(super) mod error;
 mod journal;
@@ -172,7 +173,8 @@ impl Script {
     /// left, which it takes. A request no expectation matches is answered with an `OperationNotSupported` problem, and
     /// [`verify`](Self::verify) reports it unless the script tolerates it ([`Unmatched`]). The request is kept for
     /// [`received`](Self::received) before it is answered.
-    /// The answer to a HEAD request has no body (RFC 9110 section 9.3.2).
+    /// The answer to a HEAD request has no body (RFC 9110 section 9.3.2). It is given at once, whatever
+    /// [delay](crate::mock::Answer::delayed) it was scripted with; a `Server` waits for the delay.
     ///
     /// An answer whose body holds NGSI-LD terms carries the `@context` of the request (clause 6.3.5): the `@context`
     /// member of its body when it is a POST, PATCH or PUT sent as `application/ld+json`, else the one the JSON-LD
@@ -199,13 +201,20 @@ impl Script {
     /// empty bodies carry no `@context`.
     #[must_use]
     pub fn respond(&self, request: &Request<Bytes>) -> Response<Bytes> {
+        let (response, _delay) = self.answer(request);
+        response
+    }
+
+    /// The answer to `request`, as [`respond`](Self::respond) gives it, and the delay a server waits for before it
+    /// gives it.
+    pub(in crate::mock) fn answer(&self, request: &Request<Bytes>) -> (Response<Bytes>, Duration) {
         let received = CanonicalRequest::of(request, &self.root);
         if let Some(answer) = self.rules.iter().find_map(|rule| rule.take(&received)) {
             self.journal.record(request, Matching::Matched);
-            return answer.respond_to(request);
+            return (answer.respond_to(request), answer.delay());
         }
         self.journal.record(request, Matching::Unmatched);
-        problem::not_supported(request).respond_to(request)
+        (problem::not_supported(request).respond_to(request), Duration::ZERO)
     }
 
     /// Every request the script answered, matched or not, in the order received, each as it was received: its method,

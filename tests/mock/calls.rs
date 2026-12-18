@@ -10,7 +10,11 @@ use ngsi_ld::{
     mock::{Answer, Calls, Expectation, Script, Unmatched},
 };
 use pretty_assertions::assert_eq;
-use std::{sync::Barrier, thread};
+use std::{
+    sync::Barrier,
+    thread,
+    time::{Duration, Instant},
+};
 
 /// What `delete` reads from the answer `script` gives its request.
 fn delete_answered(script: &Script, delete: &DeleteEntity<'_>) -> BatchOutcome {
@@ -75,6 +79,21 @@ fn a_request_past_an_exact_count_with_no_other_expectation_is_unmatched() {
     let unmet = script.verify().unwrap_err();
     assert_eq!(unmet.expectations().len(), 0);
     assert_eq!(unmet.requests().len(), 1);
+}
+
+#[test]
+fn a_delayed_answer_is_given_at_once_without_a_server() {
+    let id = vehicle_id();
+    let delete = DeleteEntity::builder().id(&id).build();
+    let script = Script::builder()
+        .endpoint(endpoint())
+        .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done).delayed(Duration::from_secs(60))))
+        .build()
+        .unwrap();
+    let started = Instant::now();
+    assert_eq!(delete_answered(&script, &delete), BatchOutcome::Done);
+    assert!(started.elapsed() < Duration::from_secs(30), "{:?}", started.elapsed());
+    script.verify().unwrap();
 }
 
 #[test]
