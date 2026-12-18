@@ -14,17 +14,17 @@ pub struct Delivered<N> {
     /// The message that carried the notification.
     message: Message,
     /// The MQTT notification message the payload holds.
-    envelope: MqttNotification,
+    delivery: MqttNotification,
     /// The notification read from its body.
     notification: N,
 }
 
 impl<N> Delivered<N> {
-    /// The notification `notification`, read from the body of `envelope`, the payload of `message`.
-    pub(super) const fn new(message: Message, envelope: MqttNotification, notification: N) -> Delivered<N> {
+    /// The notification `notification`, read from the body of `delivery`, the payload of `message`.
+    pub(super) const fn new(message: Message, delivery: MqttNotification, notification: N) -> Delivered<N> {
         Delivered {
             message,
-            envelope,
+            delivery,
             notification,
         }
     }
@@ -37,10 +37,12 @@ impl<N> Delivered<N> {
     }
 
     /// The MQTT notification message the payload holds: the metadata standing for the header fields of the HTTP
-    /// binding, among them the `Content-Type`, the `Link` and the `receiverInfo` entries, and the body.
+    /// binding, among them the `Content-Type`, the `Link` and the `receiverInfo` entries, and the text of the
+    /// notification. [`receiver::Delivered::delivery`](crate::receiver::Delivered::delivery) is its HTTP
+    /// counterpart.
     #[must_use]
-    pub const fn envelope(&self) -> &MqttNotification {
-        &self.envelope
+    pub const fn delivery(&self) -> &MqttNotification {
+        &self.delivery
     }
 
     /// The notification.

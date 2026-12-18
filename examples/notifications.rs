@@ -151,14 +151,14 @@ fn main() -> anyhow::Result<()> {
 
     // The metadata of an MQTT message stands for the HTTP headers.
     let message = MqttNotification::parse(MQTT)?;
-    println!("an MQTT message of {:?}", message.content_type());
+    println!("an MQTT message of {:?}", message.media_type());
     if let Some(fleet) = message.receiver_info("X-Fleet") {
         println!("  for the fleet {fleet}");
     }
-    if let Some(link) = message.link() {
-        println!("  its @context linked as {link}");
+    if let Some(context) = message.context() {
+        println!("  its @context linked as {context}");
     }
-    let notification = Notification::<Vec<Entity<Output>>>::parse(message.body(), Lossless::Normalized)?;
+    let notification = Notification::<Vec<Entity<Output>>>::parse(message.text(), Lossless::Normalized)?;
     println!("notification {} of {}:", notification.id(), notification.subscription_id());
     report(notification.data());
     Ok(())

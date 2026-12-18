@@ -49,7 +49,7 @@ fn a_json_notification_names_its_context_tenant_and_receiver_headers() {
     );
     assert_eq!(delivery.tenant().map(AsRef::as_ref), Some("t1"));
     assert_eq!(delivery.receiver_info(&AUTH_TOKEN).map(|value| value.to_str().unwrap()), Some("secret"));
-    let read = Notification::<Vec<Entity<Output>>>::parse(delivery.text().unwrap(), Lossless::Normalized).unwrap();
+    let read = Notification::<Vec<Entity<Output>>>::parse(delivery.text(), Lossless::Normalized).unwrap();
     assert_eq!(read.data().len(), 1);
 }
 
@@ -78,7 +78,7 @@ fn a_geo_json_notification_carries_a_feature_collection() {
     let body = r#"{"id":"urn:ngsi-ld:Notification:1","type":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":{"type":"FeatureCollection","features":[{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Feature","geometry":null,"properties":{"type":"Vehicle","speed":{"type":"Property","value":80}}}]}}"#;
     let delivery = NotificationDelivery::read(notification(&[(&CONTENT_TYPE, "application/geo+json")], body)).unwrap();
     assert_eq!(delivery.media_type(), NgsiLdMediaType::GeoJson);
-    let read = Notification::<FeatureCollection<Entity<Output>>>::parse(delivery.text().unwrap(), Lossless::Normalized).unwrap();
+    let read = Notification::<FeatureCollection<Entity<Output>>>::parse(delivery.text(), Lossless::Normalized).unwrap();
     assert_eq!(read.data().features.len(), 1);
 }
 
@@ -99,4 +99,9 @@ fn a_request_that_is_no_notification_is_refused() {
         NotificationDelivery::read(notification(&[(&CONTENT_TYPE, "application/json"), (NgsiLdTenant::name(), "")], BODY)),
         Err(DeliveryError::Tenant)
     ));
+    let not_text = Request::post("http://receiver.test/notify")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Bytes::from_static(&[0x7b, 0xff, 0x7d]))
+        .unwrap();
+    assert!(matches!(NotificationDelivery::read(not_text), Err(DeliveryError::NotText(_))));
 }

@@ -44,12 +44,12 @@ async fn a_normalized_notification_is_read_with_the_message_that_carried_it_and_
         delivered.message().user_properties(),
         [KeyValuePair::new("origin", "fleet"), KeyValuePair::new("origin", "depot")]
     );
-    assert_eq!(delivered.envelope().content_type(), NgsiLdMediaType::Json);
+    assert_eq!(delivered.delivery().media_type(), NgsiLdMediaType::Json);
     assert_eq!(
-        delivered.envelope().context().unwrap(),
-        Some(IriRefBuf::new("https://example.org/context.jsonld".to_owned()).unwrap())
+        delivered.delivery().context(),
+        Some(&IriRefBuf::new("https://example.org/context.jsonld".to_owned()).unwrap())
     );
-    assert_eq!(delivered.envelope().receiver_info("X-Auth-Token"), Some("secret"));
+    assert_eq!(delivered.delivery().receiver_info("X-Auth-Token"), Some("secret"));
     let expected = Notification::<Vec<Entity<Output>>>::parse(NORMALIZED, Lossless::Normalized).unwrap();
     assert_eq!(delivered.into_notification(), expected);
 }
@@ -61,8 +61,8 @@ async fn an_ld_json_notification_carries_no_link() {
     let _serving = spawn(serving);
     script.deliver(message(envelope(LD_JSON, NORMALIZED)));
     let delivered = delivered(&mut notifications).await;
-    assert_eq!(delivered.envelope().content_type(), NgsiLdMediaType::JsonLd);
-    assert_eq!(delivered.envelope().context().unwrap(), None);
+    assert_eq!(delivered.delivery().media_type(), NgsiLdMediaType::JsonLd);
+    assert_eq!(delivered.delivery().context(), None);
     assert_eq!(delivered.notification().data().len(), 1);
 }
 

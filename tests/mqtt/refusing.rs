@@ -33,7 +33,7 @@ async fn a_payload_that_is_not_an_mqtt_notification_message_is_refused() {
     ] {
         script.deliver(message(payload.clone()));
         let error = refused(&mut notifications).await;
-        assert!(matches!(error, ReceiveError::Envelope(_)), "{payload}: {error:?}");
+        assert!(matches!(error, ReceiveError::Delivery(_)), "{payload}: {error:?}");
     }
 }
 

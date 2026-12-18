@@ -57,7 +57,7 @@ where
     /// Reads `request` as a notification request whose body is a notification of the kind `N` (clause 6.3.8).
     fn read(&self, request: Request<Bytes>) -> Received<N> {
         let delivery = NotificationDelivery::read(request).map_err(ReceiveError::Delivery)?;
-        let notification = (self.parse)(delivery.text().map_err(ReceiveError::Delivery)?)?;
+        let notification = (self.parse)(delivery.text())?;
         Ok(Delivered::new(delivery, notification))
     }
 }

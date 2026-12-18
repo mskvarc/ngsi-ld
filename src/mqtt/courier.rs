@@ -44,7 +44,7 @@ where
 /// the kind `N`.
 fn read<N>(message: Message, parse: impl Fn(&str) -> Result<N, ReceiveError>) -> Received<N> {
     let text = str::from_utf8(message.payload()).map_err(ReceiveError::Payload)?;
-    let envelope = MqttNotification::parse(text).map_err(ReceiveError::Envelope)?;
-    let notification = parse(envelope.body())?;
-    Ok(Delivered::new(message, envelope, notification))
+    let delivery = MqttNotification::parse(text).map_err(ReceiveError::Delivery)?;
+    let notification = parse(delivery.text())?;
+    Ok(Delivered::new(message, delivery, notification))
 }

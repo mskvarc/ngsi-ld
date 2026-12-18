@@ -211,6 +211,7 @@ required-features = ["reqwest"]
 
 [[example]]
 name = "notifications"
+required-features = ["http"]
 
 [[example]]
 name = "notifications_live"

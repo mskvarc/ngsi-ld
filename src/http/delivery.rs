@@ -40,8 +40,9 @@ pub enum DeliveryError {
 ///
 /// It holds the URI it was sent to, the media type of its body, the `@context` the `Link` header names for an
 /// `application/json` body, the tenant of the subscription (`NGSILD-Tenant`, clause 6.3.14), every header field, among
-/// them the custom headers the subscription's `receiverInfo` asked for, and the body (NGSI-LD clause 6.3.8). The URI
-/// tells apart the notification endpoints one receiver serves under several paths.
+/// them the custom headers the subscription's `receiverInfo` asked for, and the body as text (NGSI-LD clause 6.3.8).
+/// The URI tells apart the notification endpoints one receiver serves under several paths. Its MQTT counterpart is
+/// [`MqttNotification`](crate::subscription::MqttNotification), whose media type, context and text read alike.
 ///
 /// A receiver that got a request from its own HTTP server reads it with [`NotificationDelivery::read`], then the body
 /// with the parse method of the notification it subscribed to: [`Notification`](crate::subscription::Notification) in
@@ -100,7 +101,7 @@ pub enum DeliveryError {
 ///     Some("secret")
 /// );
 /// let notification =
-///     Notification::<Vec<Entity<Output>>>::parse(delivery.text()?, Lossless::Normalized)?;
+///     Notification::<Vec<Entity<Output>>>::parse(delivery.text(), Lossless::Normalized)?;
 /// assert_eq!(notification.data().len(), 1);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
@@ -116,8 +117,8 @@ pub struct NotificationDelivery {
     tenant: Option<Tenant>,
     /// Every header field.
     headers: HeaderMap,
-    /// The notification.
-    body: Bytes,
+    /// The notification, as JSON text.
+    text: String,
 }
 
 impl NotificationDelivery {
@@ -126,7 +127,7 @@ impl NotificationDelivery {
     /// # Errors
     ///
     /// Returns [`DeliveryError`] when the request is not a `POST`, has no readable `Content-Type` of a notification,
-    /// or carries a `Link` or `NGSILD-Tenant` header that cannot be read.
+    /// carries a `Link` or `NGSILD-Tenant` header that cannot be read, or has a body that is not UTF-8 text.
     pub fn read(request: Request<Bytes>) -> Result<NotificationDelivery, DeliveryError> {
         let (parts, body) = request.into_parts();
         if parts.method != Method::POST {
@@ -150,13 +151,14 @@ impl NotificationDelivery {
         } else {
             None
         };
+        let text = String::from_utf8(Vec::from(body)).map_err(|error| DeliveryError::NotText(error.utf8_error()))?;
         Ok(NotificationDelivery {
             uri: parts.uri,
             media_type,
             context,
             tenant,
             headers: parts.headers,
-            body,
+            text,
         })
     }
 
@@ -201,19 +203,10 @@ impl NotificationDelivery {
         &self.headers
     }
 
-    /// The body as received.
+    /// The notification, as JSON text: the parse method of the notification the subscription asked for reads it.
     #[must_use]
-    pub const fn body(&self) -> &Bytes {
-        &self.body
-    }
-
-    /// The body as text, for the parse method of the notification.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DeliveryError::NotText`] when the body is not UTF-8.
-    pub fn text(&self) -> Result<&str, DeliveryError> {
-        str::from_utf8(&self.body).map_err(DeliveryError::NotText)
+    pub fn text(&self) -> &str {
+        &self.text
     }
 }
 

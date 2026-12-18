@@ -18,7 +18,7 @@ pub enum ReceiveError {
     /// The payload is not an MQTT notification message, a JSON object of `metadata` and `body` whose `Content-Type`
     /// is `application/json` or `application/ld+json` (NGSI-LD clause 7.2).
     #[error("the payload of the message is not an MQTT notification message")]
-    Envelope(#[source] DocumentError<ReadErrorKind<Infallible>>),
+    Delivery(#[source] DocumentError<ReadErrorKind<Infallible>>),
     /// The body is not a notification of entities in the representation and the projection the receiver reads
     /// (clause 5.3.1).
     #[error("the notification cannot be read")]

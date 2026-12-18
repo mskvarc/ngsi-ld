@@ -67,7 +67,8 @@
 //!
 //! # Notifications
 //!
-//! [`Notification`], [`NotificationId`], [`DocumentType`], [`MqttNotification`].
+//! [`Notification`], [`NotificationId`], [`DocumentType`],
+#![cfg_attr(feature = "http", doc = "[`MqttNotification`].")]
 //!
 //! # Members and errors
 //!
@@ -79,6 +80,8 @@
 //!
 //! The builders of these types are in [`builders`].
 
+#[cfg(feature = "http")]
+pub use crate::subscription::mqtt::MqttNotification;
 pub use crate::subscription::{
     build_error::Problem,
     direction::{NotificationOutputMembers, SubscriptionDirection, SubscriptionOutputMembers},
@@ -96,7 +99,6 @@ pub use crate::subscription::{
         SubscriptionKind,
     },
     member::{EndpointMember, EndpointMemberIter, NotificationMember, NotificationMemberIter, SubscriptionField, SubscriptionMember, SubscriptionMemberIter},
-    mqtt::MqttNotification,
     mqtt_settings::{MqttQos, MqttSettingError, MqttVersion},
     notification::Notification,
     notification_params::{ChangeReporting, NotificationParams, NotificationStatus, SystemAttributeReporting},
@@ -146,6 +148,7 @@ mod fragment;
 mod identifier;
 mod kind;
 mod member;
+#[cfg(feature = "http")]
 mod mqtt;
 mod mqtt_settings;
 #[cfg(feature = "linked-data")]
