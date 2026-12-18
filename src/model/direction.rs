@@ -10,6 +10,7 @@ use crate::{
         AttributeSlot,
         DatasetId,
         DateTime,
+        Equivalent,
         InstanceId,
         InstanceKey,
         MemberChange,
@@ -43,9 +44,9 @@ pub trait Direction: sealed::Sealed + Debug + Clone + Copy + PartialEq + Eq + De
     /// [`Change`] to it.
     type Slot: Debug + Clone + PartialEq + Eq + AttributeSlot;
     /// The output-only members of an attribute: `()` for requests, [`AttributeOutputMembers`] for responses.
-    type AttributeOutput: Debug + Clone + PartialEq + Eq + Default;
+    type AttributeOutput: Debug + Clone + PartialEq + Eq + Default + Equivalent;
     /// The output-only members of an entity: `()` for requests, [`EntityOutputMembers`] for responses.
-    type EntityOutput: Debug + Clone + PartialEq + Eq + Default;
+    type EntityOutput: Debug + Clone + PartialEq + Eq + Default + Equivalent;
     /// The output-only members one attribute kind adds to the shared ones, `K` (such as
     /// [`PropertyOutputMembers`](crate::model::PropertyOutputMembers)): `()` for requests,
     /// `K` itself for responses. A kind's `previous*` member, the linked entities of inline retrieval and the
@@ -68,10 +69,11 @@ pub trait Direction: sealed::Sealed + Debug + Clone + Copy + PartialEq + Eq + De
 
 /// A direction whose attributes hold their optional members as they are.
 ///
-/// It is [`Input`] or [`Output`], unlike a [`Patch`], which holds changes to them.
+/// It is [`Input`] or [`Output`], unlike a [`Patch`], which holds changes to them and puts a [`Change`] in place of
+/// each attribute.
 ///
 /// The trait is sealed, as [`Direction`] is.
-pub trait Plain: Direction {
+pub trait Plain: Direction<Slot = Attribute<Self>> {
     /// Returns the value of the member, if it is present.
     #[doc(hidden)]
     fn member<T: Debug + Clone + PartialEq + Eq>(seal: Seal, member: &Self::Member<T>) -> Option<&T>;
@@ -79,6 +81,14 @@ pub trait Plain: Direction {
     /// Takes the value of the member, if it is present.
     #[doc(hidden)]
     fn into_member<T: Debug + Clone + PartialEq + Eq>(seal: Seal, member: Self::Member<T>) -> Option<T>;
+
+    /// Whether the output-only members one attribute kind adds are [`Equivalent`]; a request has none.
+    #[doc(hidden)]
+    fn kind_output_equivalent<K: Debug + Clone + PartialEq + Eq + Default + Equivalent>(
+        seal: Seal,
+        output: &Self::KindOutput<K>,
+        other: &Self::KindOutput<K>,
+    ) -> bool;
 }
 
 /// A document a client sends to create or replace an element.
@@ -132,6 +142,10 @@ impl Plain for Input {
     fn into_member<T: Debug + Clone + PartialEq + Eq>(_: Seal, member: Option<T>) -> Option<T> {
         member
     }
+
+    fn kind_output_equivalent<K: Debug + Clone + PartialEq + Eq + Default + Equivalent>(_: Seal, (): &(), (): &()) -> bool {
+        true
+    }
 }
 
 impl Direction for Patch {
@@ -173,6 +187,10 @@ impl Plain for Output {
 
     fn into_member<T: Debug + Clone + PartialEq + Eq>(_: Seal, member: Option<T>) -> Option<T> {
         member
+    }
+
+    fn kind_output_equivalent<K: Debug + Clone + PartialEq + Eq + Default + Equivalent>(_: Seal, output: &K, other: &K) -> bool {
+        output.equivalent(other)
     }
 }
 

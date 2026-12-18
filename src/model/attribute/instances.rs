@@ -65,11 +65,13 @@ pub enum InstancesError {
 ///
 /// There is at least one, at most one default instance, no dataset id twice (NGSI-LD clause 4.5.5), and a deletion of
 /// the whole attribute only on its own. One instance is written as an object, several as an array of objects (clauses
-/// 4.5.2.2 and 4.5.3.2).
+/// 4.5.2.2 and 4.5.3.2). The array is unordered (clause 4.5.1): the instances keep the order they were given in, and
+/// two sets of instances are equal when each instance of one equals the instance of the other that has the same dataset
+/// id, whatever their order.
 ///
 /// Adding an instance takes constant time however many there are, so an attribute of many thousand instances is
-/// built and read in time proportional to its size.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// built, read and compared in time proportional to its size.
+#[derive(Debug, Clone)]
 pub struct Instances<T> {
     /// The instances, in order.
     items: Vec<T>,
@@ -172,6 +174,14 @@ impl<T: InstanceKey> Instances<T> {
         self.default.and_then(|at| self.items.get(at))
     }
 
+    /// Returns the instance that has the dataset id of `instance`: the default instance for a default one.
+    pub(crate) fn paired<U: InstanceKey>(&self, instance: &U) -> Option<&T> {
+        match named_dataset_id(instance) {
+            None => self.default_instance(),
+            Some(dataset_id) => self.named.find(&self.items, named_dataset_id, dataset_id).and_then(|at| self.items.get(at)),
+        }
+    }
+
     /// Converts every instance, keeping the order. The conversion keeps each instance's dataset id, so the rules of
     /// clause 4.5.5 still hold.
     pub(crate) fn map<U>(self, map: impl FnMut(T) -> U) -> Instances<U> {
@@ -203,8 +213,17 @@ impl<T: InstanceKey> Instances<T> {
 
 /// The dataset id of a named instance; `None` for the default instance, which the named positions leave out.
 fn named_dataset_id<T: InstanceKey>(instance: &T) -> Option<&DatasetId> {
-    instance.dataset_id().filter(|_| !instance.is_default_instance())
+    DatasetId::of_named(instance.dataset_id())
 }
+
+// No derive: the instances are told apart by dataset id, not by position (clause 4.5.5).
+impl<T: InstanceKey + PartialEq> PartialEq for Instances<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.len() == other.len() && self.iter().all(|instance| other.paired(instance) == Some(instance))
+    }
+}
+
+impl<T: InstanceKey + Eq> Eq for Instances<T> {}
 
 impl<'a, T> IntoIterator for &'a Instances<T> {
     type IntoIter = Iter<'a, T>;

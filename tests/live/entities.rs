@@ -1,7 +1,19 @@
 //! Create Entity (clause 6.4.3.1), Retrieve Entity (clause 6.5.3.1) in each representation, Merge Entity (clause
 //! 6.5.3.4) and Replace Entity (clause 6.5.3.3).
 
-use crate::broker::{annex_vehicle, attribute_names, client, create, entity_id, every_kind_vehicle, has_location, parked_vehicle, property_value, remove};
+use crate::broker::{
+    annex_vehicle,
+    assert_equivalent,
+    attribute_names,
+    client,
+    create,
+    entity_id,
+    every_kind_vehicle,
+    has_location,
+    parked_vehicle,
+    property_value,
+    remove,
+};
 use ngsi_ld::{
     http::{BatchOutcome, Retrieved, operation::SystemAttributes},
     model::{AttributeKind, Entity, EntityFragment, ErrorType, Lossless, SimplifiedEntity, Value},
@@ -22,7 +34,7 @@ async fn the_annex_vehicle_is_created_and_retrieved_in_normalized_form_as_sent()
     assert!(outcome.is_created() && has_location(&outcome), "{outcome:?}");
     let stored = client.entities().retrieve(&id).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
-    assert_eq!(stored.unwrap().into_input().unwrap(), vehicle);
+    assert_equivalent(&stored.unwrap().into_input().unwrap(), &vehicle);
 }
 
 #[tokio::test]
@@ -36,7 +48,7 @@ async fn the_annex_vehicle_is_retrieved_in_concise_form_as_sent() {
     create(&client, &vehicle).await;
     let stored = client.entities().retrieve(&id).form(Lossless::Concise).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
-    assert_eq!(stored.unwrap().into_input().unwrap(), vehicle);
+    assert_equivalent(&stored.unwrap().into_input().unwrap(), &vehicle);
 }
 
 #[tokio::test]
@@ -49,8 +61,8 @@ async fn every_attribute_kind_is_retrieved_in_normalized_and_concise_form_as_sen
     let normalized = client.entities().retrieve(&id).send().await.map(Retrieved::into_body);
     let concise = client.entities().retrieve(&id).form(Lossless::Concise).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
-    assert_eq!(normalized.unwrap().into_input().unwrap(), vehicle);
-    assert_eq!(concise.unwrap().into_input().unwrap(), vehicle);
+    assert_equivalent(&normalized.unwrap().into_input().unwrap(), &vehicle);
+    assert_equivalent(&concise.unwrap().into_input().unwrap(), &vehicle);
 }
 
 #[tokio::test]
@@ -66,7 +78,7 @@ async fn every_attribute_kind_is_retrieved_in_simplified_form_as_clause_4_5_4_wr
     create(&client, &vehicle).await;
     let stored = client.entities().retrieve_simplified(&id).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
-    assert_eq!(stored.unwrap(), SimplifiedEntity::from(&vehicle));
+    assert_equivalent(&stored.unwrap(), &SimplifiedEntity::from(&vehicle));
 }
 
 #[tokio::test]
@@ -141,7 +153,7 @@ async fn merge_sets_an_attribute_and_deletes_one_written_as_the_bare_null() {
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
     let stored = stored.unwrap();
-    assert_eq!(property_value(&stored, "speed"), Some(&Value::from(50)));
+    assert_equivalent(&property_value(&stored, "speed"), &Some(&Value::from(50)));
     assert_eq!(attribute_names(&stored), ["brandName", "speed"]);
 }
 
@@ -161,7 +173,7 @@ async fn merge_sets_an_attribute_and_deletes_one_written_as_the_null_of_its_kind
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
     let stored = stored.unwrap();
-    assert_eq!(property_value(&stored, "speed"), Some(&Value::from(50)));
+    assert_equivalent(&property_value(&stored, "speed"), &Some(&Value::from(50)));
     assert_eq!(attribute_names(&stored), ["brandName", "speed"]);
 }
 
@@ -190,7 +202,7 @@ async fn replace_entity_drops_every_attribute_the_replacement_lacks() {
     let stored = client.entities().retrieve(&id).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
-    assert_eq!(stored.unwrap().into_input().unwrap(), replacement);
+    assert_equivalent(&stored.unwrap().into_input().unwrap(), &replacement);
 }
 
 #[tokio::test]

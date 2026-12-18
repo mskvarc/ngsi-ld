@@ -20,8 +20,9 @@ pub struct EmptyList;
 /// One value, written bare, or one or more values, written as a JSON array.
 ///
 /// The two spellings are distinct values so a document is written back the way it was read: clause 4.5.1
-/// writes one entity type as a string and several as an array. An array always holds at least one value, so an
-/// empty list of types, scopes or objects cannot be represented.
+/// writes one entity type as a string and several as an array. [`Equivalent`](crate::model::Equivalent) reads both
+/// spellings, and the values in any order, as the same set. An array always holds at least one value, so an empty list
+/// of types, scopes or objects cannot be represented.
 ///
 /// ```
 /// use ngsi_ld::model::{EmptyList, OneOrMany};

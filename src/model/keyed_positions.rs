@@ -45,6 +45,19 @@ impl KeyedPositions {
             }
         }
     }
+
+    /// The position of the element of `sequence` that holds `key`.
+    ///
+    /// `sequence` is the one whose keyed elements were recorded here as they were added. With no positions built, at
+    /// most one of its elements holds a key, and the elements are read in turn.
+    pub(crate) fn find<E, K: Hash + Eq + ?Sized>(&self, sequence: &[E], key_of: impl Fn(&E) -> Option<&K>, key: &K) -> Option<usize> {
+        match &self.0 {
+            Some(Table { positions, hasher }) => positions
+                .find(hasher.hash_one(Some(key)), |at| sequence.get(*at).and_then(&key_of) == Some(key))
+                .copied(),
+            None => sequence.iter().position(|element| key_of(element) == Some(key)),
+        }
+    }
 }
 
 impl Table {

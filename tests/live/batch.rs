@@ -1,6 +1,6 @@
 //! Batch Entity Creation, Upsert, Update, Merge and Delete (clauses 6.14 to 6.17 and 6.31).
 
-use crate::broker::{attribute_names, client, create, entity_id, parked_vehicle, property_value, remove};
+use crate::broker::{assert_equivalent, attribute_names, client, create, entity_id, parked_vehicle, property_value, remove};
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::{
@@ -110,7 +110,7 @@ async fn batch_update_without_overwrite_keeps_existing_attributes() {
     let after = stored(&client, &id).await;
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
-    assert_eq!(property_value(&after, "speed"), Some(&Value::from(0)));
+    assert_equivalent(&property_value(&after, "speed"), &Some(&Value::from(0)));
     assert_eq!(attribute_names(&after), ["brandName", "color", "isParked", "speed"]);
 }
 
@@ -129,7 +129,7 @@ async fn batch_merge_sets_an_attribute_and_deletes_one() {
     let after = stored(&client, &id).await;
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
-    assert_eq!(property_value(&after, "speed"), Some(&Value::from(50)));
+    assert_equivalent(&property_value(&after, "speed"), &Some(&Value::from(50)));
     assert_eq!(attribute_names(&after), ["brandName", "speed"]);
 }
 

@@ -1,6 +1,6 @@
 //! Tenants (clauses 4.14 and 5.5.10) and the `NGSILD-Tenant` header (clause 6.3.14).
 
-use crate::broker::{client, create, entity_id, parked_vehicle, unique};
+use crate::broker::{assert_equivalent, client, create, entity_id, parked_vehicle, unique};
 use ngsi_ld::{
     client::{ClientError, ReqwestError},
     http::Retrieved,
@@ -22,7 +22,7 @@ async fn an_entity_created_in_a_tenant_is_found_there_and_not_in_the_default_ten
     client.entities().delete(&id).tenant(&tenant).send().await.unwrap();
     let error = in_default.unwrap_err();
     assert_eq!(error.error_type(), Some(&ErrorType::ResourceNotFound), "{error:?}");
-    assert_eq!(in_tenant.unwrap().into_input().unwrap(), vehicle);
+    assert_equivalent(&in_tenant.unwrap().into_input().unwrap(), &vehicle);
 }
 
 /// Creates an entity in the default tenant and retrieves it from a tenant that does not exist.

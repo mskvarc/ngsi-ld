@@ -87,3 +87,19 @@ fn instances_are_equal_however_they_were_built() {
     assert_eq!(Instances::one(instance(None)), Instances::try_from_vec(vec![instance(None)]).unwrap());
     assert_ne!(pushed, instances(3));
 }
+
+#[test]
+fn instances_are_equal_in_any_order_and_paired_by_dataset_id() {
+    let given = |order: [Option<usize>; 3]| Instances::try_from_vec(order.into_iter().map(|number| instance(number.map(named))).collect()).unwrap();
+    assert_eq!(given([Some(0), Some(1), None]), given([None, Some(1), Some(0)]));
+    assert_ne!(given([Some(0), Some(1), None]), given([Some(0), Some(2), None]));
+    assert_ne!(Instances::one(instance(None)), Instances::one(instance(Some(DatasetId::DefaultInstance))));
+}
+
+#[test]
+fn fifty_thousand_instances_are_equal_in_reverse_order() {
+    let reversed = Instances::try_from_vec((0..50_000).rev().map(|number| instance(Some(named(number)))).collect()).unwrap();
+    assert_eq!(reversed, instances(50_000));
+    let shifted = Instances::try_from_vec((1..=50_000).map(|number| instance(Some(named(number)))).collect()).unwrap();
+    assert_ne!(shifted, instances(50_000));
+}

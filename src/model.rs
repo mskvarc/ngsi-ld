@@ -84,6 +84,12 @@
 //!
 //! [`Representation`], [`Lossless`], [`SimplifiedSpelling`].
 //!
+//! # Equivalence
+//!
+//! `==` compares documents as written. A broker may return what a client wrote in another spelling of the same value,
+//! such as a timestamp with other fraction digits or a number with another lexical form; [`Equivalent`] compares
+//! documents up to those spellings.
+//!
 //! # Errors
 //!
 //! [`ProblemDetails`], [`ErrorType`], [`BuildError`], [`BuildProblem`], [`ProblemKind`], [`MemberProblem`],
@@ -139,6 +145,7 @@ pub use crate::model::{
         completeness::{Complete, Completeness, Projected},
         draft::{IdDraft, ScopeDraft, TypeDraft},
     },
+    equivalence::Equivalent,
     feature::{Feature, FeatureCollection, GeoJsonType},
     fragment::{EntityFragment, PendingChanges, ScopeChange},
     identifier::{DatasetId, EntityId, InstanceId},
@@ -210,6 +217,7 @@ pub mod discovery;
 mod document_error;
 mod duration;
 mod entity;
+mod equivalence;
 pub mod evolution;
 pub(crate) mod feature;
 mod fragment;

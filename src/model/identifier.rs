@@ -98,7 +98,7 @@ impl TryFrom<String> for EntityId {
 ///
 /// The default instance has no dataset id, or, written explicitly, the JSON-LD keyword `@none`. Both mean the
 /// same instance; the explicit spelling is kept as [`DatasetId::DefaultInstance`] so a document that used it is
-/// written back the way it was read.
+/// written back the way it was read, and [`Equivalent`](crate::model::Equivalent) reads both as the default instance.
 ///
 /// ```
 /// use iri_rs::iri;
@@ -128,6 +128,11 @@ impl From<Uri> for DatasetId {
 }
 
 impl DatasetId {
+    /// The dataset id of a named instance: `None` for the default instance, written with no dataset id or with `@none`.
+    pub(crate) fn of_named(dataset_id: Option<&DatasetId>) -> Option<&DatasetId> {
+        dataset_id.filter(|dataset_id| !dataset_id.is_default_instance())
+    }
+
     /// Parses `text` like [`FromStr`], and writes a named instance back as given (see [`Uri::verbatim`]).
     ///
     /// # Errors

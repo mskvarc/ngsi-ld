@@ -1,7 +1,7 @@
 //! Append Attributes (clause 6.6.3.1), Update Attributes (clause 6.6.3.2), Partial Attribute Update (clause
 //! 6.7.3.1), Replace Attribute (clause 6.7.3.3) and Delete Attribute (clause 6.7.3.2).
 
-use crate::broker::{attribute_names, client, create, entity_id, name, property, property_value, remove};
+use crate::broker::{assert_equivalent, attribute_names, client, create, entity_id, name, property, property_value, remove};
 use cefact_units::UnitCode;
 use iri_rs::iri;
 use ngsi_ld::{
@@ -72,8 +72,8 @@ async fn append_attributes_adds_new_attributes_and_overwrites_existing_ones() {
     assert_eq!(outcome.unwrap(), UpdateOutcome::Done);
     let stored = stored.unwrap();
     assert_eq!(attribute_names(&stored), ["brandName", "color", "speed"]);
-    assert_eq!(property_value(&stored, "color"), Some(&Value::from("white")));
-    assert_eq!(property(&stored, "speed").unwrap().value(), &Value::from(70));
+    assert_equivalent(&property_value(&stored, "color"), &Some(&Value::from("white")));
+    assert_equivalent(property(&stored, "speed").unwrap().value(), &Value::from(70));
     assert_eq!(property(&stored, "speed").unwrap().unit_code(), None);
 }
 
@@ -92,8 +92,8 @@ async fn append_attributes_without_overwrite_keeps_existing_ones_and_reports_the
     remove(&client, &id).await;
     let stored = stored.unwrap();
     assert_eq!(attribute_names(&stored), ["brandName", "mileage", "speed"]);
-    assert_eq!(property_value(&stored, "speed"), Some(&Value::from(80)));
-    assert_eq!(property_value(&stored, "mileage"), Some(&Value::from(12000)));
+    assert_equivalent(&property_value(&stored, "speed"), &Some(&Value::from(80)));
+    assert_equivalent(&property_value(&stored, "mileage"), &Some(&Value::from(12000)));
     match outcome.unwrap() {
         UpdateOutcome::Partial(result) => assert!(not_updated(&result, "speed"), "{result:?}"),
         UpdateOutcome::Done => panic!("an attribute that was kept is reported as appended"),
@@ -111,7 +111,7 @@ async fn update_attributes_changes_attributes_the_entity_has() {
     let stored = client.entities().retrieve(&id).send().await.map(Retrieved::into_body);
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), UpdateOutcome::Done);
-    assert_eq!(property_value(&stored.unwrap(), "brandName"), Some(&Value::from("Mercedes-Benz")));
+    assert_equivalent(&property_value(&stored.unwrap(), "brandName"), &Some(&Value::from("Mercedes-Benz")));
 }
 
 #[tokio::test]
@@ -127,8 +127,8 @@ async fn update_attributes_appends_attributes_the_entity_lacks() {
     remove(&client, &id).await;
     let stored = stored.unwrap();
     assert_eq!(outcome.unwrap(), UpdateOutcome::Done);
-    assert_eq!(property(&stored, "speed").unwrap().value(), &Value::from(70));
-    assert_eq!(property(&stored, "color").unwrap().value(), &Value::from("red"));
+    assert_equivalent(property(&stored, "speed").unwrap().value(), &Value::from(70));
+    assert_equivalent(property(&stored, "color").unwrap().value(), &Value::from("red"));
 }
 
 #[tokio::test]
@@ -160,9 +160,9 @@ async fn partial_attribute_update_changes_the_members_it_names_and_keeps_the_oth
     assert_eq!(outcome.unwrap(), UpdateOutcome::Done);
     let stored = stored.unwrap();
     let speed = property(&stored, "speed").unwrap();
-    assert_eq!(speed.value(), &Value::from(90));
+    assert_equivalent(speed.value(), &Value::from(90));
     assert_eq!(speed.unit_code(), Some(&UnitCode::Kmh));
-    assert_eq!(speed.meta().observed_at, Some(observed_at));
+    assert_equivalent(&speed.meta().observed_at, &Some(observed_at));
 }
 
 #[tokio::test]
@@ -194,7 +194,7 @@ async fn replace_attribute_replaces_the_whole_instance() {
     remove(&client, &id).await;
     assert_eq!(outcome.unwrap(), UpdateOutcome::Done);
     let stored = stored.unwrap().into_input().unwrap();
-    assert_eq!(stored.attribute(&name("speed")), Some(&Instances::one(replacement)));
+    assert_equivalent(&stored.attribute(&name("speed")), &Some(&Instances::one(replacement)));
 }
 
 #[tokio::test]

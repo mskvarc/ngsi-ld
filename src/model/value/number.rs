@@ -52,7 +52,8 @@ pub struct NumberError;
 
 /// A JSON number, kept with the exact lexical form it was read or written with.
 ///
-/// For example, `1.10` stays `1.10`.
+/// For example, `1.10` stays `1.10`. `==` compares the lexical forms, and [`Equivalent`](crate::model::Equivalent) the
+/// numbers they write.
 ///
 /// A number the Rust primitives cannot hold exactly, such as a decimal beyond the precision of an `f64` or an
 /// integer beyond the range of a `u64`, is parsed from its lexical form (clause 4.6.3 takes JSON numbers as IETF RFC

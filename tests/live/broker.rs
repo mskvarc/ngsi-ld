@@ -12,6 +12,7 @@ use ngsi_ld::{
         AttributeName,
         Entity,
         EntityId,
+        Equivalent,
         ErrorType,
         Input,
         Instances,
@@ -24,7 +25,8 @@ use ngsi_ld::{
         VocabTerm,
     },
 };
-use std::{env, process, time::SystemTime};
+use pretty_assertions::assert_eq;
+use std::{env, fmt::Debug, process, time::SystemTime};
 use url::Url;
 
 /// The environment variable naming the API root of the broker under test.
@@ -149,6 +151,16 @@ pub(crate) fn property<'e>(entity: &'e Entity<Output>, attribute: &str) -> Optio
 /// The value of the default instance of the Property `attribute`, if the entity has it as a Property.
 pub(crate) fn property_value<'e>(entity: &'e Entity<Output>, attribute: &str) -> Option<&'e Value> {
     property(entity, attribute).map(Property::value)
+}
+
+/// Asserts that what the broker answered is equivalent to what was written: a broker may answer with another spelling
+/// of the same value, such as a number with another lexical form or a timestamp with other fraction digits.
+#[track_caller]
+pub(crate) fn assert_equivalent<T: Equivalent + Debug + PartialEq>(answered: &T, written: &T) {
+    // Equal values are equivalent, so this fails, showing how the two differ.
+    if !answered.equivalent(written) {
+        assert_eq!(answered, written, "the answer is not equivalent to what was written");
+    }
 }
 
 /// The names of the entity's attributes, sorted: a JSON object's member order carries no meaning, so a broker

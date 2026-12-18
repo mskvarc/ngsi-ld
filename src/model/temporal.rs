@@ -106,8 +106,9 @@ fn write_date(f: &mut fmt::Formatter<'_>, date: civil::Date) -> fmt::Result {
 ///
 /// The number of fraction digits is part of the value, so equal instants written with a different number of
 /// digits compare unequal: the type represents a lexical value, and a document read and written back keeps its
-/// spelling. A comma before the fraction, which clause 4.6.3 accepts in requests, is read and written as a point;
-/// [`DateTime::verbatim`] keeps the comma, and the value still equals the same instant written with a point.
+/// spelling. [`Equivalent`](crate::model::Equivalent) compares the instants. A comma before the fraction, which clause
+/// 4.6.3 accepts in requests, is read and written as a point; [`DateTime::verbatim`] keeps the comma, and the value
+/// still equals the same instant written with a point.
 ///
 /// ```
 /// use ngsi_ld::model::DateTime;
@@ -267,8 +268,8 @@ impl fmt::Display for Date {
 ///
 /// NGSI-LD clause 4.6.3.
 ///
-/// Like [`DateTime`], the number of fraction digits written is part of the value, and [`Time::verbatim`] keeps a
-/// comma before the fraction.
+/// Like [`DateTime`], the number of fraction digits written is part of the value, which
+/// [`Equivalent`](crate::model::Equivalent) leaves out, and [`Time::verbatim`] keeps a comma before the fraction.
 ///
 /// ```
 /// use ngsi_ld::model::Time;

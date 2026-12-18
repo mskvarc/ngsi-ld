@@ -12,6 +12,7 @@ use ngsi_ld::{
         AttributeName,
         DateTime,
         EntityId,
+        Equivalent,
         ErrorType,
         Input,
         Property,
@@ -86,13 +87,13 @@ async fn main() -> anyhow::Result<()> {
 
     // The instances of an evolution come in no fixed order, so the first reading is found by its observedAt,
     // compared as an instant.
-    let first_minute = at(3)?.timestamp();
+    let first_minute = at(3)?;
     let first = normalized
         .attribute(&speed)
         .and_then(|evolution| {
             evolution
                 .iter()
-                .find(|reading| reading.meta().observed_at.is_some_and(|observed| observed.timestamp() == first_minute))
+                .find(|reading| reading.meta().observed_at.is_some_and(|observed| observed.equivalent(&first_minute)))
         })
         .and_then(|reading| reading.meta().output.instance_id.clone())
         .context("the broker returned no identified reading observed at 12:03")?;

@@ -41,6 +41,9 @@ impl InvalidJson {
 
 /// A JSON value kept verbatim, with its member order and number spelling.
 ///
+/// `==` compares the members in order and the numbers as written; [`Equivalent`](crate::model::Equivalent) compares
+/// the members by name and the numbers they write.
+///
 /// The crate keeps this way the JSON no JSON-LD processor interprets: the `json` and `previousJson` of a
 /// `JsonProperty` (NGSI-LD clause 4.5.24), what a JSON literal in a [`Value`](crate::model::Value) holds (clause 4.5.0,
 /// W3C JSON-LD 1.1 section 4.2.2), the members beside `@context` in a local context document, which clause 5.13.2.3
@@ -143,6 +146,11 @@ impl RawJson {
     /// Wraps a value read from a document.
     pub(crate) const fn from_json(json: Json) -> Self {
         Self(json)
+    }
+
+    /// Returns the JSON tree.
+    pub(crate) const fn as_json(&self) -> &Json {
+        &self.0
     }
 
     /// Copies a value out of a document that keeps its own tree, on a stack that grows with the depth.

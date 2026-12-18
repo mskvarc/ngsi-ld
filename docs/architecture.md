@@ -14,6 +14,10 @@ Every entity and attribute type has a direction. You send `Input` and `Patch` do
 
 Normalized and concise lose nothing, so one `Entity` type reads and writes both. Simplified keeps only values, so it is a separate type, `SimplifiedEntity`, and a simplified query returns it. GeoJSON wraps these types in a `Feature`. A projection that drops `id` or `type` gives you `Entity<Output, Projected>`.
 
+## Comparing Documents
+
+`==` compares documents as written, so a document read and written back equals itself. A broker may answer with another spelling of the same value: a timestamp with other fraction digits, a number with another lexical form, a single type where an array of one was sent. `model::Equivalent` compares documents up to the spellings the specification reads as the same, so a client can check an answer against what it wrote.
+
 ## Documents Under a User `@context`
 
 The readers read members and values as the core context names and writes them. A broker compacts what it answers against the `@context` of the request, so a user context with keyword aliases, other terms for core IRIs, a default language or base direction, or type and container mappings writes the same document another way. With `linked-data`, `ActiveContext::core_spelling` reads such a document as JSON-LD reads it under its active context and writes it in the core spelling, keeping its structure. `Client::with_active_context`, `ResponseContext::with_active_context` and `receiver::Listener::active_context` read answers and notifications that way.
