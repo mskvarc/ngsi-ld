@@ -96,7 +96,7 @@ use ngsi_ld::{
         Value,
         evolution::{SimplifiedTemporalInput, TemporalAttributes, TemporalEntity, TemporalValue, TemporalValues},
     },
-    query::EntitySelector,
+    query::{EntitySelector, q},
     registration::RegistrationFragment,
     scripted::Answer,
     snapshot::{QueryDocument, Snapshot, SnapshotClone, SnapshotId},
@@ -190,11 +190,7 @@ fn registration_subscription() -> Subscription<Input, RegistrationSubscription> 
 
 /// A snapshot of the fast vehicles.
 fn snapshot() -> Snapshot<Input> {
-    let fast = QueryDocument::builder()
-        .entities([every_vehicle()])
-        .q("speed>50".parse().unwrap())
-        .build()
-        .unwrap();
+    let fast = QueryDocument::builder().entities([every_vehicle()]).q(q::attr("speed").gt(50)).build().unwrap();
     Snapshot::builder().query(fast).build().unwrap()
 }
 

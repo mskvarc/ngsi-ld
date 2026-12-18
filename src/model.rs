@@ -231,7 +231,7 @@ pub(crate) mod language;
 mod media_type;
 #[macro_use]
 pub(crate) mod member_change;
-mod member_problem;
+pub(crate) mod member_problem;
 pub(crate) mod nesting;
 pub(crate) mod null;
 mod one_or_many;

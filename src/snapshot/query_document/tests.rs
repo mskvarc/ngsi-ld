@@ -11,7 +11,18 @@ use crate::{
         evolution::{AggregationMethod, TemporalAttributeName},
         reader::parse_json,
     },
-    query::{EntityMapReturn, EntitySelector, EntitySplitting, Join, temporal_query::TemporalQuery},
+    query::{
+        EntityMapReturn,
+        EntitySelector,
+        EntitySplitting,
+        Join,
+        Problem as QueryProblem,
+        language_filter,
+        ordering,
+        projection,
+        q,
+        temporal_query::{self, TemporalQuery},
+    },
     snapshot::{EntityQuery, Problem, QueryDocument, QueryKind, QueryMember, SnapshotField, TemporalEvolutionQuery, query_document::reader::read_query},
     subscription::ReadErrorKind,
 };
@@ -111,6 +122,45 @@ fn a_query_builder_refuses_only_what_the_tables_forbid() {
         .build()
         .unwrap();
     assert_eq!(temporal.join(), Some(Join::Flat));
+}
+
+#[test]
+fn every_invalid_query_language_builder_is_named_by_its_member() {
+    let error = QueryDocument::<EntityQuery>::builder()
+        .q(q::attr("speed limit").gt(50))
+        .pick(projection::attributes(["a b"]))
+        .lang(language_filter::language("not a tag"))
+        .ordering(ordering::nearest("location"))
+        .build()
+        .unwrap_err();
+    let members: Vec<_> = error
+        .problems()
+        .iter()
+        .map(|problem| {
+            if let Problem::Member(MemberProblem::InvalidQuery { member, .. }) = problem {
+                Some(*member)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        members,
+        [QueryMember::Q, QueryMember::Pick, QueryMember::Lang, QueryMember::Ordering].map(|member| Some(SnapshotField::Query(member)))
+    );
+    let history = QueryDocument::temporal_builder(temporal_query::after("2024-05-01T10:00:00Z".parse().unwrap()).last_n(0))
+        .build()
+        .unwrap_err();
+    assert!(
+        matches!(
+            history.problems(),
+            [Problem::Member(MemberProblem::InvalidQuery {
+                member: SnapshotField::Query(QueryMember::TemporalQ),
+                source,
+            })] if matches!(source.problems(), [QueryProblem::ZeroLastN])
+        ),
+        "{history:?}"
+    );
 }
 
 #[test]

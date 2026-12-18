@@ -45,7 +45,7 @@ pub(crate) mod writer;
 ///
 /// let fast = QueryDocument::builder()
 ///     .entities(["Vehicle"])
-///     .q(q::attr("speed").gt(50).build()?)
+///     .q(q::attr("speed").gt(50))
 ///     .build()?;
 /// assert_eq!(
 ///     fast.render().to_string(),

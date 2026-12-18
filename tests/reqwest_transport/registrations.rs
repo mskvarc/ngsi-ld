@@ -15,7 +15,7 @@ use ngsi_ld::{
         operation::{ArgumentError, SystemAttributes},
     },
     model::{DateTime, Input},
-    query::EntitySelector,
+    query::{EntitySelector, q::Query},
     registration::{RegistrationFragment, RegistrationId, RegistrationTypeMember},
     subscription::{Endpoint, NotificationParams, RegistrationSubscription, Subscription, SubscriptionId},
 };
@@ -211,7 +211,7 @@ async fn a_registration_subscription_is_created_and_retrieved_on_csource_subscri
     let endpoint = Endpoint::builder("http://my.endpoint.org/registrations").build().unwrap();
     let watch: Subscription<Input, RegistrationSubscription> = Subscription::registration_builder()
         .entities([EntitySelector::new("Vehicle".parse().unwrap())])
-        .csf(r#"mode=="inclusive""#.parse().unwrap())
+        .csf(r#"mode=="inclusive""#.parse::<Query>().unwrap())
         .notification(NotificationParams::builder(endpoint).build().unwrap())
         .build()
         .unwrap();

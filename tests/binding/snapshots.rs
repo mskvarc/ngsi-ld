@@ -72,7 +72,7 @@ const LONGER: &str = r#"{"type":"Snapshot","snapshotLifetime":"PT2H","endpoint":
 /// `SNAP`, as a client sends it.
 fn snap() -> Snapshot<Input> {
     let vehicles = || EntitySelector::new("Vehicle".parse().unwrap());
-    let fast = QueryDocument::builder().entities([vehicles()]).q("speed>50".parse().unwrap()).build().unwrap();
+    let fast = QueryDocument::builder().entities([vehicles()]).q(q::attr("speed").gt(50)).build().unwrap();
     let history = QueryDocument::temporal_builder(TemporalQuery::after("2024-05-01T10:00:00Z".parse().unwrap()))
         .entities([vehicles()])
         .build()

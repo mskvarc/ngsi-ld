@@ -12,6 +12,7 @@ use crate::{
         NotPositive,
         Number,
         draft::resolve_required_drafts,
+        member_problem::resolve_query,
         name::draft::{resolve_names, resolve_required_names},
     },
     query::{
@@ -19,13 +20,13 @@ use crate::{
         EntitySelectorDraft,
         EntitySplitting,
         Join,
-        geoquery::GeoQuery,
-        language_filter::LanguageFilter,
-        ordering::EntityOrdering,
-        projection::Projection,
-        q::Query,
-        scope_query::ScopeQuery,
-        temporal_query::TemporalQuery,
+        geoquery::builders::GeoQueryBuilder,
+        language_filter::builders::LanguageFilterBuilder,
+        ordering::builders::EntityOrderingBuilder,
+        projection::builders::ProjectionBuilder,
+        q::builders::QueryBuilder,
+        scope_query::builders::ScopeQueryBuilder,
+        temporal_query::builders::TemporalQueryBuilder,
     },
     seal::Seal,
     snapshot::{
@@ -50,22 +51,23 @@ impl<K: QueryKind> QueryDocument<K> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing every invalid attribute name, an empty `entities` or `attrs`, a
-    /// `joinLevel` of 0, and every rule of Table 5.2.23-1 the members break together.
+    /// `build()` returns [`BuildError`] listing every invalid attribute name, every query-language builder that
+    /// cannot build its member, an empty `entities` or `attrs`, a `joinLevel` of 0, and every rule of Table 5.2.23-1
+    /// the members break together.
     #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = ""))]
     fn new(
-        #[builder(field)] kind_members: <K::Members as KindMembers>::Pending,
+        #[builder(field)] kind_members: <K::Members as KindMembers>::Draft,
         #[builder(with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
         entities: Option<Vec<EntitySelectorDraft>>,
-        q: Option<Query>,
-        geo_q: Option<GeoQuery>,
-        scope_q: Option<ScopeQuery>,
+        #[builder(into)] q: Option<QueryBuilder>,
+        #[builder(into)] geo_q: Option<GeoQueryBuilder>,
+        #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
         #[builder(with = |names: impl IntoIterator<Item = impl Into<K::AttrsDraft>>| names.into_iter().map(Into::into).collect())] attrs: Option<
             Vec<K::AttrsDraft>,
         >,
-        pick: Option<Projection>,
-        omit: Option<Projection>,
-        csf: Option<Query>,
+        #[builder(into)] pick: Option<ProjectionBuilder>,
+        #[builder(into)] omit: Option<ProjectionBuilder>,
+        #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
         #[builder(with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Option<Vec<DatasetId>>,
         #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())]
@@ -77,8 +79,8 @@ impl<K: QueryKind> QueryDocument<K> {
         >,
         join: Option<Join>,
         join_level: Option<u32>,
-        lang: Option<LanguageFilter>,
-        ordering: Option<EntityOrdering>,
+        #[builder(into)] lang: Option<LanguageFilterBuilder>,
+        #[builder(into)] ordering: Option<EntityOrderingBuilder>,
         #[builder(default)] split_entities: EntitySplitting,
     ) -> Result<Self, BuildError<Problem>> {
         let mut problems = Vec::new();
@@ -100,12 +102,15 @@ impl<K: QueryKind> QueryDocument<K> {
         let attrs = resolve_required_names(field(QueryMember::Attrs), attrs, &mut problems);
         let expand_values = resolve_names(field(QueryMember::ExpandValues), expand_values, &mut problems);
         let json_keys = resolve_names(field(QueryMember::JsonKeys), json_keys, &mut problems);
-        let kind_members = K::Members::complete(Seal::new(), kind_members);
-        if kind_members.is_none() {
-            problems.push(Problem::from(MemberProblem::Missing {
-                member: field(QueryMember::TemporalQ),
-            }));
-        }
+        let q = resolve_query(field(QueryMember::Q), q, &mut problems);
+        let geo_q = resolve_query(field(QueryMember::GeoQ), geo_q, &mut problems);
+        let scope_q = resolve_query(field(QueryMember::ScopeQ), scope_q, &mut problems);
+        let pick = resolve_query(field(QueryMember::Pick), pick, &mut problems);
+        let omit = resolve_query(field(QueryMember::Omit), omit, &mut problems);
+        let csf = resolve_query(field(QueryMember::Csf), csf, &mut problems);
+        let lang = resolve_query(field(QueryMember::Lang), lang, &mut problems);
+        let ordering = resolve_query(field(QueryMember::Ordering), ordering, &mut problems);
+        let kind_members = K::Members::resolve(Seal::new(), kind_members, &mut problems);
         let query = kind_members.map(|kind_members| Self {
             entities,
             q,
@@ -138,8 +143,9 @@ impl QueryDocument<EntityQuery> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing every invalid attribute name, an empty `entities` or `attrs`, a
-    /// `joinLevel` of 0, and every rule of Table 5.2.23-1 the members break together.
+    /// `build()` returns [`BuildError`] listing every invalid attribute name, every query-language builder that
+    /// cannot build its member, an empty `entities` or `attrs`, a `joinLevel` of 0, and every rule of Table 5.2.23-1
+    /// the members break together.
     pub fn builder() -> QueryDocumentBuilder<EntityQuery> {
         Self::kind_builder()
     }
@@ -166,9 +172,9 @@ impl QueryDocument<TemporalEvolutionQuery> {
     /// # Errors
     ///
     /// `build()` returns [`BuildError`] as [`QueryDocument::builder`] does.
-    pub fn temporal_builder(temporal_q: TemporalQuery) -> QueryDocumentBuilder<TemporalEvolutionQuery> {
+    pub fn temporal_builder(temporal_q: impl Into<TemporalQueryBuilder>) -> QueryDocumentBuilder<TemporalEvolutionQuery> {
         let mut builder = Self::kind_builder();
-        builder.kind_members.temporal_q = Some(temporal_q);
+        builder.kind_members.temporal_q = Some(temporal_q.into());
         builder
     }
 }

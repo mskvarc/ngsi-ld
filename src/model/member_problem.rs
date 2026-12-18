@@ -3,8 +3,8 @@
 //! them for its own members, `M`.
 
 use crate::{
-    model::{NameError, NotPositive},
-    query::type_selection::SelectableTypeError,
+    model::{BuildError, NameError, NotPositive},
+    query::{Problem as QueryProblem, type_selection::SelectableTypeError},
 };
 
 /// A problem with the member `member` of a document, found by a builder or a reader.
@@ -98,4 +98,26 @@ pub enum MemberProblem<M> {
         /// The member.
         member: M,
     },
+    /// The builder given for a member written in a query language (`q`, `geoQ`, `scopeQ`, `csf`, `temporalQ`,
+    /// `pick`, `omit`, `lang` or `ordering`) could not build it.
+    #[error("`{member}` is not a valid query-language value")]
+    InvalidQuery {
+        /// The member.
+        member: M,
+        /// Every problem the builder found.
+        #[source]
+        source: BuildError<QueryProblem>,
+    },
+}
+
+/// Builds the query-language member `member` from the builder given, recording its problems.
+pub(crate) fn resolve_query<B: TryInto<V, Error = BuildError<QueryProblem>>, V, M, P: From<MemberProblem<M>>>(
+    member: M,
+    builder: Option<B>,
+    problems: &mut Vec<P>,
+) -> Option<V> {
+    builder?
+        .try_into()
+        .map_err(|source| problems.push(P::from(MemberProblem::InvalidQuery { member, source })))
+        .ok()
 }

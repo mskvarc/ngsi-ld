@@ -5,6 +5,7 @@ use crate::{
         DocumentError,
         MemberChange,
         member_change::delete_member,
+        member_problem::resolve_query,
         reader::{once, within},
     },
     query::temporal_query::TemporalQuery,
@@ -27,6 +28,7 @@ use std::{error::Error, fmt::Debug, hash::Hash};
 pub(crate) mod sealed {
     use crate::{
         model::DocumentError,
+        query::temporal_query::builders::TemporalQueryBuilder,
         seal::Seal,
         subscription::{EntitySubscription, Problem, ReadErrorKind, RegistrationSubscription, SubscriptionMember},
     };
@@ -43,6 +45,11 @@ pub(crate) mod sealed {
     pub trait KindMembers: Default + Debug + Clone + PartialEq + Eq + Send + Sync {
         /// What a fragment changes in the block: each member set, deleted, or left as it is.
         type Changes: KindChanges;
+        /// The block as a builder holds it: each member as the caller gave it.
+        type Draft: Default;
+
+        /// Builds the block from what a builder holds, recording the problems of each member.
+        fn resolve(seal: Seal, draft: Self::Draft, problems: &mut Vec<Problem>) -> Self;
 
         /// Reads `member` into the block, or returns `json` when the block has no such member: the member of the
         /// other kind.
@@ -54,6 +61,12 @@ pub(crate) mod sealed {
 
     /// The changes a fragment makes to the members only one kind of subscription has.
     pub trait KindChanges: Default + Debug + Clone + PartialEq + Eq + Send + Sync {
+        /// The block as a fragment builder holds it: each member set, as the caller gave it.
+        type Draft: Default;
+
+        /// Builds the block from what a fragment builder holds, recording the problems of each member.
+        fn resolve(seal: Seal, draft: Self::Draft, problems: &mut Vec<Problem>) -> Self;
+
         /// Deletes `member`, one of the members only a kind has, recording a member of the other kind and a member
         /// both set and deleted.
         fn delete(&mut self, seal: Seal, member: SubscriptionMember, problems: &mut Vec<Problem>);
@@ -63,6 +76,13 @@ pub(crate) mod sealed {
 
         /// Writes the changes the block holds, in canonical order.
         fn write(&self, seal: Seal, object: &mut Object);
+    }
+
+    /// `temporalQ` as the builder of a Context Source Registration Subscription, or of its fragment, holds it.
+    #[derive(Debug, Default)]
+    pub struct TemporalQueryDraft {
+        /// The builder of `temporalQ`.
+        pub(crate) temporal_q: Option<TemporalQueryBuilder>,
     }
 }
 
@@ -142,6 +162,11 @@ pub struct EntitySubscriptionMembers(());
 
 impl sealed::KindMembers for EntitySubscriptionMembers {
     type Changes = EntitySubscriptionChanges;
+    type Draft = ();
+
+    fn resolve(_: Seal, (): (), _: &mut Vec<Problem>) -> Self {
+        Self(())
+    }
 
     fn read<P: Error>(&mut self, _: Seal, _: SubscriptionMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
         Ok(Some(json))
@@ -155,6 +180,12 @@ impl sealed::KindMembers for EntitySubscriptionMembers {
 pub struct EntitySubscriptionChanges(());
 
 impl sealed::KindChanges for EntitySubscriptionChanges {
+    type Draft = ();
+
+    fn resolve(_: Seal, (): (), _: &mut Vec<Problem>) -> Self {
+        Self(())
+    }
+
     fn delete(&mut self, _: Seal, member: SubscriptionMember, problems: &mut Vec<Problem>) {
         problems.push(Problem::MemberOfOtherKind { member });
     }
@@ -178,6 +209,13 @@ pub struct RegistrationSubscriptionMembers {
 
 impl sealed::KindMembers for RegistrationSubscriptionMembers {
     type Changes = RegistrationSubscriptionChanges;
+    type Draft = sealed::TemporalQueryDraft;
+
+    fn resolve(_: Seal, draft: sealed::TemporalQueryDraft, problems: &mut Vec<Problem>) -> Self {
+        Self {
+            temporal_q: resolve_query(SubscriptionField::from(SubscriptionMember::TemporalQ), draft.temporal_q, problems),
+        }
+    }
 
     fn read<P: Error>(&mut self, _: Seal, member: SubscriptionMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
         if member != SubscriptionMember::TemporalQ {
@@ -208,6 +246,14 @@ pub struct RegistrationSubscriptionChanges {
 }
 
 impl sealed::KindChanges for RegistrationSubscriptionChanges {
+    type Draft = sealed::TemporalQueryDraft;
+
+    fn resolve(_: Seal, draft: sealed::TemporalQueryDraft, problems: &mut Vec<Problem>) -> Self {
+        Self {
+            temporal_q: resolve_query(SubscriptionField::from(SubscriptionMember::TemporalQ), draft.temporal_q, problems).map(MemberChange::Set),
+        }
+    }
+
     fn delete(&mut self, _: Seal, member: SubscriptionMember, problems: &mut Vec<Problem>) {
         if member == SubscriptionMember::TemporalQ {
             delete_member(&mut self.temporal_q, SubscriptionField::from(member), problems);

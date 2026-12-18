@@ -67,7 +67,7 @@ use bon::bon;
 ///     let subscription = Subscription::builder()
 ///         .entities(["Vehicle"])
 ///         .watched_attributes(["speed"])
-///         .q(q::attr("speed").gt(50).build()?)
+///         .q(q::attr("speed").gt(50))
 ///         .notification(
 ///             NotificationParams::builder(
 ///                 Endpoint::builder("http://my.endpoint.org/notify").build()?,

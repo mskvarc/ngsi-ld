@@ -14,6 +14,7 @@ use crate::{
         Number,
         UrlDraft,
         draft::resolve_required_drafts,
+        member_problem::resolve_query,
         name::draft::{resolve_names, resolve_required_names},
         value::positive_number::resolve_positive,
     },
@@ -21,12 +22,13 @@ use crate::{
         EntitySelectorDraft,
         EntitySplitting,
         Locality,
-        geoquery::GeoQuery,
-        language_filter::LanguageFilter,
-        q::Query,
-        scope_query::ScopeQuery,
-        temporal_query::TemporalQuery,
+        geoquery::builders::GeoQueryBuilder,
+        language_filter::builders::LanguageFilterBuilder,
+        q::builders::QueryBuilder,
+        scope_query::builders::ScopeQueryBuilder,
+        temporal_query::builders::TemporalQueryBuilder,
     },
+    seal::Seal,
     subscription::{
         Activation,
         NotificationParams,
@@ -38,7 +40,7 @@ use crate::{
         SubscriptionFragment,
         SubscriptionKind,
         SubscriptionMember,
-        kind::sealed::KindMembers,
+        kind::sealed::{KindChanges, KindMembers},
     },
 };
 use bon::bon;
@@ -51,14 +53,14 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every number that is not
-    /// greater than 0, an empty list Table 5.2.12-1 forbids, a repeated trigger, a member both set and deleted, a
+    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every query-language builder
+    /// that cannot build its member, every number that is not greater than 0, an empty list Table 5.2.12-1 forbids, a repeated trigger, a member both set and deleted, a
     /// deleted member of the other kind of subscription, and `watchedAttributes` or `throttling` set together with
     /// `timeInterval`.
     #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = "pub(crate)"))]
     fn new(
         #[builder(field)] deletions: Vec<SubscriptionMember>,
-        #[builder(field)] kind_members: <K::Members as KindMembers>::Changes,
+        #[builder(field)] kind_members: <<K::Members as KindMembers>::Changes as KindChanges>::Draft,
         #[builder(into)] subscription_name: Option<String>,
         #[builder(into)] description: Option<String>,
         #[builder(with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
@@ -70,12 +72,12 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
         >,
         #[builder(into)] time_interval: Option<Number>,
         #[builder(into)] throttling: Option<Number>,
-        q: Option<Query>,
-        geo_q: Option<GeoQuery>,
-        scope_q: Option<ScopeQuery>,
-        csf: Option<Query>,
+        #[builder(into)] q: Option<QueryBuilder>,
+        #[builder(into)] geo_q: Option<GeoQueryBuilder>,
+        #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
+        #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Option<Vec<DatasetId>>,
-        lang: Option<LanguageFilter>,
+        #[builder(into)] lang: Option<LanguageFilterBuilder>,
         #[builder(with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] expand_values: Option<
             Vec<AttributeNameDraft>,
         >,
@@ -110,6 +112,12 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
         let expand_values = expand_values.map(|names| resolve_names(field(SubscriptionMember::ExpandValues), names, &mut problems));
         let json_keys = json_keys.map(|names| resolve_names(field(SubscriptionMember::JsonKeys), names, &mut problems));
         let jsonld_context = jsonld_context.and_then(|url| url.resolve(field(SubscriptionMember::JsonldContext), &mut problems));
+        let q = resolve_query(field(SubscriptionMember::Q), q, &mut problems);
+        let geo_q = resolve_query(field(SubscriptionMember::GeoQ), geo_q, &mut problems);
+        let scope_q = resolve_query(field(SubscriptionMember::ScopeQ), scope_q, &mut problems);
+        let kind_members = <K::Members as KindMembers>::Changes::resolve(Seal::new(), kind_members, &mut problems);
+        let csf = resolve_query(field(SubscriptionMember::Csf), csf, &mut problems);
+        let lang = resolve_query(field(SubscriptionMember::Lang), lang, &mut problems);
         let mut fragment = Self {
             name: subscription_name.map(MemberChange::Set),
             description: description.map(MemberChange::Set),
@@ -146,8 +154,8 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
 
 impl<S: subscription_fragment_builder::State> SubscriptionFragmentBuilder<RegistrationSubscription, S> {
     /// Replaces the temporal query (`temporalQ`), which only a Context Source Registration Subscription has.
-    pub fn temporal_q(mut self, temporal_q: TemporalQuery) -> Self {
-        self.kind_members.temporal_q = Some(MemberChange::Set(temporal_q));
+    pub fn temporal_q(mut self, temporal_q: impl Into<TemporalQueryBuilder>) -> Self {
+        self.kind_members.temporal_q = Some(temporal_q.into());
         self
     }
 }

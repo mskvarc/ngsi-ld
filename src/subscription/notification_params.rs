@@ -12,9 +12,13 @@ use crate::{
         Output,
         Representation,
         SimplifiedSpelling,
+        member_problem::resolve_query,
         name::draft::resolve_required_names,
     },
-    query::{Join, projection::Projection},
+    query::{
+        Join,
+        projection::{Projection, builders::ProjectionBuilder},
+    },
     subscription::{Endpoint, NotificationMember, NotificationOutputMembers, Problem, SubscriptionDirection, SubscriptionField},
 };
 use bon::bon;
@@ -153,16 +157,17 @@ impl NotificationParams<Input> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing an invalid or empty `attributes`, a `joinLevel` of 0 or without a
-    /// `flat` or `inline` join, and `showChanges` with the simplified format (Table 5.2.14.1-1).
+    /// `build()` returns [`BuildError`] listing an invalid or empty `attributes`, a `pick` or `omit` builder that
+    /// cannot build its projection, a `joinLevel` of 0 or without a `flat` or `inline` join, and `showChanges` with
+    /// the simplified format (Table 5.2.14.1-1).
     #[builder]
     pub fn new(
         #[builder(start_fn)] endpoint: Endpoint,
         #[builder(with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attributes: Option<
             Vec<AttributeNameDraft>,
         >,
-        pick: Option<Projection>,
-        omit: Option<Projection>,
+        #[builder(into)] pick: Option<ProjectionBuilder>,
+        #[builder(into)] omit: Option<ProjectionBuilder>,
         format: Option<Representation>,
         #[builder(default)] simplified_spelling: SimplifiedSpelling,
         #[builder(default)] show_changes: ChangeReporting,
@@ -181,6 +186,8 @@ impl NotificationParams<Input> {
                 None
             })
         });
+        let pick = resolve_query(SubscriptionField::from(NotificationMember::Pick), pick, &mut problems);
+        let omit = resolve_query(SubscriptionField::from(NotificationMember::Omit), omit, &mut problems);
         let params = Self {
             attributes,
             pick,

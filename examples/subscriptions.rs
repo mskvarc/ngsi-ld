@@ -25,7 +25,7 @@ async fn main() -> anyhow::Result<()> {
         .subscription_name("fast vehicles")
         .entities(["Vehicle"])
         .watched_attributes(["speed"])
-        .q(q::attr("speed").gt(50).build()?)
+        .q(q::attr("speed").gt(50))
         .notification(NotificationParams::builder(endpoint).build()?)
         .build()?;
     let created = client.subscriptions().create(&subscription).send().await?;
@@ -41,7 +41,7 @@ async fn main() -> anyhow::Result<()> {
 
     let pause = SubscriptionFragment::builder()
         .activation(Activation::Paused)
-        .q(q::attr("speed").gt(80).build()?)
+        .q(q::attr("speed").gt(80))
         .build()?;
     client.subscriptions().update(&id, &pause).send().await?;
     let paused = client.subscriptions().retrieve(&id).send().await?;

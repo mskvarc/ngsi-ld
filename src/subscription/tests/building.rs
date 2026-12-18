@@ -15,7 +15,19 @@ use crate::{
         Representation,
         SimplifiedSpelling,
     },
-    query::{EntitySelector, EntitySelectorDraft, EntitySplitting, Join, Locality, geoquery::GeoQuery},
+    query::{
+        EntitySelector,
+        EntitySelectorDraft,
+        EntitySplitting,
+        Join,
+        Locality,
+        geoquery::GeoQuery,
+        language_filter::LanguageFilter,
+        projection::{self, Projection},
+        q::{self, Query},
+        scope_query::{self, ScopeQuery},
+        temporal_query,
+    },
     subscription::{
         Activation,
         ChangeReporting,
@@ -53,8 +65,8 @@ pub(super) fn full_notification() -> NotificationParams<Input> {
         .unwrap();
     NotificationParams::builder(endpoint)
         .attributes(["speed"])
-        .pick("speed,brandName".parse().unwrap())
-        .omit("owner".parse().unwrap())
+        .pick("speed,brandName".parse::<Projection>().unwrap())
+        .omit("owner".parse::<Projection>().unwrap())
         .format(Representation::Concise)
         .show_changes(ChangeReporting::WithPrevious)
         .system_attributes(SystemAttributeReporting::Omit)
@@ -88,12 +100,12 @@ pub(super) fn full_subscription() -> Subscription<Input> {
         .watched_attributes(["speed"])
         .notification_triggers([NotificationTrigger::AttributeUpdated, NotificationTrigger::EntityCreated])
         .throttling(5)
-        .q("speed>50".parse().unwrap())
+        .q("speed>50".parse::<Query>().unwrap())
         .geo_q(GeoQuery::parse(r#"{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40]}"#).unwrap())
-        .scope_q("/Madrid/#".parse().unwrap())
-        .csf("owner".parse().unwrap())
+        .scope_q("/Madrid/#".parse::<ScopeQuery>().unwrap())
+        .csf("owner".parse::<Query>().unwrap())
         .dataset_ids(["@none".parse().unwrap(), "urn:ngsi-ld:dataset:gps".parse().unwrap()])
-        .lang("fr-CH,fr;q=0.9".parse().unwrap())
+        .lang("fr-CH,fr;q=0.9".parse::<LanguageFilter>().unwrap())
         .expand_values(["gender", "colour"])
         .json_keys(["parkingTickets"])
         .locality(Locality::Distributed)
@@ -373,6 +385,80 @@ fn every_invalid_name_and_url_is_reported_together() {
         "{shown}"
     );
     assert!(shown.contains("; `jsonldContext` is not a valid URL: "), "{shown}");
+}
+
+#[test]
+fn every_invalid_query_language_builder_is_named_by_its_member() {
+    let error = Subscription::registration_builder()
+        .entities([vehicles()])
+        .q(q::attr("speed limit").gt(50))
+        .scope_q(scope_query::scope("/Madrid/9x"))
+        .csf(q::attr("9lives").exists())
+        .temporal_q(temporal_query::after("2024-05-01T10:00:00Z".parse().unwrap()).last_n(0))
+        .notification(notification())
+        .build()
+        .unwrap_err();
+    let members: Vec<_> = error
+        .problems()
+        .iter()
+        .map(|problem| {
+            if let Problem::Member(MemberProblem::InvalidQuery { member, .. }) = problem {
+                Some(*member)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        members,
+        [
+            SubscriptionMember::Q,
+            SubscriptionMember::ScopeQ,
+            SubscriptionMember::TemporalQ,
+            SubscriptionMember::Csf
+        ]
+        .map(|member| Some(SubscriptionField::Subscription(member)))
+    );
+    let fragment = SubscriptionFragment::registration_builder()
+        .q(q::attr("speed limit").gt(50))
+        .temporal_q(temporal_query::after("2024-05-01T10:00:00Z".parse().unwrap()).last_n(0))
+        .build()
+        .unwrap_err();
+    assert_eq!(fragment.problems().len(), 2, "{fragment:?}");
+    assert!(
+        matches!(
+            fragment.problems(),
+            [
+                Problem::Member(MemberProblem::InvalidQuery {
+                    member: SubscriptionField::Subscription(SubscriptionMember::Q),
+                    ..
+                }),
+                Problem::Member(MemberProblem::InvalidQuery {
+                    member: SubscriptionField::Subscription(SubscriptionMember::TemporalQ),
+                    ..
+                }),
+            ]
+        ),
+        "{fragment:?}"
+    );
+    let params = NotificationParams::builder(endpoint())
+        .pick(projection::attributes(["a b"]))
+        .build()
+        .unwrap_err();
+    assert!(
+        matches!(
+            params.problems(),
+            [Problem::Member(MemberProblem::InvalidQuery {
+                member: SubscriptionField::Notification(NotificationMember::Pick),
+                ..
+            })]
+        ),
+        "{params:?}"
+    );
+    assert_eq!(
+        params.to_string(),
+        "1 problem(s): `pick` is not a valid query-language value: 1 problem(s): not a valid name: ` ` at byte 1 is not a name character"
+    );
 }
 
 #[test]

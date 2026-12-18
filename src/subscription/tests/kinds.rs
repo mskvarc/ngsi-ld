@@ -2,7 +2,11 @@
 
 use crate::{
     model::{DateTime, DocumentError, Input, MemberChange, MemberError, Output},
-    query::temporal_query::{self, TemporalQuery},
+    query::{
+        q::Query,
+        scope_query::ScopeQuery,
+        temporal_query::{self, TemporalQuery},
+    },
     subscription::{
         Problem as SubscriptionProblem,
         Problem,
@@ -54,7 +58,7 @@ fn registration_read_error(text: &str) -> DocumentError<ReadErrorKind<Subscripti
 fn the_temporal_query_of_a_registration_subscription_is_written_after_the_scope_query() {
     let subscription = Subscription::registration_builder()
         .entities([vehicles()])
-        .scope_q("/Madrid/#".parse().unwrap())
+        .scope_q("/Madrid/#".parse::<ScopeQuery>().unwrap())
         .temporal_q(between())
         .notification(notification())
         .build()
@@ -90,15 +94,15 @@ fn an_invalid_temporal_query_is_refused_where_it_stands() {
 fn the_context_source_filter_of_an_entity_subscription_is_written_after_the_scope_query() {
     let subscription = Subscription::builder()
         .entities([vehicles()])
-        .scope_q("/Madrid/#".parse().unwrap())
-        .csf("owner".parse().unwrap())
+        .scope_q("/Madrid/#".parse::<ScopeQuery>().unwrap())
+        .csf("owner".parse::<Query>().unwrap())
         .notification(notification())
         .build()
         .unwrap();
     let text = subscription.render().to_string();
     assert!(text.contains(r#""scopeQ":"/Madrid/#","csf":"owner","notification""#), "{text}");
     assert_eq!(round_trip::<Input>(&text).csf().map(ToString::to_string).as_deref(), Some("owner"));
-    let fragment = SubscriptionFragment::builder().csf("owner".parse().unwrap()).build().unwrap();
+    let fragment = SubscriptionFragment::builder().csf("owner".parse::<Query>().unwrap()).build().unwrap();
     assert_eq!(fragment.render().to_string(), r#"{"type":"Subscription","csf":"owner"}"#);
 }
 
@@ -106,9 +110,9 @@ fn the_context_source_filter_of_an_entity_subscription_is_written_after_the_scop
 fn the_context_source_filter_of_a_registration_subscription_is_written_after_its_temporal_query() {
     let subscription = Subscription::registration_builder()
         .entities([vehicles()])
-        .scope_q("/Madrid/#".parse().unwrap())
+        .scope_q("/Madrid/#".parse::<ScopeQuery>().unwrap())
         .temporal_q(between())
-        .csf("owner".parse().unwrap())
+        .csf("owner".parse::<Query>().unwrap())
         .notification(notification())
         .build()
         .unwrap();
@@ -128,7 +132,10 @@ fn the_context_source_filter_of_a_registration_subscription_is_written_after_its
 
 #[test]
 fn a_registration_subscription_fragment_sets_or_deletes_the_context_source_filter() {
-    let set = SubscriptionFragment::registration_builder().csf("owner".parse().unwrap()).build().unwrap();
+    let set = SubscriptionFragment::registration_builder()
+        .csf("owner".parse::<Query>().unwrap())
+        .build()
+        .unwrap();
     assert_eq!(set.render().to_string(), r#"{"type":"Subscription","csf":"owner"}"#);
     assert_eq!(
         set.csf().map(|change| change.map(ToString::to_string)),

@@ -8,14 +8,16 @@ use crate::{
         AttributeNameDraft,
         DocumentError,
         Duration,
+        MemberProblem,
         NameError,
         draft::Draft,
         evolution::{TemporalAttributeName, TemporalAttributeNameDraft},
+        member_problem::resolve_query,
         reader::{core_duration, core_string, object, once, required, unexpected, within},
     },
     query::temporal_query::{AggregationMethods, TemporalQuery},
     seal::Seal,
-    snapshot::{AggregationMember, QueryMember},
+    snapshot::{AggregationMember, Problem, QueryMember, SnapshotField},
     subscription::{
         ReadErrorKind,
         reader::{error, temporal_query},
@@ -35,9 +37,9 @@ use std::{
 pub(crate) mod sealed {
     use crate::{
         model::DocumentError,
-        query::temporal_query::TemporalQuery,
+        query::temporal_query::{TemporalQuery, builders::TemporalQueryBuilder},
         seal::Seal,
-        snapshot::{AggregationParams, EntityQuery, QueryMember, TemporalEvolutionQuery},
+        snapshot::{AggregationParams, EntityQuery, Problem, QueryMember, TemporalEvolutionQuery},
         subscription::ReadErrorKind,
     };
     use jstrict::Value as Json;
@@ -58,10 +60,25 @@ pub(crate) mod sealed {
         pub(crate) aggr_params: Option<AggregationParams>,
     }
 
+    /// The members of a temporal query as its builder holds them, each as the caller gave it.
+    #[derive(Debug, Default)]
+    pub struct TemporalMembersDraft {
+        /// The builder of `temporalQ`, mandatory.
+        pub(crate) temporal_q: Option<TemporalQueryBuilder>,
+        /// `aggrParams`.
+        pub(crate) aggr_params: Option<AggregationParams>,
+    }
+
     /// The members only one kind of query has: how they are gathered, read and written.
     pub trait KindMembers: Sized + Debug + Clone + PartialEq + Eq + Send + Sync {
-        /// What a builder or a reader gathers before the members are complete.
+        /// What a reader gathers before the members are complete.
         type Pending: Default;
+        /// What a builder holds before the members are built.
+        type Draft: Default;
+
+        /// Builds the members from what a builder holds, recording a missing or invalid member; `None` when one was
+        /// recorded.
+        fn resolve(seal: Seal, draft: Self::Draft, problems: &mut Vec<Problem>) -> Option<Self>;
 
         /// Reads `member` into `pending` when the kind owns it, or gives the value back.
         fn read<P: Error>(seal: Seal, pending: &mut Self::Pending, member: QueryMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>>;
@@ -120,7 +137,12 @@ impl QueryKind for TemporalEvolutionQuery {
 }
 
 impl sealed::KindMembers for () {
+    type Draft = ();
     type Pending = ();
+
+    fn resolve(_: Seal, (): (), _: &mut Vec<Problem>) -> Option<Self> {
+        Some(())
+    }
 
     fn read<P: Error>(_: Seal, (): &mut (), _: QueryMember, json: Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>> {
         Ok(Some(json))
@@ -240,7 +262,20 @@ pub struct TemporalQueryMembers {
 }
 
 impl sealed::KindMembers for TemporalQueryMembers {
+    type Draft = sealed::TemporalMembersDraft;
     type Pending = sealed::PendingTemporalMembers;
+
+    fn resolve(_: Seal, draft: sealed::TemporalMembersDraft, problems: &mut Vec<Problem>) -> Option<Self> {
+        let member = SnapshotField::Query(QueryMember::TemporalQ);
+        let Some(temporal_q) = draft.temporal_q else {
+            problems.push(Problem::from(MemberProblem::Missing { member }));
+            return None;
+        };
+        Some(Self {
+            temporal_q: resolve_query(member, Some(temporal_q), problems)?,
+            aggr_params: draft.aggr_params,
+        })
+    }
 
     fn read<P: Error>(
         _: Seal,

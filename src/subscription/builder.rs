@@ -14,6 +14,7 @@ use crate::{
         Number,
         UrlDraft,
         draft::resolve_required_drafts,
+        member_problem::resolve_query,
         name::draft::{resolve_names, resolve_required_names},
         value::positive_number::resolve_positive,
     },
@@ -21,12 +22,13 @@ use crate::{
         EntitySelectorDraft,
         EntitySplitting,
         Locality,
-        geoquery::GeoQuery,
-        language_filter::LanguageFilter,
-        q::Query,
-        scope_query::ScopeQuery,
-        temporal_query::TemporalQuery,
+        geoquery::builders::GeoQueryBuilder,
+        language_filter::builders::LanguageFilterBuilder,
+        q::builders::QueryBuilder,
+        scope_query::builders::ScopeQueryBuilder,
+        temporal_query::builders::TemporalQueryBuilder,
     },
+    seal::Seal,
     subscription::{
         Activation,
         EntitySubscription,
@@ -40,6 +42,7 @@ use crate::{
         SubscriptionId,
         SubscriptionKind,
         SubscriptionMember,
+        kind::sealed::KindMembers,
         rules,
     },
 };
@@ -52,12 +55,13 @@ impl<K: SubscriptionKind> Subscription<Input, K> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every number that is not
-    /// greater than 0, every empty list Table 5.2.12-1 forbids, a repeated trigger, and every rule of Tables
-    /// 5.2.12-1, 5.2.14.1-1 and 5.2.33-1 the members break together.
+    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every query-language builder
+    /// that cannot build its member, every number that is not greater than 0, every empty list Table 5.2.12-1
+    /// forbids, a repeated trigger, and every rule of Tables 5.2.12-1, 5.2.14.1-1 and 5.2.33-1 the members break
+    /// together.
     #[builder(builder_type(vis = "pub"), start_fn(name = kind_builder, vis = "pub(crate)"))]
     fn new(
-        #[builder(field)] kind_members: K::Members,
+        #[builder(field)] kind_members: <K::Members as KindMembers>::Draft,
         #[builder(into)] id: Option<SubscriptionId>,
         #[builder(into)] subscription_name: Option<String>,
         #[builder(into)] description: Option<String>,
@@ -70,12 +74,12 @@ impl<K: SubscriptionKind> Subscription<Input, K> {
         >,
         #[builder(into)] time_interval: Option<Number>,
         #[builder(into)] throttling: Option<Number>,
-        q: Option<Query>,
-        geo_q: Option<GeoQuery>,
-        scope_q: Option<ScopeQuery>,
-        csf: Option<Query>,
+        #[builder(into)] q: Option<QueryBuilder>,
+        #[builder(into)] geo_q: Option<GeoQueryBuilder>,
+        #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
+        #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Option<Vec<DatasetId>>,
-        lang: Option<LanguageFilter>,
+        #[builder(into)] lang: Option<LanguageFilterBuilder>,
         #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())]
         expand_values: Vec<AttributeNameDraft>,
         #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] json_keys: Vec<
@@ -109,13 +113,13 @@ impl<K: SubscriptionKind> Subscription<Input, K> {
             }),
             time_interval: resolve_positive(field(SubscriptionMember::TimeInterval), time_interval, &mut problems),
             throttling: resolve_positive(field(SubscriptionMember::Throttling), throttling, &mut problems),
-            q,
-            geo_q,
-            scope_q,
-            kind_members,
-            csf,
+            q: resolve_query(field(SubscriptionMember::Q), q, &mut problems),
+            geo_q: resolve_query(field(SubscriptionMember::GeoQ), geo_q, &mut problems),
+            scope_q: resolve_query(field(SubscriptionMember::ScopeQ), scope_q, &mut problems),
+            kind_members: K::Members::resolve(Seal::new(), kind_members, &mut problems),
+            csf: resolve_query(field(SubscriptionMember::Csf), csf, &mut problems),
             dataset_ids,
-            lang,
+            lang: resolve_query(field(SubscriptionMember::Lang), lang, &mut problems),
             expand_values: resolve_names(field(SubscriptionMember::ExpandValues), expand_values, &mut problems),
             json_keys: resolve_names(field(SubscriptionMember::JsonKeys), json_keys, &mut problems),
             locality,
@@ -139,9 +143,10 @@ impl Subscription<Input> {
     ///
     /// # Errors
     ///
-    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every number that is not
-    /// greater than 0, every empty list Table 5.2.12-1 forbids, a repeated trigger, and every rule of Tables
-    /// 5.2.12-1, 5.2.14.1-1 and 5.2.33-1 the members break together.
+    /// `build()` returns [`BuildError`] listing every invalid attribute name or URL, every query-language builder
+    /// that cannot build its member, every number that is not greater than 0, every empty list Table 5.2.12-1
+    /// forbids, a repeated trigger, and every rule of Tables 5.2.12-1, 5.2.14.1-1 and 5.2.33-1 the members break
+    /// together.
     pub fn builder() -> SubscriptionBuilder<EntitySubscription> {
         Self::kind_builder()
     }
@@ -183,14 +188,14 @@ impl Subscription<Input, RegistrationSubscription> {
 impl<S: subscription_builder::State> SubscriptionBuilder<RegistrationSubscription, S> {
     /// Sets the temporal query the registrations must match (`temporalQ`, Table 5.2.12-1), which only a Context
     /// Source Registration Subscription has.
-    pub fn temporal_q(mut self, temporal_q: TemporalQuery) -> Self {
-        self.kind_members.temporal_q = Some(temporal_q);
+    pub fn temporal_q(mut self, temporal_q: impl Into<TemporalQueryBuilder>) -> Self {
+        self.kind_members.temporal_q = Some(temporal_q.into());
         self
     }
 
     /// Sets `temporalQ` when there is one.
-    pub fn maybe_temporal_q(mut self, temporal_q: Option<TemporalQuery>) -> Self {
-        self.kind_members.temporal_q = temporal_q;
+    pub fn maybe_temporal_q(mut self, temporal_q: Option<impl Into<TemporalQueryBuilder>>) -> Self {
+        self.kind_members.temporal_q = temporal_q.map(Into::into);
         self
     }
 }

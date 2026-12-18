@@ -2,7 +2,7 @@
 
 use crate::{
     model::{ConformanceVersion, MemberChange, MemberProblem, Representation, SimplifiedSpelling},
-    query::{EntitySplitting, Locality, geoquery::GeoQuery, q::Query, temporal_query},
+    query::{EntitySplitting, Locality, geoquery::GeoQuery, language_filter::LanguageFilter, q::Query, scope_query::ScopeQuery, temporal_query},
     subscription::{
         Activation,
         Endpoint,
@@ -27,7 +27,7 @@ use url::Url;
 #[test]
 fn a_fragment_sets_q_and_deletes_the_watched_attributes() {
     let fragment = SubscriptionFragment::builder()
-        .q("speed>50".parse().unwrap())
+        .q("speed>50".parse::<Query>().unwrap())
         .delete(SubscriptionMember::WatchedAttributes)
         .build()
         .unwrap();
@@ -127,7 +127,7 @@ fn a_fragment_refuses_members_a_subscription_cannot_hold_together() {
     let throttled = SubscriptionFragment::builder().throttling(5).time_interval(60).build();
     assert_eq!(problems(throttled), [Problem::ThrottlingWithTimeInterval]);
     let both = SubscriptionFragment::builder()
-        .q("speed>50".parse().unwrap())
+        .q("speed>50".parse::<Query>().unwrap())
         .delete(SubscriptionMember::Q)
         .build();
     assert_eq!(
@@ -154,12 +154,12 @@ fn a_fragment_with_every_member_of_an_entity_subscription_is_written_in_canonica
         .watched_attributes(["speed"])
         .notification_triggers([NotificationTrigger::AttributeUpdated, NotificationTrigger::EntityCreated])
         .throttling(5)
-        .q("speed>50".parse().unwrap())
+        .q("speed>50".parse::<Query>().unwrap())
         .geo_q(GeoQuery::parse(r#"{"georel":"near;maxDistance==2000","geometry":"Point","coordinates":[8,40]}"#).unwrap())
-        .scope_q("/Madrid/#".parse().unwrap())
-        .csf("owner".parse().unwrap())
+        .scope_q("/Madrid/#".parse::<ScopeQuery>().unwrap())
+        .csf("owner".parse::<Query>().unwrap())
         .dataset_ids(["@none".parse().unwrap(), "urn:ngsi-ld:dataset:gps".parse().unwrap()])
-        .lang("fr-CH,fr;q=0.9".parse().unwrap())
+        .lang("fr-CH,fr;q=0.9".parse::<LanguageFilter>().unwrap())
         .expand_values(["gender", "colour"])
         .json_keys(["parkingTickets"])
         .locality(Locality::Distributed)
@@ -183,8 +183,8 @@ fn a_fragment_with_every_member_of_an_entity_subscription_is_written_in_canonica
 #[test]
 fn a_fragment_of_either_kind_writes_the_members_it_sets_and_deletes_in_canonical_order() {
     let entity = SubscriptionFragment::builder()
-        .q("speed>50".parse().unwrap())
-        .csf("owner".parse().unwrap())
+        .q("speed>50".parse::<Query>().unwrap())
+        .csf("owner".parse::<Query>().unwrap())
         .delete(SubscriptionMember::WatchedAttributes)
         .delete(SubscriptionMember::Lang)
         .build()
