@@ -33,8 +33,8 @@
 //! # Attributes
 //!
 //! Each kind's `output_builder` ([`Property::output_builder`] and its counterparts) builds the attributes a broker or a
-//! context source returns (clause 5.2.2): a client never builds them for a request; a mock broker or a context source
-//! under test does, to answer the way the specification shapes an answer.
+//! context source returns (clause 5.2.2): a client never builds them for a request; a scripted broker or a context
+//! source does, to answer the way the specification shapes an answer.
 //!
 //! A lone attribute as a JSON-LD document, the body of Replace Attribute or Partial Attribute Update or the answer of
 //! Retrieve Attribute with its `@context`, is an [`AttributeDocument`].

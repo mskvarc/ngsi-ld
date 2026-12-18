@@ -26,9 +26,9 @@ fn response_builders_reject_what_the_body_cannot_carry_at_compile_time() {
 }
 
 /// The answers of a scripted expectation, which are outcomes of its own operation only.
-#[cfg(feature = "mock")]
+#[cfg(feature = "scripted")]
 #[test]
 fn answers_of_another_operation_are_rejected_at_compile_time() {
     let cases = trybuild::TestCases::new();
-    cases.compile_fail("tests/ui/mock/*.rs");
+    cases.compile_fail("tests/ui/scripted/*.rs");
 }

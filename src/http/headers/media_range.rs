@@ -59,12 +59,12 @@ pub enum MediaRangeError {
 pub struct MediaRange(MediaTypeBuf);
 
 /// The `profile` parameter, the one parameter `application/ld+json` defines (JSON-LD 1.1 section C.1).
-#[cfg(feature = "mock")]
+#[cfg(feature = "scripted")]
 const PROFILE: Name<'static> = Name::new_unchecked("profile");
 
 /// How specifically a media range includes a media type: a more specific range overrides a less specific one (RFC 9110
 /// section 12.5.1).
-#[cfg(feature = "mock")]
+#[cfg(feature = "scripted")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Specificity {
     /// `*/*`.
@@ -111,7 +111,7 @@ impl MediaRange {
     /// A parameter of the range that the registration of `media_type` does not define is ignored, such as `charset`.
     /// A parameter it defines, the `profile` of `application/ld+json`, includes only a media type carrying it, and
     /// the NGSI-LD media types carry none, so a range with a `profile` includes no `application/ld+json`.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     pub(crate) fn specificity_for(&self, media_type: NgsiLdMediaType) -> Option<Specificity> {
         let range = self.media_type();
         let defined = defined_parameters(media_type);
@@ -129,7 +129,7 @@ impl MediaRange {
 
 /// The parameters the registration of `media_type` defines: none for `application/json` (RFC 8259 section 11) and
 /// `application/geo+json` (RFC 7946 section 12), `profile` for `application/ld+json` (JSON-LD 1.1 section C.1).
-#[cfg(feature = "mock")]
+#[cfg(feature = "scripted")]
 const fn defined_parameters(media_type: NgsiLdMediaType) -> &'static [Name<'static>] {
     match media_type {
         NgsiLdMediaType::Json | NgsiLdMediaType::GeoJson => &[],
@@ -184,7 +184,7 @@ impl From<NgsiLdMediaType> for MediaRange {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     use crate::http::headers::media_range::Specificity;
     use crate::{
         http::headers::{MediaRange, MediaRangeError},
@@ -265,12 +265,12 @@ mod tests {
     }
 
     /// How specifically the range `text` includes `media_type`.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     fn specificity(text: &str, media_type: NgsiLdMediaType) -> Option<Specificity> {
         text.parse::<MediaRange>().unwrap().specificity_for(media_type)
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_range_includes_a_media_type_as_specifically_as_it_names_it() {
         assert_eq!(specificity("*/*", NgsiLdMediaType::JsonLd), Some(Specificity::AnyType));
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(specificity("application/ld+json", NgsiLdMediaType::Json), None);
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_parameter_the_media_type_does_not_define_is_ignored() {
         for (range, media_type, included) in [
@@ -302,7 +302,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_profile_parameter_includes_no_json_ld_media_type() {
         for range in [

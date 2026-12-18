@@ -95,8 +95,8 @@
 //! | `reqwest-system-proxy` | yes | The system proxy settings |
 //! | `reqwest-native-tls` | no | TLS through the platform's native library |
 //! | `linked-data` | no | JSON-LD processing of the `@context` |
-//! | `mock` | no | A scripted endpoint, a mock broker or a static context source, and remote contexts that serve context documents |
-//! | `mock-server` | no | The scripted endpoint and remote contexts on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
+//! | `scripted` | no | A scripted endpoint, which answers as a broker or as a static context source, and remote contexts that serve context documents |
+//! | `scripted-server` | no | The scripted endpoint and remote contexts on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
 //! | `notification-receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
 //! | `mqtt` | no | A receiver of notifications over MQTT, through any MQTT client |
 //! | `rumqttc` | no | Transports over the MQTT 5.0 and MQTT 3.1.1 clients of `rumqttc` |
@@ -116,12 +116,12 @@
 
 #[macro_use]
 mod flag_choice;
-#[cfg(any(feature = "mock-server", feature = "notification-receiver"))]
+#[cfg(any(feature = "scripted-server", feature = "notification-receiver"))]
 mod listener;
 #[cfg(any(feature = "mqtt", feature = "notification-receiver"))]
 mod notification_queue;
 mod seal;
-#[cfg(any(feature = "mock", feature = "notification-receiver"))]
+#[cfg(any(feature = "scripted", feature = "notification-receiver"))]
 mod shareable;
 #[macro_use]
 mod uri_identifier;
@@ -133,8 +133,6 @@ pub mod context_file;
 pub mod http;
 #[cfg(feature = "linked-data")]
 pub mod linked_data;
-#[cfg(feature = "mock")]
-pub mod mock;
 #[cfg(feature = "mqtt")]
 pub mod mqtt;
 #[macro_use]
@@ -143,5 +141,7 @@ pub mod query;
 #[cfg(feature = "notification-receiver")]
 pub mod receiver;
 pub mod registration;
+#[cfg(feature = "scripted")]
+pub mod scripted;
 pub mod snapshot;
 pub mod subscription;

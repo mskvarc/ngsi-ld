@@ -53,10 +53,6 @@ jobs:
             features: http
           - name: linked-data
             features: linked-data
-          - name: mock
-            features: mock
-          - name: mock-server
-            features: mock-server
           - name: mqtt
             features: mqtt
           - name: notification-receiver
@@ -77,6 +73,10 @@ jobs:
             features: rumqttc-rustls
           - name: rumqttc-native-tls
             features: rumqttc-native-tls
+          - name: scripted
+            features: scripted
+          - name: scripted-server
+            features: scripted-server
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned toolchain

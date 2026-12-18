@@ -1,8 +1,8 @@
 //! A listening socket: it accepts connections, serves HTTP/1.1 and HTTP/2 on each, collects every request body whole
 //! and hands the request to the [`Responder`] that answers it.
 //!
-//! The server of `mock`, which serves scripts and remote contexts, and the notification receiver of `receiver` each
-//! bring their own responder.
+//! The server of `scripted`, which serves scripts and remote contexts, and the notification receiver of `receiver`
+//! each bring their own responder.
 
 use crate::listener::{
     accept::{AcceptFailure, FailureStreak, Retry},

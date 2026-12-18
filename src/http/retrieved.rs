@@ -146,7 +146,7 @@ impl<T> Retrieved<T> {
     }
 
     /// The entity map, version, warnings and coverage the headers carry.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     pub(crate) const fn result_headers(&self) -> &ResultHeaders {
         &self.headers
     }

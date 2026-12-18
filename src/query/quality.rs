@@ -47,11 +47,11 @@ pub struct Quality(u16);
 
 impl Quality {
     /// The quality 0: not acceptable.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     pub(crate) const ZERO: Quality = Quality(0);
 
     /// The quality 1, which an element written without a weight has.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     pub(crate) const ONE: Quality = Quality(MAXIMUM_QUALITY);
 
     /// The quality `thousandths` / 1000.

@@ -19,7 +19,7 @@ Start a broker and point these variables at its API root, the URL that `/entitie
 NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ cargo run --all-features --example query_pagination
 ```
 
-Most examples talk to the broker. They clean up after themselves, so you can run them again. `documents`, `query_languages`, `notifications`, `linked_data`, `conversions`, `sans_io` and `mock` need no broker. Each of them but `mock` has a companion named after it with `_live` appended that puts the same part of the crate to work against one, and `static_source_live` does the same for `mock`: it serves a script as a context source that the broker forwards queries to. `notifications_live` and `static_source_live` start a server the broker calls back, so they also need `NGSI_LD_CALLBACK_HOST`, the address under which the broker reaches the machine running them.
+Most examples talk to the broker. They clean up after themselves, so you can run them again. `documents`, `query_languages`, `notifications`, `linked_data`, `conversions`, `sans_io` and `scripted` need no broker. Each of them but `scripted` has a companion named after it with `_live` appended that puts the same part of the crate to work against one, and `static_source_live` does the same for `scripted`: it serves a script as a context source that the broker forwards queries to. `notifications_live` and `static_source_live` start a server the broker calls back, so they also need `NGSI_LD_CALLBACK_HOST`, the address under which the broker reaches the machine running them.
 
 ## Running the Live Tests
 

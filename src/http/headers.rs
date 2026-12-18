@@ -14,7 +14,7 @@
 //! [`OptionalHeader`], so a malformed one is reported beside the success instead of
 //! replacing it.
 //!
-//! Besides the NGSI-LD headers, the general HTTP headers a client builds or a mock server reads are typed here too,
+//! Besides the NGSI-LD headers, the general HTTP headers a client builds or a script reads are typed here too,
 //! each with the RFC it follows:
 //!
 //! - [`Accept`]: weighted media ranges (RFC 9110 section 12.5.1, NGSI-LD clause 6.3.4).

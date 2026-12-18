@@ -26,7 +26,7 @@ use std::iter;
 /// A client asks for one NGSI-LD representation with [`Accept::new`], the form the request pipeline sends (NGSI-LD
 /// clause 6.3.4); a weighted list, a wildcard range or a media type outside NGSI-LD, which a broker must refuse
 /// with 406 Not Acceptable, is built with [`Accept::try_from_entries`]. Decoding reads any valid list, across all its
-/// lines, keeping its order and weights, so a mock server can check what a broker forwarded. An `Accept` with no
+/// lines, keeping its order and weights, so a script can check what a broker forwarded. An `Accept` with no
 /// element does not decode: it states no preference, which is said by sending no `Accept` at all.
 ///
 /// A list is built only when its rendering is a field value, and a media type without parameters always renders as
@@ -148,7 +148,7 @@ impl Accept {
     /// equally specific ones, 1 when that range has no weight, and 0 when no range includes it (RFC 9110 section
     /// 12.5.1). A range includes `media_type` whatever its parameters that the registration of `media_type` does not
     /// define, such as `charset`, and a range with a `profile` includes no `application/ld+json`.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     pub(crate) fn weight_of(&self, media_type: NgsiLdMediaType) -> Quality {
         self.entries()
             .iter()
@@ -315,7 +315,7 @@ mod tests {
     }
 
     /// The weights, in thousandths, that the `Accept` line `raw` gives `application/ld+json` and `application/json`.
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     fn weights(raw: &'static str) -> (u16, u16) {
         let accept = decode_line::<Accept>(raw).unwrap();
         (
@@ -324,7 +324,7 @@ mod tests {
         )
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_range_without_weight_weighs_one_for_what_it_includes_and_zero_for_the_rest() {
         assert_eq!(weights("application/ld+json"), (1000, 0));
@@ -333,14 +333,14 @@ mod tests {
         assert_eq!(weights("text/*"), (0, 0));
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_wildcard_range_weighs_every_media_type_it_includes_alike() {
         assert_eq!(weights("*/*"), (1000, 1000));
         assert_eq!(weights("application/*;q=0.4"), (400, 400));
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn the_most_specific_range_including_a_media_type_gives_its_weight_wherever_it_is_listed() {
         assert_eq!(weights("*/*;q=0.1, application/*;q=0.5, application/ld+json"), (1000, 500));
@@ -348,14 +348,14 @@ mod tests {
         assert_eq!(weights("application/ld+json;q=0, */*"), (0, 1000));
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn the_first_of_equally_specific_ranges_gives_the_weight() {
         assert_eq!(weights("application/ld+json;q=0.3, application/ld+json;q=0.8"), (300, 0));
         assert_eq!(weights("application/*;q=0.2, application/*;q=0.7"), (200, 200));
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_range_with_a_profile_includes_no_json_ld() {
         assert_eq!(weights("application/ld+json;profile=\"x\";q=0, application/ld+json"), (1000, 0));
@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(weights("*/*; profile=\"https://example.org/p\";q=0.3"), (0, 300));
     }
 
-    #[cfg(feature = "mock")]
+    #[cfg(feature = "scripted")]
     #[test]
     fn a_range_includes_a_media_type_whatever_the_parameters_its_registration_does_not_define() {
         assert_eq!(weights("application/ld+json; charset=utf-8"), (1000, 0));

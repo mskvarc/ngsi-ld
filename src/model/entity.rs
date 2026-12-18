@@ -106,8 +106,8 @@ impl EntityDirection for Output {
 /// attributes in document order, and the `@context` the document carried, if any (clause 4.5.1).
 ///
 /// `C` says whether the entity holds its `id` and `type`: every entity does ([`Complete`], the default), except
-/// one in the answer to a projection that removed them ([`Projected`], clause 4.21), which a client reads and a mock
-/// broker builds.
+/// one in the answer to a projection that removed them ([`Projected`], clause 4.21), which a client reads and a script
+/// answers with.
 ///
 /// The `location`, `observationSpace` and `operationSpace` attributes are always `GeoProperty` attributes
 /// (clause 5.2.4): [`Attributes`] refuses any other kind under those names, whether the entity is built or read.
@@ -266,8 +266,8 @@ impl Entity<Output> {
 }
 
 /// A complete entity is a projected one that kept both its `id` and its `type` (clause 4.21): the inline linked
-/// entities of a response (clause 4.5.23.2) are projected entities, and a mock broker builds them complete. Only a
-/// response is projected: a request entity always holds its `id` and `type` (clause 5.6.1), so no `Entity<Input,
+/// entities of a response (clause 4.5.23.2) are projected entities, and a scripted answer builds them complete. Only
+/// a response is projected: a request entity always holds its `id` and `type` (clause 5.6.1), so no `Entity<Input,
 /// Projected>` is made.
 impl From<Entity<Output, Complete>> for Entity<Output, Projected> {
     fn from(entity: Entity<Output, Complete>) -> Self {

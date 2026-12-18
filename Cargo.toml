@@ -65,8 +65,6 @@ geo-types = ["dep:geo-types"]
 geojson = ["dep:geojson"]
 http = ["dep:bytes", "dep:headers", "dep:http", "dep:percent-encoding"]
 linked-data = ["dep:jsonld"]
-mock = ["http"]
-mock-server = ["mock", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
 mqtt = ["http", "dep:tokio"]
 notification-receiver = ["http", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
 reqwest = ["http", "dep:reqwest"]
@@ -77,6 +75,8 @@ reqwest-system-proxy = ["reqwest", "reqwest/system-proxy"]
 rumqttc = ["mqtt", "dep:rumqttc"]
 rumqttc-native-tls = ["rumqttc", "rumqttc/use-native-tls"]
 rumqttc-rustls = ["rumqttc", "rumqttc/use-rustls"]
+scripted = ["http"]
+scripted-server = ["scripted", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
 
 [dev-dependencies]
 anyhow = "1.0.105"
@@ -233,12 +233,12 @@ name = "sans_io_live"
 required-features = ["http"]
 
 [[example]]
-name = "mock"
-required-features = ["mock"]
+name = "scripted"
+required-features = ["scripted"]
 
 [[example]]
 name = "static_source_live"
-required-features = ["mock-server", "reqwest"]
+required-features = ["scripted-server", "reqwest"]
 
 [[example]]
 name = "conversions"
@@ -254,16 +254,6 @@ path = "tests/live.rs"
 required-features = ["notification-receiver", "reqwest"]
 
 [[test]]
-name = "mock"
-path = "tests/mock.rs"
-required-features = ["mock"]
-
-[[test]]
-name = "mock_server"
-path = "tests/mock_server.rs"
-required-features = ["mock-server", "reqwest-http2"]
-
-[[test]]
 name = "mqtt"
 path = "tests/mqtt.rs"
 required-features = ["mqtt"]
@@ -272,3 +262,13 @@ required-features = ["mqtt"]
 name = "notification_receiver"
 path = "tests/notification_receiver.rs"
 required-features = ["notification-receiver", "reqwest-http2"]
+
+[[test]]
+name = "scripted"
+path = "tests/scripted.rs"
+required-features = ["scripted"]
+
+[[test]]
+name = "scripted_server"
+path = "tests/scripted_server.rs"
+required-features = ["scripted-server", "reqwest-http2"]

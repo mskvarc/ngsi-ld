@@ -1,7 +1,7 @@
 //! Serves the trucks of a depot as a static context source registered with a broker: a script on a socket answers the
 //! requests the broker forwards to it, and the broker merges the depot's trucks with the one it holds itself.
 //!
-//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --features mock-server --example static_source_live`.
+//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --features scripted-server --example static_source_live`.
 
 use anyhow::Context;
 use iri_rs::iri;
@@ -11,10 +11,10 @@ use ngsi_ld::{
         Page,
         operation::{QueryEntities, RetrieveSourceIdentity},
     },
-    mock::{Answer, Calls, Expectation, Script, Server},
     model::{ContextSourceId, ContextSourceIdentity, DateTime, Entity, Lossless, Representation, UrlDraft},
     query::SelectorType,
     registration::{CSourceRegistration, RegistrationInfo},
+    scripted::{Answer, Calls, Expectation, Script, Server},
 };
 use std::{
     env,
