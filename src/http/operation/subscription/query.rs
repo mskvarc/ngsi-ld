@@ -35,6 +35,8 @@ use http::{Method, Request, Response};
 /// take `offset` (Table 6.3.10-2) and `count` (Table 6.3.13-1), and clause 6.3.11 adds `options=sysAttrs`.
 /// `limit=0` without `count` is refused before sending, as clause 6.3.13 makes it a `BadRequest`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -61,6 +63,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct QuerySubscriptions<K: SubscriptionKind = EntitySubscription> {
     /// Whether `createdAt` and `modifiedAt` are included (clause 6.3.11).
     #[builder(default)]

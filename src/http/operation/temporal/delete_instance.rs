@@ -24,6 +24,8 @@ use http::{Method, Request, Response};
 ///
 /// Its request is `DELETE /temporal/entities/{entityId}/attrs/{attrId}/{instanceId}` (NGSI-LD clause 6.22.3.2).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -41,12 +43,12 @@ use http::{Method, Request, Response};
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
 /// let speed: AttributeName = "speed".parse()?;
 /// let instance = InstanceId::from(iri!("urn:ngsi-ld:Instance:1"));
-/// let request = DeleteAttributeInstance {
-///     id: &id,
-///     name: &speed,
-///     instance_id: &instance,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = DeleteAttributeInstance::builder()
+///     .id(&id)
+///     .name(&speed)
+///     .instance_id(&instance)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
 ///     request.uri(),
@@ -58,7 +60,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteAttributeInstance<'a> {
     /// The entity.
     pub id: &'a EntityId,

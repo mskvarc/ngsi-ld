@@ -33,6 +33,8 @@ mod names;
 /// What a simplified fragment does to one instance of an attribute.
 ///
 /// NGSI-LD clause 5.6.17.4.
+///
+/// The enum is exhaustive: a fragment sets an instance or deletes it.
 #[derive(Debug, Clone, PartialEq, Eq, derive_more::IsVariant)]
 pub enum SimplifiedChange {
     /// Merges the value into the instance, keeping the kind the attribute has, or appends a new instance.
@@ -55,6 +57,8 @@ impl SimplifiedChange {
 ///
 /// It is a change to its default instance, written as the bare member value, or changes to instances named by dataset
 /// id, written `{"dataset": {...}}` with `@none` for the default instance (NGSI-LD clauses 4.5.4 and 4.5.5).
+///
+/// The enum is exhaustive: a change is to the default instance or to instances named by dataset id.
 #[derive(Debug, Clone, PartialEq, Eq, derive_more::IsVariant)]
 pub enum SimplifiedAttributeChange {
     /// The default instance.

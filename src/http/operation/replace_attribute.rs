@@ -27,6 +27,8 @@ use http::{Method, Request, Response};
 ///
 /// Its request is `PUT /entities/{entityId}/attrs/{attrId}` (NGSI-LD clause 6.7.3.3).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -58,6 +60,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct ReplaceAttribute<'a> {
     /// The entity.
     pub id: &'a EntityId,

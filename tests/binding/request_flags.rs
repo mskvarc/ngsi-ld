@@ -100,10 +100,8 @@ fn query<'a, F>(entity_type: &'a SelectorType, temporal_q: &'a TemporalQuery, fo
 #[test]
 fn every_summary_request_may_state_details_false() {
     let explicit = SummaryDetails::Explicit;
-    let types = RetrieveEntityTypes {
-        details: explicit,
-        ..RetrieveEntityTypes::default()
-    };
+    let mut types = RetrieveEntityTypes::default();
+    types.details = explicit;
     assert_eq!(query_string(&types).as_deref(), Some("details=false"));
     let attributes = RetrieveAttributes::builder().details(explicit).locality(Locality::Local).build();
     assert_eq!(query_string(&attributes).as_deref(), Some("details=false&local=true"));
@@ -190,10 +188,8 @@ fn retrieve_temporal_evolution_ranks_the_last_instances_by_a_time_property_witho
 fn retrieve_temporal_evolution_carries_the_entity_map_inputs_of_clause_5_7_3_3() {
     let id = b();
     let request = EntityMapRequest::returned_for("PT1H".parse().unwrap()).reusing(entity_map());
-    let operation = RetrieveTemporalEvolution {
-        entity_map: Some(&request),
-        ..retrieve(&id, unbounded(), NormalizedTemporal)
-    };
+    let mut operation = retrieve(&id, unbounded(), NormalizedTemporal);
+    operation.entity_map = Some(&request);
     let sent = built(&operation);
     assert_eq!(sent.uri().query(), Some("entityMap=true&entityMapLifetime=PT1H"));
     assert_eq!(
@@ -207,10 +203,8 @@ fn query_temporal_evolution_sends_the_flag_and_the_header_together_in_both_bindi
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let window = TemporalQuery::after("2018-08-01T12:03:00Z".parse().unwrap());
     let request = EntityMapRequest::returned().reusing(entity_map());
-    let get = QueryTemporalEvolution {
-        entity_map: Some(&request),
-        ..query(&entity_type, &window, NormalizedTemporal)
-    };
+    let mut get = query(&entity_type, &window, NormalizedTemporal);
+    get.entity_map = Some(&request);
     let sent = built(&get);
     assert_eq!(
         sent.uri().query(),
@@ -220,15 +214,11 @@ fn query_temporal_evolution_sends_the_flag_and_the_header_together_in_both_bindi
         header_value(&sent, NgsiLdEntityMap::name()),
         Some("/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1")
     );
-    let not_returned = EntityMapRequest {
-        returned: EntityMapReturn::NotReturned,
-        ..EntityMapRequest::reuse(entity_map())
-    };
-    let post = QueryTemporalEvolution {
-        entity_map: Some(&not_returned),
-        method: QueryMethod::Post,
-        ..query(&entity_type, &window, NormalizedTemporal)
-    };
+    let mut not_returned = EntityMapRequest::reuse(entity_map());
+    not_returned.returned = EntityMapReturn::NotReturned;
+    let mut post = query(&entity_type, &window, NormalizedTemporal);
+    post.entity_map = Some(&not_returned);
+    post.method = QueryMethod::Post;
     let sent = built(&post);
     let body = json(sent.body());
     let object = body.as_object().unwrap();
@@ -242,11 +232,9 @@ fn query_temporal_evolution_sends_the_flag_and_the_header_together_in_both_bindi
 #[test]
 fn the_temporal_representation_is_named_in_format_options_or_both() {
     let id = b();
-    let options = RetrieveTemporalEvolution {
-        spelling: RepresentationSpelling::default().in_options(),
-        system_attributes: SystemAttributes::Include,
-        ..retrieve(&id, unbounded(), SimplifiedTemporal)
-    };
+    let mut options = retrieve(&id, unbounded(), SimplifiedTemporal);
+    options.spelling = RepresentationSpelling::default().in_options();
+    options.system_attributes = SystemAttributes::Include;
     assert_eq!(query_string(&options).as_deref(), Some("options=temporalValues,sysAttrs"));
     let methods: AggregationMethods = "totalCount".parse().unwrap();
     let aggregated = TemporalSelection::Unbounded {
@@ -255,42 +243,32 @@ fn the_temporal_representation_is_named_in_format_options_or_both() {
         aggregation_methods: Some(&methods),
         aggregation_period: None,
     };
-    let deprecated = RetrieveTemporalEvolution {
-        spelling: RepresentationSpelling::default().in_options(),
-        ..retrieve(&id, aggregated, Aggregated)
-    };
+    let mut deprecated = retrieve(&id, aggregated, Aggregated);
+    deprecated.spelling = RepresentationSpelling::default().in_options();
     assert_eq!(query_string(&deprecated).as_deref(), Some("aggrMethods=totalCount&options=aggregatedValues"));
-    let both = RetrieveTemporalEvolution {
-        spelling: RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues),
-        ..retrieve(&id, unbounded(), SimplifiedTemporal)
-    };
+    let mut both = retrieve(&id, unbounded(), SimplifiedTemporal);
+    both.spelling = RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues);
     assert!(matches!(
         both.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::AggregationWithoutMethods))
     ));
-    let both = RetrieveTemporalEvolution {
-        spelling: RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues),
-        ..retrieve(&id, aggregated, SimplifiedTemporal)
-    };
+    let mut both = retrieve(&id, aggregated, SimplifiedTemporal);
+    both.spelling = RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues);
     assert_eq!(
         query_string(&both).as_deref(),
         Some("aggrMethods=totalCount&format=temporalValues&options=aggregatedValues")
     );
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let window = TemporalQuery::after("2018-08-01T12:03:00Z".parse().unwrap());
-    let get = QueryTemporalEvolution {
-        spelling: RepresentationSpelling::default().in_options(),
-        ..query(&entity_type, &window, SimplifiedTemporal)
-    };
+    let mut get = query(&entity_type, &window, SimplifiedTemporal);
+    get.spelling = RepresentationSpelling::default().in_options();
     assert_eq!(
         query_string(&get).as_deref(),
         Some("type=Vehicle&timerel=after&timeAt=2018-08-01T12%3A03%3A00Z&options=temporalValues")
     );
-    let post = QueryTemporalEvolution {
-        spelling: RepresentationSpelling::default().format_over_options(RepresentationToken::TemporalValues),
-        method: QueryMethod::Post,
-        ..query(&entity_type, &window, NormalizedTemporal)
-    };
+    let mut post = query(&entity_type, &window, NormalizedTemporal);
+    post.spelling = RepresentationSpelling::default().format_over_options(RepresentationToken::TemporalValues);
+    post.method = QueryMethod::Post;
     assert!(matches!(
         post.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::OptionsKeywordWithoutFormat {

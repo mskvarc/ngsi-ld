@@ -28,6 +28,8 @@ use http::{Method, Request, Response};
 ///
 /// The broker answers 201 with the location of the clone, whose last path segment is the clone's id.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -47,11 +49,11 @@ use http::{Method, Request, Response};
 ///     .id(iri!("urn:ngsi-ld:Snapshot:2"))
 ///     .lifetime("P1D".parse()?)
 ///     .build()?;
-/// let request = CloneSnapshot {
-///     id: &id,
-///     clone: &copy,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = CloneSnapshot::builder()
+///     .id(&id)
+///     .clone(&copy)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "POST");
 /// assert_eq!(
 ///     request.uri(),
@@ -59,7 +61,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct CloneSnapshot<'a> {
     /// The snapshot to clone.
     pub id: &'a SnapshotId,

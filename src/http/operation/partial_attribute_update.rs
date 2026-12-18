@@ -34,6 +34,8 @@ use http::{Method, Request, Response};
 /// it. The request carries the Null as clauses 4.5.2.2 and 4.5.3.2 write it, and the broker's answer says which rule it
 /// applied.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -75,6 +77,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct PartialAttributeUpdate<'a> {
     /// The entity.
     pub id: &'a EntityId,

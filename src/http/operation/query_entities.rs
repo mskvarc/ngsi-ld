@@ -67,6 +67,8 @@ mod body;
 /// selectors each matched on its own, which only the `Query` body of the POST binding can carry beside another
 /// (clause 5.2.23): `send()` refuses a GET query with more than one selection.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -99,6 +101,7 @@ mod body;
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
 #[builder(start_fn(name = generic_builder, vis = ""))]
+#[non_exhaustive]
 pub struct QueryEntities<'a, F, C = Complete> {
     /// What the entities hold of their `id` and `type`, which the start function names.
     #[builder(start_fn)]

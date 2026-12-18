@@ -106,7 +106,7 @@ fn a_document_replacing_an_ld_json_body_keeps_its_context() {
 #[test]
 fn a_subscription_without_its_notification_is_sent_with_the_headers_of_create() {
     let subscription = vehicle_subscription(None, None);
-    let create = CreateSubscription { subscription: &subscription };
+    let create = CreateSubscription::builder().subscription(&subscription).build();
     let broken = UncheckedDocument::try_from(subscription.render()).unwrap().remove_member("notification");
     let request = UncheckedRequest::try_from_operation(&create, &endpoint_with(ContextDelivery::LdJsonBody))
         .unwrap()
@@ -125,7 +125,7 @@ fn a_subscription_without_its_notification_is_sent_with_the_headers_of_create() 
 fn a_subscription_fragment_with_a_member_of_the_wrong_kind_is_sent_with_the_headers_of_update() {
     let fragment = SubscriptionFragment::builder().activation(Activation::Paused).build().unwrap();
     let id: SubscriptionId = "urn:ngsi-ld:Subscription:mySubscription".parse().unwrap();
-    let update = UpdateSubscription { id: &id, fragment: &fragment };
+    let update = UpdateSubscription::builder().id(&id).fragment(&fragment).build();
     let broken = UncheckedDocument::try_from(fragment.render()).unwrap().set_text("isActive", "no");
     let request = UncheckedRequest::try_from_operation(&update, &endpoint())
         .unwrap()
@@ -140,7 +140,7 @@ fn a_subscription_fragment_with_a_member_of_the_wrong_kind_is_sent_with_the_head
 #[test]
 fn a_registration_without_its_endpoint_is_sent_with_the_headers_of_register() {
     let registration = vehicle_source();
-    let register = RegisterContextSource { registration: &registration };
+    let register = RegisterContextSource::builder().registration(&registration).build();
     let broken = UncheckedDocument::try_from(registration.render()).unwrap().remove_member("endpoint");
     let request = UncheckedRequest::try_from_operation(&register, &endpoint())
         .unwrap()
@@ -159,10 +159,7 @@ fn a_registration_without_its_endpoint_is_sent_with_the_headers_of_register() {
 fn a_registration_fragment_with_an_expiry_that_is_not_a_timestamp_is_sent_with_the_headers_of_update() {
     let fragment = postpone();
     let target = id(R);
-    let update = UpdateRegistration {
-        id: &target,
-        fragment: &fragment,
-    };
+    let update = UpdateRegistration::builder().id(&target).fragment(&fragment).build();
     let broken = UncheckedDocument::try_from(fragment.render()).unwrap().set_text("expiresAt", "tomorrow");
     let request = UncheckedRequest::try_from_operation(&update, &endpoint())
         .unwrap()

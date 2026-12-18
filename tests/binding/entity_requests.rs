@@ -25,7 +25,6 @@ use ngsi_ld::{
             MergeEntity,
             MergeSimplifiedEntity,
             Operation,
-            QueryEntities,
             QueryMethod,
             ReplaceEntity,
             ResultsCount,
@@ -140,10 +139,8 @@ fn query_prints_and_percent_encodes_type_q_and_format() {
 fn query_via_post_sends_a_query_body_and_keeps_format_in_the_query_string() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let q = q::attr("brandName").ne("Mercedes").build().unwrap();
-    let query = QueryEntities {
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&entity_type), Some(&q), Simplified)
-    };
+    let mut query = query_vehicles(Some(&entity_type), Some(&q), Simplified);
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityOperations/query");
@@ -158,30 +155,24 @@ fn query_via_post_sends_a_query_body_and_keeps_format_in_the_query_string() {
 #[test]
 fn limit_and_count_are_sent() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let query = QueryEntities {
-        limit: Some(2),
-        count: ResultsCount::Include,
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.limit = Some(2);
+    query.count = ResultsCount::Include;
     assert_eq!(query.to_request(&endpoint()).unwrap().uri().query(), Some("type=Vehicle&limit=2&count=true"));
 }
 
 #[test]
 fn a_zero_limit_without_count_is_refused_before_sending() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let query = QueryEntities {
-        limit: Some(0),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.limit = Some(0);
     assert!(matches!(
         query.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::ZeroLimitWithoutCount))
     ));
-    let counted = QueryEntities {
-        limit: Some(0),
-        count: ResultsCount::Include,
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut counted = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    counted.limit = Some(0);
+    counted.count = ResultsCount::Include;
     assert!(counted.to_request(&endpoint()).is_ok());
 }
 
@@ -191,10 +182,8 @@ fn a_query_without_type_or_q_is_refused_unless_local() {
         query_vehicles(None, None, Lossless::Normalized).to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::UnboundedQuery))
     ));
-    let local = QueryEntities {
-        locality: Locality::Local,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut local = query_vehicles(None, None, Lossless::Normalized);
+    local.locality = Locality::Local;
     assert_eq!(local.to_request(&endpoint()).unwrap().uri().query(), Some("local=true"));
 }
 
@@ -319,12 +308,10 @@ fn delete_sends_delete_with_the_link_header_and_no_body() {
 fn query_via_post_sends_each_picked_term_as_one_element() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let pick: Projection = "temperature,humidity".parse().unwrap();
-    let query = QueryEntities {
-        method: QueryMethod::Post,
-        pick: Some(&pick),
-        omit: Some(&pick),
-        ..query_projected(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_projected(Some(&entity_type), None, Lossless::Normalized);
+    query.method = QueryMethod::Post;
+    query.pick = Some(&pick);
+    query.omit = Some(&pick);
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(
         Unordered(json(request.body())),
@@ -339,11 +326,9 @@ fn a_query_via_get_writes_list_type_and_projection_separators_literally() {
     let entity_type: SelectorType = "(Home;Vehicle)|Motorhome".parse().unwrap();
     let pick: Projection = "temperature,humidity".parse().unwrap();
     let ids: [EntityId; 2] = ["urn:ngsi-ld:Vehicle:A4567".parse().unwrap(), "urn:ngsi-ld:Vehicle:B,9211".parse().unwrap()];
-    let query = QueryEntities {
-        ids: &ids,
-        pick: Some(&pick),
-        ..query_projected(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_projected(Some(&entity_type), None, Lossless::Normalized);
+    query.ids = &ids;
+    query.pick = Some(&pick);
     assert_eq!(
         query.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=(Home;Vehicle)%7CMotorhome&id=urn%3Angsi-ld%3AVehicle%3AA4567,urn%3Angsi-ld%3AVehicle%3AB%2C9211&pick=temperature,humidity")

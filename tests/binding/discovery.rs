@@ -114,15 +114,11 @@ fn the_detailed_request_asks_for_details_and_every_request_takes_local() {
     assert_discovery_get(&built(&RetrieveEntityTypeDetails::default()), "/ngsi-ld/v1/types", Some("details=true"));
     let local = RetrieveEntityTypeDetails::builder().locality(Locality::Local).build();
     assert_discovery_get(&built(&local), "/ngsi-ld/v1/types", Some("details=true&local=true"));
-    let local = RetrieveEntityTypes {
-        locality: Locality::Local,
-        ..RetrieveEntityTypes::default()
-    };
+    let mut local = RetrieveEntityTypes::default();
+    local.locality = Locality::Local;
     assert_eq!(built(&local).uri().query(), Some("local=true"));
-    let distributed = RetrieveEntityTypes {
-        locality: Locality::Distributed,
-        ..RetrieveEntityTypes::default()
-    };
+    let mut distributed = RetrieveEntityTypes::default();
+    distributed.locality = Locality::Distributed;
     assert_eq!(built(&distributed).uri().query(), Some("local=false"));
 }
 
@@ -142,10 +138,8 @@ fn entity_type_information_names_the_type_in_one_path_segment() {
 fn retrieve_available_attributes_is_a_get_of_attributes() {
     assert_discovery_get(&built(&RetrieveAttributes::default()), "/ngsi-ld/v1/attributes", None);
     assert_discovery_get(&built(&RetrieveAttributeDetails::default()), "/ngsi-ld/v1/attributes", Some("details=true"));
-    let local = RetrieveAttributes {
-        locality: Locality::Local,
-        ..RetrieveAttributes::default()
-    };
+    let mut local = RetrieveAttributes::default();
+    local.locality = Locality::Local;
     assert_eq!(built(&local).uri().query(), Some("local=true"));
 }
 

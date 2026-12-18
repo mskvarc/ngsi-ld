@@ -93,6 +93,8 @@ impl FromStr for EntityMapLifetime {
 /// entityMap is set to true" (Table 6.4.3.2-1): the broker ignores it otherwise. A response that names the map
 /// used does so in its `NGSILD-EntityMap` header.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification may add entity map parameters.
+///
 /// ```
 /// use headers::Header;
 /// use iri_rs::IriRefBuf;
@@ -128,6 +130,7 @@ impl FromStr for EntityMapLifetime {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct EntityMapRequest {
     /// Whether the location of the map used is returned (`entityMap`).
     pub returned: EntityMapReturn,

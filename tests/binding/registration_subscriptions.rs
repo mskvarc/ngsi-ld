@@ -81,7 +81,7 @@ fn widen() -> SubscriptionFragment<RegistrationSubscription> {
 
 #[test]
 fn create_posts_a_registration_subscription_to_csource_subscriptions() {
-    let request = CreateSubscription { subscription: &watch() }.to_request(&endpoint()).unwrap();
+    let request = CreateSubscription::builder().subscription(&watch()).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/csourceSubscriptions");
     assert_eq!(request.uri().query(), None);
@@ -89,7 +89,9 @@ fn create_posts_a_registration_subscription_to_csource_subscriptions() {
     assert_eq!(link_of(&request), Some(context_link()));
     assert_eq!(header_value(&request, &header::ACCEPT), None);
     assert_eq!(body_text(&request), WATCH);
-    let request = CreateSubscription { subscription: &watch() }
+    let request = CreateSubscription::builder()
+        .subscription(&watch())
+        .build()
         .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
         .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
@@ -101,12 +103,12 @@ fn create_posts_a_registration_subscription_to_csource_subscriptions() {
 fn update_retrieve_query_and_delete_address_csource_subscriptions() {
     let target = id(RS);
     let fragment = widen();
-    let update = UpdateSubscription {
-        id: &target,
-        fragment: &fragment,
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let update = UpdateSubscription::builder()
+        .id(&target)
+        .fragment(&fragment)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(update.method(), Method::PATCH);
     assert_eq!(update.uri().path(), watch_path());
     assert_eq!(
@@ -138,12 +140,12 @@ fn update_retrieve_query_and_delete_address_csource_subscriptions() {
         .unwrap();
     assert_eq!(query.uri().path(), "/ngsi-ld/v1/csourceSubscriptions");
     assert_eq!(query.uri().query(), Some("options=sysAttrs&limit=10&offset=20&count=true"));
-    let delete = DeleteSubscription {
-        id: &target,
-        kind: RegistrationSubscription,
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let delete = DeleteSubscription::builder()
+        .id(&target)
+        .kind(RegistrationSubscription)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(delete.method(), Method::DELETE);
     assert_eq!(delete.uri().path(), watch_path());
     assert!(delete.body().is_empty());
@@ -152,10 +154,8 @@ fn update_retrieve_query_and_delete_address_csource_subscriptions() {
 #[test]
 fn the_next_page_of_registration_subscriptions_stays_on_the_tenant() {
     let tenant: Tenant = "t1".parse().unwrap();
-    let query = QuerySubscriptions {
-        limit: Some(1),
-        ..QuerySubscriptions::<RegistrationSubscription>::default()
-    };
+    let mut query = QuerySubscriptions::<RegistrationSubscription>::default();
+    query.limit = Some(1);
     let request = query.to_request(&endpoint().with_tenant(tenant)).unwrap();
     assert_eq!(header_value(&request, NgsiLdTenant::name()), Some("t1"));
     let page = query
@@ -179,7 +179,9 @@ fn the_next_page_of_registration_subscriptions_stays_on_the_tenant() {
 
 #[test]
 fn create_and_retrieve_read_a_registration_subscription() {
-    let created = CreateSubscription { subscription: &watch() }
+    let created = CreateSubscription::builder()
+        .subscription(&watch())
+        .build()
         .decode(&context(), response(201, &[(&header::LOCATION, &watch_path())], ""))
         .unwrap();
     assert_eq!(created.id(), Some(id(RS)));

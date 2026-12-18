@@ -237,11 +237,9 @@ fn add_attributes_may_name_its_target_by_id_and_add_entity_types() {
         r#"{"id":"urn:ngsi-ld:Vehicle:B9211","type":["Vehicle","Car"],"speed":[{"value":70,"observedAt":"2018-08-01T12:07:00Z"}]}"#
     );
     let one = OneOrMany::one("Car".parse().unwrap());
-    let retyped = AddTemporalAttributes {
-        id_member: EntityIdMember::Omitted,
-        entity_type: Some(&one),
-        ..named
-    };
+    let mut retyped = named;
+    retyped.id_member = EntityIdMember::Omitted;
+    retyped.entity_type = Some(&one);
     assert_eq!(
         body_text(&request(&retyped)),
         r#"{"type":"Car","speed":[{"value":70,"observedAt":"2018-08-01T12:07:00Z"}]}"#
@@ -314,12 +312,8 @@ fn deleting_an_instance_or_the_evolution_sends_no_parameter_and_no_body() {
     let id = b();
     let name = speed();
     let instance_id = instance_id();
-    let instance = request(&DeleteAttributeInstance {
-        id: &id,
-        name: &name,
-        instance_id: &instance_id,
-    });
-    let evolution = request(&DeleteTemporalEvolution { id: &id });
+    let instance = request(&DeleteAttributeInstance::builder().id(&id).name(&name).instance_id(&instance_id).build());
+    let evolution = request(&DeleteTemporalEvolution::builder().id(&id).build());
     assert_eq!(instance.uri().path(), format!("{B_PATH}/attrs/speed/urn:ngsi-ld:attribute:instance:1"));
     assert_eq!(evolution.uri().path(), B_PATH);
     for request in [instance, evolution] {
@@ -345,10 +339,8 @@ fn retrieve_writes_the_temporal_query_and_asks_for_json() {
 #[test]
 fn retrieve_without_a_temporal_query_sends_last_n_alone() {
     let id = b();
-    let operation = RetrieveTemporalEvolution {
-        system_attributes: SystemAttributes::Include,
-        ..retrieve(&id, unbounded(NonZeroU64::new(2), None), NormalizedTemporal)
-    };
+    let mut operation = retrieve(&id, unbounded(NonZeroU64::new(2), None), NormalizedTemporal);
+    operation.system_attributes = SystemAttributes::Include;
     assert_eq!(query_string(&operation).as_deref(), Some("lastN=2&options=sysAttrs"));
 }
 
@@ -359,13 +351,11 @@ fn retrieve_in_temporal_values_writes_its_selection_in_order() {
     let pick: Projection = projection::attributes(["speed"]).build().unwrap();
     let datasets: [DatasetId; 1] = ["@none".parse().unwrap()];
     let lang = language_filter::language("en").build().unwrap();
-    let operation = RetrieveTemporalEvolution {
-        pick: Some(&pick),
-        dataset_ids: &datasets,
-        lang: Some(&lang),
-        entity_map: None,
-        ..retrieve_projected(&id, TemporalSelection::Query(&after), SimplifiedTemporal)
-    };
+    let mut operation = retrieve_projected(&id, TemporalSelection::Query(&after), SimplifiedTemporal);
+    operation.pick = Some(&pick);
+    operation.dataset_ids = &datasets;
+    operation.lang = Some(&lang);
+    operation.entity_map = None;
     assert_eq!(
         query_string(&operation).as_deref(),
         Some("pick=speed&datasetId=%40none&lang=en&timerel=after&timeAt=2018-08-01T12%3A03%3A00Z&timeproperty=modifiedAt&format=temporalValues")
@@ -396,18 +386,14 @@ fn an_aggregated_retrieve_needs_aggregation_methods() {
 fn a_projection_removing_the_id_needs_a_projected_retrieve() {
     let id = b();
     let pick: Projection = projection::attributes(["speed"]).build().unwrap();
-    let complete = RetrieveTemporalEvolution {
-        pick: Some(&pick),
-        ..retrieve(&id, unbounded(None, None), NormalizedTemporal)
-    };
+    let mut complete = retrieve(&id, unbounded(None, None), NormalizedTemporal);
+    complete.pick = Some(&pick);
     assert!(matches!(
         refusal(&complete),
         RequestError::Argument(ArgumentError::ProjectionRemovesMember { member: EntityMember::Id })
     ));
-    let projected = RetrieveTemporalEvolution {
-        pick: Some(&pick),
-        ..retrieve_projected(&id, unbounded(None, None), NormalizedTemporal)
-    };
+    let mut projected = retrieve_projected(&id, unbounded(None, None), NormalizedTemporal);
+    projected.pick = Some(&pick);
     assert_eq!(query_string(&projected).as_deref(), Some("pick=speed"));
 }
 
@@ -416,12 +402,10 @@ fn a_get_query_writes_the_selection_then_the_temporal_query_then_the_paging() {
     let entity_type = vehicle_type();
     let temporal_q = window().with_last_n(NonZeroU64::new(5).unwrap());
     let speeding = q::attr("speed").gt(50).build().unwrap();
-    let operation = QueryTemporalEvolution {
-        q: Some(&speeding),
-        limit: Some(2),
-        count: ResultsCount::Include,
-        ..query(Some(&entity_type), &temporal_q, NormalizedTemporal)
-    };
+    let mut operation = query(Some(&entity_type), &temporal_q, NormalizedTemporal);
+    operation.q = Some(&speeding);
+    operation.limit = Some(2);
+    operation.count = ResultsCount::Include;
     let request = request(&operation);
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/temporal/entities");
@@ -440,16 +424,14 @@ fn a_get_query_writes_the_ordering_the_distribution_and_the_locality() {
     let after = TemporalQuery::after(time(T1));
     let by_id = ordering::descending("id").collation("de-u-co-phonebk").build().unwrap();
     let entity_map = EntityMapRequest::returned();
-    let operation = QueryTemporalEvolution {
-        ids: &ids,
-        ordering: Some(&by_id),
-        split_entities: EntitySplitting::Split,
-        entity_map: Some(&entity_map),
-        system_attributes: SystemAttributes::Include,
-        offset: Some(4),
-        locality: Locality::Local,
-        ..query(Some(&entity_type), &after, NormalizedTemporal)
-    };
+    let mut operation = query(Some(&entity_type), &after, NormalizedTemporal);
+    operation.ids = &ids;
+    operation.ordering = Some(&by_id);
+    operation.split_entities = EntitySplitting::Split;
+    operation.entity_map = Some(&entity_map);
+    operation.system_attributes = SystemAttributes::Include;
+    operation.offset = Some(4);
+    operation.locality = Locality::Local;
     assert_eq!(
         query_string(&operation).as_deref(),
         Some(concat!(
@@ -465,12 +447,10 @@ fn a_post_query_carries_the_temporal_query_in_the_body() {
     let entity_type = vehicle_type();
     let temporal_q = window().with_last_n(NonZeroU64::new(5).unwrap());
     let speeding = q::attr("speed").gt(50).build().unwrap();
-    let operation = QueryTemporalEvolution {
-        q: Some(&speeding),
-        limit: Some(10),
-        method: QueryMethod::Post,
-        ..query(Some(&entity_type), &temporal_q, SimplifiedTemporal)
-    };
+    let mut operation = query(Some(&entity_type), &temporal_q, SimplifiedTemporal);
+    operation.q = Some(&speeding);
+    operation.limit = Some(10);
+    operation.method = QueryMethod::Post;
     let request = request(&operation);
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/temporal/entityOperations/query");
@@ -497,11 +477,9 @@ fn a_post_query_carries_several_selectors_each_as_the_caller_spelled_it() {
             .with_id_pattern(pattern),
         EntitySelector::all(),
     ];
-    let operation = QueryTemporalEvolution {
-        selectors: &selectors,
-        method: QueryMethod::Post,
-        ..query(None, &temporal_q, NormalizedTemporal)
-    };
+    let mut operation = query(None, &temporal_q, NormalizedTemporal);
+    operation.selectors = &selectors;
+    operation.method = QueryMethod::Post;
     let request = request(&operation);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/temporal/entityOperations/query");
     assert_eq!(request.uri().query(), None);
@@ -524,33 +502,25 @@ fn a_post_query_carries_several_selectors_each_as_the_caller_spelled_it() {
 fn a_get_temporal_query_carries_one_selector_given_alone_and_refuses_more() {
     let temporal_q = window();
     let one = [EntitySelector::new("Vehicle".parse().unwrap())];
-    let alone = QueryTemporalEvolution {
-        selectors: &one,
-        ..query(None, &temporal_q, NormalizedTemporal)
-    };
+    let mut alone = query(None, &temporal_q, NormalizedTemporal);
+    alone.selectors = &one;
     assert_eq!(query_string(&alone), Some(format!("type=Vehicle&{WINDOW}")));
     let entity_type = vehicle_type();
-    let beside_type = QueryTemporalEvolution {
-        selectors: &one,
-        ..query(Some(&entity_type), &temporal_q, NormalizedTemporal)
-    };
+    let mut beside_type = query(Some(&entity_type), &temporal_q, NormalizedTemporal);
+    beside_type.selectors = &one;
     assert!(matches!(
         refusal(&beside_type),
         RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString)
     ));
     let two = [EntitySelector::new("Car".parse().unwrap()), EntitySelector::new("Bus".parse().unwrap())];
-    let two_selectors = QueryTemporalEvolution {
-        selectors: &two,
-        ..query(None, &temporal_q, NormalizedTemporal)
-    };
+    let mut two_selectors = query(None, &temporal_q, NormalizedTemporal);
+    two_selectors.selectors = &two;
     assert!(matches!(
         refusal(&two_selectors),
         RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString)
     ));
-    let posted = QueryTemporalEvolution {
-        method: QueryMethod::Post,
-        ..two_selectors
-    };
+    let mut posted = two_selectors;
+    posted.method = QueryMethod::Post;
     assert!(posted.to_request(&endpoint()).is_ok());
 }
 
@@ -572,10 +542,8 @@ fn a_temporal_query_refuses_what_the_specification_refuses() {
         refusal(&query(None, &window, NormalizedTemporal)),
         RequestError::Argument(ArgumentError::UnboundedQuery)
     ));
-    let zero = QueryTemporalEvolution {
-        limit: Some(0),
-        ..query(Some(&entity_type), &window, NormalizedTemporal)
-    };
+    let mut zero = query(Some(&entity_type), &window, NormalizedTemporal);
+    zero.limit = Some(0);
     assert!(matches!(refusal(&zero), RequestError::Argument(ArgumentError::ZeroLimitWithoutCount)));
     let by_speed = ordering::by("speed").build().unwrap();
     let nearest = ordering::nearest("location")
@@ -583,10 +551,8 @@ fn a_temporal_query_refuses_what_the_specification_refuses() {
         .build()
         .unwrap();
     for ordering in [&by_speed, &nearest] {
-        let ordered = QueryTemporalEvolution {
-            ordering: Some(ordering),
-            ..query(Some(&entity_type), &window, NormalizedTemporal)
-        };
+        let mut ordered = query(Some(&entity_type), &window, NormalizedTemporal);
+        ordered.ordering = Some(ordering);
         assert!(matches!(refusal(&ordered), RequestError::Argument(ArgumentError::TemporalOrdering)));
     }
     assert!(matches!(
@@ -594,21 +560,18 @@ fn a_temporal_query_refuses_what_the_specification_refuses() {
         RequestError::Argument(ArgumentError::AggregationWithoutMethods)
     ));
     let pick: Projection = projection::attributes(["speed"]).build().unwrap();
-    let picking = QueryTemporalEvolution {
-        pick: Some(&pick),
-        ..query(Some(&entity_type), &window, NormalizedTemporal)
-    };
+    let mut picking = query(Some(&entity_type), &window, NormalizedTemporal);
+    picking.pick = Some(&pick);
     assert!(matches!(
         refusal(&picking),
         RequestError::Argument(ArgumentError::ProjectionRemovesMember { member: EntityMember::Id })
     ));
     let ids = [b()];
-    let untyped = QueryTemporalEvolution {
-        ids: &ids,
-        q: Some(&q::attr("speed").exists().build().unwrap()),
-        method: QueryMethod::Post,
-        ..query(None, &window, NormalizedTemporal)
-    };
+    let has_speed = q::attr("speed").exists().build().unwrap();
+    let mut untyped = query(None, &window, NormalizedTemporal);
+    untyped.ids = &ids;
+    untyped.q = Some(&has_speed);
+    untyped.method = QueryMethod::Post;
     assert!(matches!(refusal(&untyped), RequestError::Argument(ArgumentError::SelectorWithoutType)));
 }
 
@@ -635,13 +598,13 @@ fn every_temporal_operation_names_the_tenant() {
             .instance(&instance)
             .build()
             .to_request(&endpoint),
-        DeleteAttributeInstance {
-            id: &id,
-            name: &name,
-            instance_id: &instance_id,
-        }
-        .to_request(&endpoint),
-        DeleteTemporalEvolution { id: &id }.to_request(&endpoint),
+        DeleteAttributeInstance::builder()
+            .id(&id)
+            .name(&name)
+            .instance_id(&instance_id)
+            .build()
+            .to_request(&endpoint),
+        DeleteTemporalEvolution::builder().id(&id).build().to_request(&endpoint),
         retrieve(&id, TemporalSelection::Query(&window), NormalizedTemporal).to_request(&endpoint),
         query(Some(&entity_type), &window, NormalizedTemporal).to_request(&endpoint),
     ];

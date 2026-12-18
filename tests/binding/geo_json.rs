@@ -14,7 +14,7 @@ use ngsi_ld::{
         BodyError,
         ResponseError,
         headers::RelationType,
-        operation::{GeoJson, Operation, QueryEntities, QueryMethod, RepresentationSpelling, Simplified},
+        operation::{GeoJson, Operation, QueryMethod, RepresentationSpelling, Simplified},
     },
     model::{AttributeName, Lossless},
     query::{SelectorType, projection::Projection},
@@ -76,17 +76,15 @@ fn a_geo_json_query_via_get_sends_the_format_and_the_geometry_property() {
 fn a_geo_json_query_of_every_type_states_normalized_before_the_geometry_property() {
     let every = SelectorType::All;
     let site = site();
-    let query = QueryEntities {
-        spelling: RepresentationSpelling::default().explicit_normalized(),
-        ..query_vehicles(
-            Some(&every),
-            None,
-            GeoJson {
-                form: Lossless::Normalized,
-                geometry_property: Some(&site),
-            },
-        )
-    };
+    let mut query = query_vehicles(
+        Some(&every),
+        None,
+        GeoJson {
+            form: Lossless::Normalized,
+            geometry_property: Some(&site),
+        },
+    );
+    query.spelling = RepresentationSpelling::default().explicit_normalized();
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("type=*&format=normalized&geometryProperty=site"));
 }
@@ -95,17 +93,15 @@ fn a_geo_json_query_of_every_type_states_normalized_before_the_geometry_property
 fn a_geo_json_query_via_post_keeps_the_geometry_property_in_the_query_string() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let site = site();
-    let query = QueryEntities {
-        method: QueryMethod::Post,
-        ..query_vehicles(
-            Some(&entity_type),
-            None,
-            GeoJson {
-                form: Simplified,
-                geometry_property: Some(&site),
-            },
-        )
-    };
+    let mut query = query_vehicles(
+        Some(&entity_type),
+        None,
+        GeoJson {
+            form: Simplified,
+            geometry_property: Some(&site),
+        },
+    );
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("format=simplified&geometryProperty=site"));
     assert_eq!(header_value(&request, &header::ACCEPT), Some("application/geo+json"));
@@ -119,17 +115,15 @@ fn a_geo_json_query_via_post_keeps_the_geometry_property_in_the_query_string() {
 fn a_geo_json_query_may_pick_attributes_without_id_or_type() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let pick: Projection = "speed".parse().unwrap();
-    let query = QueryEntities {
-        pick: Some(&pick),
-        ..query_vehicles(
-            Some(&entity_type),
-            None,
-            GeoJson {
-                form: Lossless::Normalized,
-                geometry_property: None,
-            },
-        )
-    };
+    let mut query = query_vehicles(
+        Some(&entity_type),
+        None,
+        GeoJson {
+            form: Lossless::Normalized,
+            geometry_property: None,
+        },
+    );
+    query.pick = Some(&pick);
     assert_eq!(query.to_request(&endpoint()).unwrap().uri().query(), Some("type=Vehicle&pick=speed"));
 }
 

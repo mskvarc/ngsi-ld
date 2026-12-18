@@ -12,18 +12,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     http::{
         RequestError,
-        operation::{
-            ArgumentError,
-            GeoJson,
-            InlineJoin,
-            Operation,
-            QueryEntities,
-            QueryMethod,
-            RepresentationSpelling,
-            RetrieveEntity,
-            Simplified,
-            SystemAttributes,
-        },
+        operation::{ArgumentError, GeoJson, InlineJoin, Operation, QueryMethod, RepresentationSpelling, Simplified, SystemAttributes},
     },
     model::{Attribute, AttributeName, Entity, EntityId, Instances, Lossless, OneOrMany, Output, Projected, Representation},
     query::{
@@ -62,12 +51,10 @@ fn several_selectors_are_sent_in_the_query_body_of_a_post_query() {
     let ids = [a4567];
     let pattern: IdPattern = "^urn:ngsi-ld:Car:A.*$|^urn:ngsi-ld:Car:B.*$".parse().unwrap();
     let selectors = [EntitySelector::new("Car".parse().unwrap()).with_id_pattern(pattern), EntitySelector::all()];
-    let query = QueryEntities {
-        ids: &ids,
-        selectors: &selectors,
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&vehicle), None, Lossless::Normalized);
+    query.ids = &ids;
+    query.selectors = &selectors;
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityOperations/query");
     assert_eq!(request.uri().query(), None);
@@ -89,11 +76,9 @@ fn selectors_alone_bound_a_post_query_and_without_a_type_parameter_need_no_type(
         EntitySelector::new("Vehicle".parse().unwrap()).with_ids(OneOrMany::try_from(vehicles().to_vec()).unwrap()),
         EntitySelector::new("Car".parse().unwrap()),
     ];
-    let query = QueryEntities {
-        selectors: &selectors,
-        method: QueryMethod::Post,
-        ..query_vehicles(None, None, Simplified)
-    };
+    let mut query = query_vehicles(None, None, Simplified);
+    query.selectors = &selectors;
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("format=simplified"));
     assert_eq!(
@@ -101,7 +86,8 @@ fn selectors_alone_bound_a_post_query_and_without_a_type_parameter_need_no_type(
         json(br#"{"type":"Query","entities":[{"type":"Vehicle","id":["urn:ngsi-ld:Vehicle:A4567","urn:ngsi-ld:Vehicle:B9211"]},{"type":"Car"}]}"#)
     );
     let ids = vehicles();
-    let untyped = QueryEntities { ids: &ids, ..query };
+    let mut untyped = query;
+    untyped.ids = &ids;
     assert!(matches!(
         untyped.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::SelectorWithoutType))
@@ -114,10 +100,8 @@ fn a_get_query_carries_a_selector_given_alone_as_its_parameters() {
     let selectors = [EntitySelector::new("Vehicle".parse().unwrap())
         .with_ids(OneOrMany::try_from(vehicles().to_vec()).unwrap())
         .with_id_pattern(pattern)];
-    let query = QueryEntities {
-        selectors: &selectors,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.selectors = &selectors;
     assert_eq!(
         query.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=Vehicle&id=urn%3Angsi-ld%3AVehicle%3AA4567,urn%3Angsi-ld%3AVehicle%3AB9211&idPattern=%5Eurn%3Angsi-ld%3AVehicle%3A.%2A%24")
@@ -128,27 +112,21 @@ fn a_get_query_carries_a_selector_given_alone_as_its_parameters() {
 fn a_get_query_refuses_more_than_one_selection() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let car = [EntitySelector::new("Car".parse().unwrap())];
-    let beside_type = QueryEntities {
-        selectors: &car,
-        ..query_vehicles(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut beside_type = query_vehicles(Some(&vehicle), None, Lossless::Normalized);
+    beside_type.selectors = &car;
     assert!(matches!(
         beside_type.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString))
     ));
     let two = [EntitySelector::new("Car".parse().unwrap()), EntitySelector::new("Bus".parse().unwrap())];
-    let two_selectors = QueryEntities {
-        selectors: &two,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut two_selectors = query_vehicles(None, None, Lossless::Normalized);
+    two_selectors.selectors = &two;
     assert!(matches!(
         two_selectors.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString))
     ));
-    let posted = QueryEntities {
-        method: QueryMethod::Post,
-        ..two_selectors
-    };
+    let mut posted = two_selectors;
+    posted.method = QueryMethod::Post;
     assert!(posted.to_request(&endpoint()).is_ok());
 }
 
@@ -157,29 +135,23 @@ fn every_type_is_sent_as_a_star_and_makes_the_query_local() {
     let every = SelectorType::All;
     let query = query_vehicles(Some(&every), None, Lossless::Normalized);
     assert_eq!(query.to_request(&endpoint()).unwrap().uri().query(), Some("type=*"));
-    let posted = QueryEntities {
-        method: QueryMethod::Post,
-        ..query.clone()
-    };
+    let mut posted = query.clone();
+    posted.method = QueryMethod::Post;
     assert_eq!(
         json(posted.to_request(&endpoint()).unwrap().body()),
         json(br#"{"type":"Query","entities":[{"type":"*"}]}"#)
     );
-    let distributed = QueryEntities {
-        locality: Locality::Distributed,
-        ..query
-    };
+    let mut distributed = query;
+    distributed.locality = Locality::Distributed;
     assert!(matches!(
         distributed.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::AllTypesNotLocal))
     ));
     let every_selector = [EntitySelector::all()];
-    let distributed_selector = QueryEntities {
-        selectors: &every_selector,
-        method: QueryMethod::Post,
-        locality: Locality::Distributed,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut distributed_selector = query_vehicles(None, None, Lossless::Normalized);
+    distributed_selector.selectors = &every_selector;
+    distributed_selector.method = QueryMethod::Post;
+    distributed_selector.locality = Locality::Distributed;
     assert!(matches!(
         distributed_selector.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::AllTypesNotLocal))
@@ -190,18 +162,14 @@ fn every_type_is_sent_as_a_star_and_makes_the_query_local() {
 fn an_id_pattern_with_a_top_level_alternation_is_sent_whole() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let pattern: IdPattern = "^a$|^b$".parse().unwrap();
-    let query = QueryEntities {
-        id_pattern: Some(&pattern),
-        ..query_vehicles(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&vehicle), None, Lossless::Normalized);
+    query.id_pattern = Some(&pattern);
     assert_eq!(
         query.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=Vehicle&idPattern=%5Ea%24%7C%5Eb%24")
     );
-    let posted = QueryEntities {
-        method: QueryMethod::Post,
-        ..query
-    };
+    let mut posted = query;
+    posted.method = QueryMethod::Post;
     assert_eq!(
         json(posted.to_request(&endpoint()).unwrap().body()),
         json(br#"{"type":"Query","entities":[{"type":"Vehicle","idPattern":"^a$|^b$"}]}"#)
@@ -212,16 +180,10 @@ fn an_id_pattern_with_a_top_level_alternation_is_sent_whole() {
 fn every_representation_spelling_of_table_6_3_7_1_is_sent() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let spelled = |spelling: RepresentationSpelling| {
-        QueryEntities {
-            spelling,
-            system_attributes: SystemAttributes::Include,
-            ..query_vehicles(Some(&vehicle), None, Simplified)
-        }
-        .to_request(&endpoint())
-        .unwrap()
-        .uri()
-        .query()
-        .map(str::to_owned)
+        let mut query = query_vehicles(Some(&vehicle), None, Simplified);
+        query.spelling = spelling;
+        query.system_attributes = SystemAttributes::Include;
+        query.to_request(&endpoint()).unwrap().uri().query().map(str::to_owned)
     };
     let base = RepresentationSpelling::default();
     assert_eq!(spelled(base).as_deref(), Some("type=Vehicle&format=simplified&options=sysAttrs"));
@@ -231,27 +193,21 @@ fn every_representation_spelling_of_table_6_3_7_1_is_sent() {
         Some("type=Vehicle&options=keyValues,sysAttrs")
     );
     let id = vehicle_id();
-    let normalized = RetrieveEntity {
-        spelling: base.explicit_normalized(),
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut normalized = retrieve_entity(&id, Lossless::Normalized);
+    normalized.spelling = base.explicit_normalized();
     assert_eq!(normalized.to_request(&endpoint()).unwrap().uri().query(), Some("format=normalized"));
-    let concise = RetrieveEntity {
-        spelling: base.in_options(),
-        ..retrieve_entity(&id, Lossless::Concise)
-    };
+    let mut concise = retrieve_entity(&id, Lossless::Concise);
+    concise.spelling = base.in_options();
     assert_eq!(concise.to_request(&endpoint()).unwrap().uri().query(), Some("options=concise"));
     let site: AttributeName = "site".parse().unwrap();
-    let geo_json = RetrieveEntity {
-        spelling: base.in_options().key_values(),
-        ..retrieve_entity(
-            &id,
-            GeoJson {
-                form: Simplified,
-                geometry_property: Some(&site),
-            },
-        )
-    };
+    let mut geo_json = retrieve_entity(
+        &id,
+        GeoJson {
+            form: Simplified,
+            geometry_property: Some(&site),
+        },
+    );
+    geo_json.spelling = base.in_options().key_values();
     assert_eq!(
         geo_json.to_request(&endpoint()).unwrap().uri().query(),
         Some("geometryProperty=site&options=keyValues")
@@ -278,11 +234,9 @@ const NARROWED_INLINE: &str = r#"[{
 fn an_inline_join_reads_linked_entities_a_nested_projection_narrowed() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let pick: Projection = "id,type,isParked{name}".parse().unwrap();
-    let query = QueryEntities {
-        pick: Some(&pick),
-        join: Some(Join::Inline),
-        ..query_vehicles(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&vehicle), None, Lossless::Normalized);
+    query.pick = Some(&pick);
+    query.join = Some(Join::Inline);
     assert_eq!(
         query.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=Vehicle&pick=id,type,isParked%7Bname%7D&join=inline")
@@ -298,11 +252,9 @@ fn an_inline_join_reads_linked_entities_a_nested_projection_narrowed() {
 fn a_projected_inline_join_reads_linked_entities_keeping_only_their_id() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let pick: Projection = "isParked{name,id},id".parse().unwrap();
-    let query = QueryEntities {
-        pick: Some(&pick),
-        join: Some(Join::Inline),
-        ..query_projected(Some(&vehicle), None, Lossless::Concise)
-    };
+    let mut query = query_projected(Some(&vehicle), None, Lossless::Concise);
+    query.pick = Some(&pick);
+    query.join = Some(Join::Inline);
     assert_eq!(
         query.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=Vehicle&pick=isParked%7Bname,id%7D,id&join=inline&format=concise")
@@ -328,11 +280,9 @@ fn a_projected_inline_join_reads_linked_entities_keeping_only_their_id() {
 fn an_inline_retrieve_reads_linked_entities_of_a_list_relationship_without_id_and_type() {
     let id = vehicle_id();
     let pick: Projection = "id,type,route{name}".parse().unwrap();
-    let retrieve = RetrieveEntity {
-        pick: Some(&pick),
-        join: Some(InlineJoin::Inline),
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.pick = Some(&pick);
+    retrieve.join = Some(InlineJoin::Inline);
     let body = r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","route":{"type":"ListRelationship","objectType":"City","objectList":[{"object":"urn:ngsi-ld:City:Antwerp"},{"object":"urn:ngsi-ld:City:Rotterdam"}],"entityList":[{"name":{"type":"Property","value":"Antwerp"}},{"name":{"type":"Property","value":"Rotterdam"}}]}}"#;
     let entity = retrieve.decode(&context(), response(200, &[], body)).unwrap().into_body();
     let route: AttributeName = "route".parse().unwrap();
@@ -349,36 +299,28 @@ fn an_inline_retrieve_reads_linked_entities_of_a_list_relationship_without_id_an
 fn a_flattened_join_for_complete_entities_refuses_a_nested_projection_removing_id_or_type() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let narrowing: Projection = "id,type,isParked{name}".parse().unwrap();
-    let flat = QueryEntities {
-        pick: Some(&narrowing),
-        join: Some(Join::Flat),
-        ..query_vehicles(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut flat = query_vehicles(Some(&vehicle), None, Lossless::Normalized);
+    flat.pick = Some(&narrowing);
+    flat.join = Some(Join::Flat);
     assert!(matches!(
         flat.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::ProjectionRemovesMember { member: EntityMember::Id }))
     ));
     let keeping: Projection = "id,type,isParked{id,type,name}".parse().unwrap();
-    let kept = QueryEntities {
-        pick: Some(&keeping),
-        ..flat.clone()
-    };
+    let mut kept = flat.clone();
+    kept.pick = Some(&keeping);
     assert!(kept.to_request(&endpoint()).is_ok());
     let omitting: Projection = "isParked{type}".parse().unwrap();
-    let omitted = QueryEntities {
-        pick: None,
-        omit: Some(&omitting),
-        ..flat.clone()
-    };
+    let mut omitted = flat.clone();
+    omitted.pick = None;
+    omitted.omit = Some(&omitting);
     assert!(matches!(
         omitted.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::ProjectionRemovesMember { member: EntityMember::Type }))
     ));
-    let projected = QueryEntities {
-        pick: Some(&narrowing),
-        join: Some(Join::Flat),
-        ..query_projected(Some(&vehicle), None, Lossless::Normalized)
-    };
+    let mut projected = query_projected(Some(&vehicle), None, Lossless::Normalized);
+    projected.pick = Some(&narrowing);
+    projected.join = Some(Join::Flat);
     assert!(projected.to_request(&endpoint()).is_ok());
 }
 
@@ -389,9 +331,7 @@ fn a_type_selection_cannot_hold_every_type_beside_another() {
     }
     assert!(SelectorTypeBuilder::from("*").build().is_err());
     let alone = [EntitySelector::all()];
-    let query = QueryEntities {
-        selectors: &alone,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.selectors = &alone;
     assert_eq!(query.to_request(&endpoint()).unwrap().uri().query(), Some("type=*"));
 }

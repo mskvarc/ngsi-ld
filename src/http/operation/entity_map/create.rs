@@ -59,6 +59,8 @@ use std::num::NonZeroU32;
 /// The answer is the map, with its location in the `NGSILD-EntityMap` header: a [`Retrieved`] whose
 /// [`entity_map`](Retrieved::entity_map) is the location.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -85,6 +87,7 @@ use std::num::NonZeroU32;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateEntityMap<'a> {
     /// The entity types to match (clause 4.17), or every type (`*`), which makes the creation local (Table
     /// 6.4.3.2-1, which clause 5.14.4.3 refers to).

@@ -38,6 +38,8 @@ use std::num::NonZeroU32;
 /// attribute is asked for and read in normalized representation. An answer in `application/ld+json`, which a client
 /// whose endpoint asks for it receives, carries its `@context`, which the [`AttributeDocument`] keeps.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -73,6 +75,7 @@ use std::num::NonZeroU32;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveAttribute<'a> {
     /// The entity.
     pub id: &'a EntityId,

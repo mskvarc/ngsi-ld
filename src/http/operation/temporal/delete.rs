@@ -6,6 +6,8 @@ use crate::{http::path::ResourcePath, model::EntityId};
 ///
 /// Its request is `DELETE /temporal/entities/{entityId}` (NGSI-LD clause 6.19.3.2).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -21,7 +23,10 @@ use crate::{http::path::ResourcePath, model::EntityId};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
-/// let request = DeleteTemporalEvolution { id: &id }.to_request(&endpoint)?;
+/// let request = DeleteTemporalEvolution::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
 ///     request.uri(),
@@ -29,7 +34,8 @@ use crate::{http::path::ResourcePath, model::EntityId};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteTemporalEvolution<'a> {
     /// The entity.
     pub id: &'a EntityId,

@@ -61,6 +61,8 @@ impl ContextDeletion {
 ///
 /// Its request is `DELETE /jsonldContexts/{contextId}` (NGSI-LD clause 6.30.3.2).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -89,6 +91,7 @@ impl ContextDeletion {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteContext<'a> {
     /// The stored context: its local identifier, or for a `Cached` context the URL it was downloaded from.
     pub id: &'a ContextId,

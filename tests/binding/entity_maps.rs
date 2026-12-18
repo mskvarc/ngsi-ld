@@ -91,10 +91,9 @@ fn after_last_five() -> TemporalQuery {
 
 /// A creation for Query Entities of `entity_type`, with no other parameter.
 fn create(entity_type: Option<&SelectorType>) -> CreateEntityMap<'_> {
-    CreateEntityMap {
-        entity_type,
-        ..CreateEntityMap::default()
-    }
+    let mut create = CreateEntityMap::default();
+    create.entity_type = entity_type;
+    create
 }
 
 /// A creation for Query Temporal Evolution of `entity_type` over `temporal_q`, with no other parameter.
@@ -141,7 +140,7 @@ fn is_unexpected(error: &ResponseError) -> bool {
 #[test]
 fn retrieve_gets_the_map_resource() {
     let id = m();
-    let request = built(&RetrieveEntityMap { id: &id });
+    let request = built(&RetrieveEntityMap::builder().id(&id).build());
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1");
     assert_eq!(request.uri().query(), None);
@@ -154,10 +153,7 @@ fn retrieve_gets_the_map_resource() {
 #[test]
 fn update_patches_the_id_type_and_expiry() {
     let (id, expires_at) = (m(), t());
-    let request = built(&UpdateEntityMap {
-        id: &id,
-        expires_at: &expires_at,
-    });
+    let request = built(&UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build());
     assert_eq!(request.method(), Method::PATCH);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1");
     assert_eq!(request.uri().query(), None);
@@ -173,12 +169,12 @@ fn update_patches_the_id_type_and_expiry() {
 #[test]
 fn update_under_ld_json_carries_the_context_in_the_body() {
     let (id, expires_at) = (m(), t());
-    let request = UpdateEntityMap {
-        id: &id,
-        expires_at: &expires_at,
-    }
-    .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
-    .unwrap();
+    let request = UpdateEntityMap::builder()
+        .id(&id)
+        .expires_at(&expires_at)
+        .build()
+        .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
+        .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
     assert_eq!(link_of(&request), None);
     assert_eq!(
@@ -190,7 +186,7 @@ fn update_under_ld_json_carries_the_context_in_the_body() {
 #[test]
 fn delete_removes_the_map_and_every_operation_encodes_the_id_as_one_segment() {
     let id = m();
-    let request = built(&DeleteEntityMap { id: &id });
+    let request = built(&DeleteEntityMap::builder().id(&id).build());
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1");
     assert_eq!(header_value(&request, &header::ACCEPT), None);
@@ -199,12 +195,9 @@ fn delete_removes_the_map_and_every_operation_encodes_the_id_as_one_segment() {
     let odd: EntityMapId = "https://example.org/maps/1#a".parse().unwrap();
     let expires_at = t();
     for request in [
-        built(&RetrieveEntityMap { id: &odd }),
-        built(&UpdateEntityMap {
-            id: &odd,
-            expires_at: &expires_at,
-        }),
-        built(&DeleteEntityMap { id: &odd }),
+        built(&RetrieveEntityMap::builder().id(&odd).build()),
+        built(&UpdateEntityMap::builder().id(&odd).expires_at(&expires_at).build()),
+        built(&DeleteEntityMap::builder().id(&odd).build()),
     ] {
         assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/https:%2F%2Fexample.org%2Fmaps%2F1%23a");
     }
@@ -214,11 +207,10 @@ fn delete_removes_the_map_and_every_operation_encodes_the_id_as_one_segment() {
 fn a_get_creation_sends_the_query_parameters_and_never_the_ignored_ones() {
     let entity_type = vehicle_type();
     let q: Query = "speed>50".parse().unwrap();
-    let request = built(&CreateEntityMap {
-        q: Some(&q),
-        lifetime: Some("PT1H".parse().unwrap()),
-        ..create(Some(&entity_type))
-    });
+    let mut create = create(Some(&entity_type));
+    create.q = Some(&q);
+    create.lifetime = Some("PT1H".parse().unwrap());
+    let request = built(&create);
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps");
     assert_eq!(request.uri().query(), Some("type=Vehicle&q=speed%3E50&entityMapLifetime=PT1H"));
@@ -231,12 +223,11 @@ fn a_get_creation_sends_the_query_parameters_and_never_the_ignored_ones() {
 fn a_post_creation_sends_a_query_body() {
     let entity_type = vehicle_type();
     let q: Query = "speed>50".parse().unwrap();
-    let request = built(&CreateEntityMap {
-        q: Some(&q),
-        lifetime: Some("PT1H".parse().unwrap()),
-        method: QueryMethod::Post,
-        ..create(Some(&entity_type))
-    });
+    let mut create = create(Some(&entity_type));
+    create.q = Some(&q);
+    create.lifetime = Some("PT1H".parse().unwrap());
+    create.method = QueryMethod::Post;
+    let request = built(&create);
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps");
     assert_eq!(request.uri().query(), None);
@@ -254,11 +245,10 @@ fn a_post_creation_carries_several_selectors_each_as_the_caller_spelled_it() {
         EntitySelector::new("Vehicle".parse().unwrap()).with_ids(OneOrMany::try_from(vec!["urn:ngsi-ld:Vehicle:A4567".parse::<EntityId>().unwrap()]).unwrap()),
         EntitySelector::new("Car".parse().unwrap()),
     ];
-    let request = built(&CreateEntityMap {
-        selectors: &selectors,
-        method: QueryMethod::Post,
-        ..CreateEntityMap::default()
-    });
+    let mut create = CreateEntityMap::default();
+    create.selectors = &selectors;
+    create.method = QueryMethod::Post;
+    let request = built(&create);
     assert_eq!(request.uri().query(), None);
     assert_eq!(
         body_text(&request),
@@ -269,16 +259,12 @@ fn a_post_creation_carries_several_selectors_each_as_the_caller_spelled_it() {
 #[test]
 fn a_get_creation_carries_one_selector_given_alone_and_refuses_more() {
     let one = [EntitySelector::new("Vehicle".parse().unwrap())];
-    let alone = CreateEntityMap {
-        selectors: &one,
-        ..CreateEntityMap::default()
-    };
+    let mut alone = CreateEntityMap::default();
+    alone.selectors = &one;
     assert_eq!(built(&alone).uri().query(), Some("type=Vehicle"));
     let two = [EntitySelector::new("Car".parse().unwrap()), EntitySelector::new("Bus".parse().unwrap())];
-    let several = CreateEntityMap {
-        selectors: &two,
-        ..CreateEntityMap::default()
-    };
+    let mut several = CreateEntityMap::default();
+    several.selectors = &two;
     assert!(matches!(
         several.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString))
@@ -289,18 +275,15 @@ fn a_get_creation_carries_one_selector_given_alone_and_refuses_more() {
 fn a_temporal_creation_carries_several_selectors_in_a_post_body_and_refuses_them_in_a_get() {
     let temporal_q = after_last_five();
     let selectors = [EntitySelector::new("Car".parse().unwrap()), EntitySelector::new("Bus".parse().unwrap())];
-    let several = CreateTemporalEntityMap {
-        selectors: &selectors,
-        ..create_temporal(None, &temporal_q)
-    };
+    let mut several = create_temporal(None, &temporal_q);
+    several.selectors = &selectors;
     assert!(matches!(
         several.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::SeveralSelectorsInQueryString))
     ));
-    let request = built(&CreateTemporalEntityMap {
-        method: QueryMethod::Post,
-        ..several
-    });
+    let mut post = several;
+    post.method = QueryMethod::Post;
+    let request = built(&post);
     assert_eq!(
         body_text(&request),
         concat!(
@@ -318,19 +301,17 @@ fn a_get_creation_encodes_every_parameter_it_takes() {
     let pick: Projection = "speed".parse().unwrap();
     let dataset_ids = ["@none".parse().unwrap()];
     let lang: LanguageFilter = "en".parse().unwrap();
-    let create = CreateEntityMap {
-        ids: &ids,
-        geo_q: Some(&geo_q),
-        scope_q: Some(&scope_q),
-        pick: Some(&pick),
-        dataset_ids: &dataset_ids,
-        lang: Some(&lang),
-        join: Some(Join::Flat),
-        join_level: NonZeroU32::new(2),
-        split_entities: EntitySplitting::Split,
-        locality: Locality::Local,
-        ..CreateEntityMap::default()
-    };
+    let mut create = CreateEntityMap::default();
+    create.ids = &ids;
+    create.geo_q = Some(&geo_q);
+    create.scope_q = Some(&scope_q);
+    create.pick = Some(&pick);
+    create.dataset_ids = &dataset_ids;
+    create.lang = Some(&lang);
+    create.join = Some(Join::Flat);
+    create.join_level = NonZeroU32::new(2);
+    create.split_entities = EntitySplitting::Split;
+    create.locality = Locality::Local;
     assert_eq!(
         built(&create).uri().query(),
         Some(concat!(
@@ -346,10 +327,8 @@ fn an_unbounded_creation_is_refused_and_a_join_level_without_a_join_is_sent() {
     let unbounded = CreateEntityMap::default().to_request(&endpoint());
     assert!(matches!(unbounded, Err(RequestError::Argument(ArgumentError::UnboundedQuery))));
     let entity_type = vehicle_type();
-    let levelled = CreateEntityMap {
-        join_level: NonZeroU32::new(2),
-        ..create(Some(&entity_type))
-    };
+    let mut levelled = create(Some(&entity_type));
+    levelled.join_level = NonZeroU32::new(2);
     assert!(
         levelled
             .to_request(&endpoint())
@@ -358,20 +337,17 @@ fn an_unbounded_creation_is_refused_and_a_join_level_without_a_join_is_sent() {
             .query()
             .is_some_and(|query| query.contains("joinLevel=2"))
     );
-    let local = CreateEntityMap {
-        locality: Locality::Local,
-        ..CreateEntityMap::default()
-    };
+    let mut local = CreateEntityMap::default();
+    local.locality = Locality::Local;
     assert_eq!(built(&local).uri().query(), Some("local=true"));
 }
 
 #[test]
 fn a_get_temporal_creation_sends_the_temporal_query() {
     let (entity_type, temporal_q) = (vehicle_type(), after_last_five());
-    let request = built(&CreateTemporalEntityMap {
-        lifetime: Some("PT1H".parse().unwrap()),
-        ..create_temporal(Some(&entity_type), &temporal_q)
-    });
+    let mut create = create_temporal(Some(&entity_type), &temporal_q);
+    create.lifetime = Some("PT1H".parse().unwrap());
+    let request = built(&create);
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/temporal/entityMaps");
     assert_eq!(
@@ -384,12 +360,11 @@ fn a_get_temporal_creation_sends_the_temporal_query() {
 #[test]
 fn a_post_temporal_creation_carries_the_temporal_query_in_the_body() {
     let (entity_type, temporal_q) = (vehicle_type(), after_last_five());
-    let request = built(&CreateTemporalEntityMap {
-        lifetime: Some("PT1H".parse().unwrap()),
-        locality: Locality::Local,
-        method: QueryMethod::Post,
-        ..create_temporal(Some(&entity_type), &temporal_q)
-    });
+    let mut create = create_temporal(Some(&entity_type), &temporal_q);
+    create.lifetime = Some("PT1H".parse().unwrap());
+    create.locality = Locality::Local;
+    create.method = QueryMethod::Post;
+    let request = built(&create);
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/temporal/entityMaps");
     assert_eq!(request.uri().query(), Some("local=true"));
@@ -425,13 +400,13 @@ fn every_operation_names_the_tenant() {
     let tenant: Tenant = "t1".parse().unwrap();
     let (id, expires_at, entity_type, temporal_q) = (m(), t(), vehicle_type(), after_last_five());
     let requests = [
-        RetrieveEntityMap { id: &id }.to_request(&endpoint().with_tenant(tenant.clone())),
-        UpdateEntityMap {
-            id: &id,
-            expires_at: &expires_at,
-        }
-        .to_request(&endpoint().with_tenant(tenant.clone())),
-        DeleteEntityMap { id: &id }.to_request(&endpoint().with_tenant(tenant.clone())),
+        RetrieveEntityMap::builder().id(&id).build().to_request(&endpoint().with_tenant(tenant.clone())),
+        UpdateEntityMap::builder()
+            .id(&id)
+            .expires_at(&expires_at)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone())),
+        DeleteEntityMap::builder().id(&id).build().to_request(&endpoint().with_tenant(tenant.clone())),
         create(Some(&entity_type)).to_request(&endpoint().with_tenant(tenant.clone())),
         create_temporal(Some(&entity_type), &temporal_q).to_request(&endpoint().with_tenant(tenant.clone())),
         RetrieveSourceIdentity.to_request(&endpoint().with_tenant(tenant)),
@@ -444,7 +419,7 @@ fn every_operation_names_the_tenant() {
 #[test]
 fn retrieve_reads_the_map_strictly() {
     let id = m();
-    let retrieve = RetrieveEntityMap { id: &id };
+    let retrieve = RetrieveEntityMap::builder().id(&id).build();
     let map = retrieve.decode(&context(), response(200, &[], MAP)).unwrap();
     assert_eq!(map.id, id);
     assert_eq!(map.render().to_string(), MAP);
@@ -490,10 +465,8 @@ fn only_the_get_creation_for_query_entities_answers_203() {
         .unwrap();
     assert_eq!(amended.preference_applied().map(ToString::to_string).as_deref(), Some("1.8.1"));
     assert_eq!(amended.status().as_u16(), 203);
-    let post = CreateEntityMap {
-        method: QueryMethod::Post,
-        ..create(Some(&entity_type))
-    };
+    let mut post = create(Some(&entity_type));
+    post.method = QueryMethod::Post;
     assert!(is_unexpected(&post.decode(&context(), response(203, &[], MAP)).unwrap_err()));
     assert!(is_unexpected(&get.decode(&context(), response(200, &[], MAP)).unwrap_err()));
 }
@@ -528,11 +501,8 @@ fn a_created_map_without_its_expiry_fails_the_answer() {
 #[test]
 fn update_and_delete_answer_204_only() {
     let (id, expires_at) = (m(), t());
-    let update = UpdateEntityMap {
-        id: &id,
-        expires_at: &expires_at,
-    };
-    let delete = DeleteEntityMap { id: &id };
+    let update = UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build();
+    let delete = DeleteEntityMap::builder().id(&id).build();
     assert_eq!(update.decode(&context(), response(204, &[], "")).unwrap(), ());
     assert_eq!(delete.decode(&context(), response(204, &[], "")).unwrap(), ());
     assert!(is_unexpected(&delete.decode(&context(), response(200, &[], "")).unwrap_err()));

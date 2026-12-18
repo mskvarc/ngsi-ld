@@ -43,7 +43,7 @@ async fn values_the_core_term_cannot_hold_are_refused_with_the_error_of_the_noti
         .entities(Lossless::Normalized);
     let _serving = spawn(serving);
     script.deliver(message(envelope(LD_JSON, &aliased(r#"{"t":"ListProperty","vals":[1,2]}"#))));
-    let ReceiveError::Notification(DocumentError { path, kind }) = refused(&mut notifications).await else {
+    let ReceiveError::Notification(DocumentError { path, kind, .. }) = refused(&mut notifications).await else {
         panic!("expected the error of the notification")
     };
     assert!(matches!(kind, ReadErrorKind::Member(MemberError::ContainerMismatch)), "{kind:?}");

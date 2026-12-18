@@ -212,7 +212,7 @@ fn cached(url: &str) -> ContextMetadata {
 #[test]
 fn the_metadata_of_a_stored_context_asked_for_in_json_ld_stays_json_with_a_context_link() {
     let id = context_id();
-    let serve = ServeContextDetails { id: &id };
+    let serve = ServeContextDetails::builder().id(&id).build();
     for (endpoint, url) in json_ld_endpoints() {
         let (request, response) = exchanged_on(endpoint, &serve, Answer::outcome(cached(CONTEXT)));
         assert_json_linked_to(&response, url, &cached(CONTEXT).render().to_string());

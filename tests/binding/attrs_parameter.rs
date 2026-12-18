@@ -7,16 +7,7 @@ use crate::{
     temporal_fixtures::{b, body_text, query_string, request, window},
 };
 use ngsi_ld::{
-    http::operation::{
-        NormalizedTemporal,
-        Operation,
-        QueryEntities,
-        QueryMethod,
-        QueryTemporalEvolution,
-        RetrieveEntity,
-        RetrieveTemporalEvolution,
-        TemporalSelection,
-    },
+    http::operation::{NormalizedTemporal, Operation, QueryMethod, QueryTemporalEvolution, RetrieveTemporalEvolution, TemporalSelection},
     model::{AttributeName, Lossless, NameError, ReservedMember, evolution::TemporalAttributeName},
     query::temporal_query::TemporalQuery,
 };
@@ -46,21 +37,17 @@ fn temporal_query<'a>(attrs: &'a [TemporalAttributeName], window: &'a TemporalQu
 #[test]
 fn a_get_query_with_attrs_alone_is_bounded_and_sends_them() {
     let attrs = speed_and_brand();
-    let query = QueryEntities {
-        attrs: &attrs,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.attrs = &attrs;
     assert_eq!(query_string(&query).as_deref(), Some("attrs=speed,brandName"));
 }
 
 #[test]
 fn a_post_query_carries_attrs_as_an_array_in_its_body() {
     let attrs = speed_and_brand();
-    let query = QueryEntities {
-        attrs: &attrs,
-        method: QueryMethod::Post,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.attrs = &attrs;
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityOperations/query");
     assert_eq!(body_text(&request), r#"{"type":"Query","attrs":["speed","brandName"]}"#);
@@ -70,10 +57,8 @@ fn a_post_query_carries_attrs_as_an_array_in_its_body() {
 fn retrieve_entity_sends_attrs_after_the_type() {
     let id = vehicle_id();
     let attrs = speed_and_brand();
-    let retrieve = RetrieveEntity {
-        attrs: &attrs,
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.attrs = &attrs;
     assert_eq!(query_string(&retrieve).as_deref(), Some("attrs=speed,brandName"));
 }
 

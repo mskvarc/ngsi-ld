@@ -27,6 +27,8 @@ use http::{Request, Response};
 /// Its request is `POST /entityOperations/merge` (NGSI-LD clause 6.31.3.1). Each fragment is merged as Merge Entity
 /// would merge it (clause 5.6.20.4), and later fragments of one entity are merged after earlier ones (clause 5.5.11.5).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -58,6 +60,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct BatchMerge<'a> {
     /// The changes, one fragment per entity instance, in the order the broker processes them (clause 4.6.6).
     pub fragments: &'a [EntityFragment<Complete>],

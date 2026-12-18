@@ -62,13 +62,11 @@ fn every_parameter_of_table_7_6_3_1_1_is_sent_with_its_encoding() {
     let gps: DatasetId = "urn:ngsi-ld:dataset:gps".parse().unwrap();
     let lang: LanguageFilter = "fr-CH,fr;q=0.9".parse().unwrap();
     let map = EntityMapRequest::returned_for("PT1H".parse().unwrap());
-    let retrieve = RetrieveAttributeValue {
-        entity_type: Some(&vehicles),
-        dataset_id: Some(&gps),
-        lang: Some(&lang),
-        entity_map: Some(&map),
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.entity_type = Some(&vehicles);
+    retrieve.dataset_id = Some(&gps);
+    retrieve.lang = Some(&lang);
+    retrieve.entity_map = Some(&map);
     let request = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(
         request.uri().query(),
@@ -82,10 +80,8 @@ fn the_value_of_the_default_instance_is_asked_for_with_none() {
     let id = vehicle_id();
     let name = speed();
     let default: DatasetId = "@none".parse().unwrap();
-    let retrieve = RetrieveAttributeValue {
-        dataset_id: Some(&default),
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.dataset_id = Some(&default);
     assert_eq!(retrieve.to_request(&endpoint()).unwrap().uri().query(), Some("datasetId=%40none"));
 }
 
@@ -94,10 +90,8 @@ fn reusing_an_entity_map_sends_its_location_in_the_header_only() {
     let id = vehicle_id();
     let name = speed();
     let map = EntityMapRequest::reuse(entity_map());
-    let retrieve = RetrieveAttributeValue {
-        entity_map: Some(&map),
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.entity_map = Some(&map);
     let request = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), None);
     assert_eq!(header_value(&request, NgsiLdEntityMap::name()), Some(MAP));

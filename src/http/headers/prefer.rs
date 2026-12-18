@@ -16,6 +16,8 @@ const BODY_PREFERENCE: &str = "body";
 /// `body=json` asks for it in a `Link` header and a body without one, `body=ld+json`, the default, for it in the body
 /// (NGSI-LD clause 6.3.6).
 ///
+/// The enum is exhaustive: clause 6.3.6 defines `body=json` and `body=ld+json` only.
+///
 /// ```
 /// use ngsi_ld::http::headers::GeoJsonBody;
 ///

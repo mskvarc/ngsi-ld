@@ -56,6 +56,8 @@ use http::{Method, Request, Response};
 /// adds. ETSI TS 104 176 clause 6.4.7.3 adds `firstN` and `offsetN` ([`InstancePaging`]). Clause 5.7.3.3 also lists the entity map inputs (`entityMap`, `entityMapLifetime` and the
 /// `NGSILD-EntityMap` header), which Table 6.19.3.1-1 omits; the request carries them, as the clause allows.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -101,6 +103,7 @@ use http::{Method, Request, Response};
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
 #[builder(start_fn(name = generic_builder, vis = ""))]
+#[non_exhaustive]
 pub struct RetrieveTemporalEvolution<'a, F = NormalizedTemporal, C = Complete> {
     /// What the entity holds of its `id` and `type`, which the start function names.
     #[builder(start_fn)]

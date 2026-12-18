@@ -60,6 +60,8 @@ pub enum ContextKindFilter {
 /// Its request is `GET /jsonldContexts` (NGSI-LD clause 6.29.3.2). Each URL downloads the context, and for a `Cached`
 /// one it is the URL the broker downloaded it from (clause 5.13.3.1).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::http::{
 ///     Endpoint,
@@ -81,6 +83,7 @@ pub enum ContextKindFilter {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct ListContexts {
     /// The kind of contexts listed; every kind when `None` (clause 5.13.3.4).
     pub kind: Option<ContextKindFilter>,
@@ -92,6 +95,8 @@ pub struct ListContexts {
 /// Lists the metadata of the contexts the broker stores.
 ///
 /// Its request is `GET /jsonldContexts?details=true` (NGSI-LD clauses 5.13.3.5 and 6.29.3.2).
+///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
 ///
 /// ```
 /// use ngsi_ld::http::{
@@ -114,6 +119,7 @@ pub struct ListContexts {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct ListContextDetails {
     /// The kind of contexts listed; every kind when `None` (clause 5.13.3.4).
     pub kind: Option<ContextKindFilter>,

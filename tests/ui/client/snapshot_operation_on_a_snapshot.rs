@@ -7,6 +7,6 @@ use ngsi_ld::{
 
 fn main() {
     let snapshot: SnapshotId = "urn:ngsi-ld:Snapshot:1".parse().unwrap();
-    let delete = DeleteSnapshot { id: &snapshot };
+    let delete = DeleteSnapshot::builder().id(&snapshot).build();
     let _ = OnSnapshot::new(&snapshot, &delete);
 }

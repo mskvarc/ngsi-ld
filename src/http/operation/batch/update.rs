@@ -29,6 +29,8 @@ use http::{Request, Response};
 /// Attributes, or Append Attributes without overwriting, would update it (clause 5.6.9.4). Each fragment names its
 /// entity (clause 5.6.9.3).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -61,6 +63,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct BatchUpdate<'a> {
     /// The changes, one fragment per entity instance, in the order the broker processes them (clause 4.6.6).
     pub fragments: &'a [EntityFragment<Complete>],

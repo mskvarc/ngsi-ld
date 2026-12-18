@@ -38,6 +38,9 @@ use jstrict::Value as Json;
 /// A projection never removes the `id` and the `type` of a Feature: Tables 5.2.29-1 and 5.2.31-1 make both
 /// mandatory, and clauses 5.7.1.5 and 5.7.2.5 let `pick` and `omit` reduce only its attributes.
 ///
+/// The struct is exhaustive: the `GeoJSON` representation is asked for with the form of its entities and
+/// `geometryProperty`, and nothing else.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::operation::{GeoJson, Simplified},

@@ -18,7 +18,7 @@ use ngsi_ld::{
         ResponseError,
         UncheckedRequest,
         headers::{LinkValue, NgsiLdResultsCount, NgsiLdTenant, OptionalHeader, PreferenceApplied, RelationType},
-        operation::{CreateEntity, DeleteEntity, MergeEntity, Operation, QueryEntities, RepresentationSpelling, Simplified},
+        operation::{CreateEntity, DeleteEntity, MergeEntity, Operation, RepresentationSpelling, Simplified},
     },
     model::{APPLICATION_LD_JSON, EntityFragment, ErrorType, Lossless, RawJson, Tenant},
     query::SelectorType,
@@ -130,10 +130,8 @@ fn a_bodiless_415_is_a_bare_status() {
 #[test]
 fn a_page_has_its_items_and_links_resolved_against_the_request_url() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let query = QueryEntities {
-        limit: Some(2),
-        ..query_vehicles(Some(&entity_type), None, Simplified)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Simplified);
+    query.limit = Some(2);
     let request = query.to_request(&endpoint()).unwrap();
     let body = fs::read_to_string(format!("{}/tests/golden/etsi/EntityList_C.5.4.3.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let link = link_field([
@@ -227,10 +225,8 @@ fn a_key_values_page_answering_an_unchecked_request_reads_through_the_simplified
     // request changed through the unchecked path is read by the query of simplified entities it started from, and
     // its links resolve against the URI that request was sent to (RFC 8288 section 3.2).
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let query = QueryEntities {
-        spelling: RepresentationSpelling::default().in_options().key_values(),
-        ..query_vehicles(Some(&entity_type), None, Simplified)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Simplified);
+    query.spelling = RepresentationSpelling::default().in_options().key_values();
     let sent = "http://broker.test/ngsi-ld/v1/entities?type=Vehicle&limit=2&offset=2&options=keyValues&count=true";
     let request = UncheckedRequest::try_from_operation(&query, &endpoint())
         .unwrap()

@@ -53,6 +53,8 @@ use http::{Request, Response, StatusCode};
 /// or a geoquery bounds a creation that is not local. With POST the selection, `temporalQ`, `splitEntities` and
 /// `entityMapLifetime` go into the `Query` body (clause 5.2.23), and `local` stays in the query string.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -85,6 +87,7 @@ use http::{Request, Response, StatusCode};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateTemporalEntityMap<'a> {
     /// The entity types to match (clause 4.17), or every type (`*`), which makes the creation local (Table
     /// 6.18.3.2-1, which clause 5.14.5.3 refers to).

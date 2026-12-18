@@ -135,10 +135,8 @@ fn append_attributes_sends_post_and_no_overwrite_only_when_asked() {
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A4567/attrs");
     assert_eq!(request.uri().query(), None);
-    let keep = AppendAttributes {
-        overwrite: Overwrite::Keep,
-        ..append
-    };
+    let mut keep = append;
+    keep.overwrite = Overwrite::Keep;
     assert_eq!(keep.to_request(&endpoint()).unwrap().uri().query(), Some("options=noOverwrite"));
 }
 
@@ -428,11 +426,9 @@ fn a_purge_without_type_or_q_is_refused_unless_local() {
         unbounded.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::UnboundedQuery))
     ));
-    let local = PurgeEntities {
-        locality: Locality::Local,
-        entity_map: None,
-        ..unbounded
-    };
+    let mut local = unbounded;
+    local.locality = Locality::Local;
+    local.entity_map = None;
     assert_eq!(local.to_request(&endpoint()).unwrap().uri().query(), Some("local=true"));
 }
 

@@ -64,17 +64,15 @@ fn every_parameter_of_table_7_5_3_1_1_is_sent_with_its_encoding() {
     let lang: LanguageFilter = "fr-CH,fr;q=0.9".parse().unwrap();
     let contained_by: [EntityId; 1] = ["urn:ngsi-ld:Building:1".parse().unwrap()];
     let map = EntityMapRequest::returned_for("PT1H".parse().unwrap());
-    let retrieve = RetrieveAttribute {
-        entity_type: Some(&vehicles),
-        dataset_id: Some(&gps),
-        lang: Some(&lang),
-        join: Some(InlineJoin::Inline),
-        join_level: NonZeroU32::new(2),
-        contained_by: &contained_by,
-        entity_map: Some(&map),
-        system_attributes: SystemAttributes::Include,
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.entity_type = Some(&vehicles);
+    retrieve.dataset_id = Some(&gps);
+    retrieve.lang = Some(&lang);
+    retrieve.join = Some(InlineJoin::Inline);
+    retrieve.join_level = NonZeroU32::new(2);
+    retrieve.contained_by = &contained_by;
+    retrieve.entity_map = Some(&map);
+    retrieve.system_attributes = SystemAttributes::Include;
     let request = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(
         request.uri().query(),
@@ -91,11 +89,9 @@ fn the_default_instance_is_asked_for_with_none_and_a_join_of_none_is_sent() {
     let id = vehicle_id();
     let name = speed();
     let default: DatasetId = "@none".parse().unwrap();
-    let retrieve = RetrieveAttribute {
-        dataset_id: Some(&default),
-        join: Some(InlineJoin::None),
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.dataset_id = Some(&default);
+    retrieve.join = Some(InlineJoin::None);
     assert_eq!(retrieve.to_request(&endpoint()).unwrap().uri().query(), Some("datasetId=%40none&join=%40none"));
 }
 
@@ -104,10 +100,8 @@ fn reusing_an_entity_map_sends_its_location_in_the_header_only() {
     let id = vehicle_id();
     let name = speed();
     let map = EntityMapRequest::reuse(entity_map());
-    let retrieve = RetrieveAttribute {
-        entity_map: Some(&map),
-        ..retrieve(&id, &name)
-    };
+    let mut retrieve = retrieve(&id, &name);
+    retrieve.entity_map = Some(&map);
     let request = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), None);
     assert_eq!(header_value(&request, NgsiLdEntityMap::name()), Some(MAP));

@@ -29,6 +29,8 @@ use http::{Request, Response};
 /// is created, and every one that does is replaced or updated. Later instances of one entity replace or update it in
 /// array order (clause 5.5.11.2).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -61,6 +63,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct BatchUpsert<'a> {
     /// The entities, in the order the broker processes them (clause 4.6.6).
     pub entities: &'a [Entity<Input>],

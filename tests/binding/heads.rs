@@ -21,7 +21,6 @@ use ngsi_ld::{
             NormalizedTemporal,
             OnSnapshot,
             Operation,
-            QueryEntities,
             QueryMethod,
             QueryTemporalEvolution,
             ResultsCount,
@@ -64,11 +63,9 @@ fn the_head_of_a_retrieval_is_its_get_with_the_method_head() {
 #[test]
 fn the_head_of_a_query_keeps_its_parameters_and_tenant() {
     let entity_type = vehicles();
-    let query = QueryEntities {
-        count: ResultsCount::Include,
-        limit: Some(0),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.count = ResultsCount::Include;
+    query.limit = Some(0);
     let tenant: Tenant = "fleet".parse().unwrap();
     let head = Head::new(&query).to_request(&endpoint().with_tenant(tenant)).unwrap();
     assert_eq!(head.method(), Method::HEAD);
@@ -82,10 +79,8 @@ fn the_head_of_a_query_keeps_its_parameters_and_tenant() {
 #[test]
 fn the_head_of_a_query_through_post_is_refused() {
     let entity_type = vehicles();
-    let query = QueryEntities {
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.method = QueryMethod::Post;
     let window = window();
     let temporal = QueryTemporalEvolution::builder()
         .entity_type(&entity_type)
@@ -123,10 +118,7 @@ fn the_heads_of_the_other_apis_mirror_their_gets() {
     let types = RetrieveEntityTypes::default();
     let contexts = ListContexts::builder().build();
     let context_id: ContextId = "urn:ngsi-ld:context:c1".parse().unwrap();
-    let with_core = ServeContextWithCore {
-        id: &context_id,
-        core: ConformanceVersion::new(1, 9),
-    };
+    let with_core = ServeContextWithCore::builder().id(&context_id).core(ConformanceVersion::new(1, 9)).build();
     let requests = [
         (
             subscription.to_request(&endpoint()).unwrap(),

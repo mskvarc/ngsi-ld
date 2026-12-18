@@ -57,6 +57,8 @@ pub struct WithHead;
 
 /// The typed outcome of a call, with the status and the head of its response.
 ///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and [`new`](Answered::new) builds it.
+///
 /// ```
 /// use http::StatusCode;
 /// use ngsi_ld::{client::Answered, http::ResponseHead};
@@ -66,6 +68,7 @@ pub struct WithHead;
 /// assert_eq!(answered.into_outcome(), 7);
 /// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Answered<V> {
     /// The typed outcome.
     pub outcome: V,
@@ -98,6 +101,8 @@ pub struct WithResponse;
 
 /// The typed outcome of a call, with the status, the head and the body of its response.
 ///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and [`new`](Received::new) builds it.
+///
 /// ```
 /// use bytes::Bytes;
 /// use http::StatusCode;
@@ -113,6 +118,7 @@ pub struct WithResponse;
 /// assert_eq!(received.into_outcome(), 7);
 /// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Received<V> {
     /// The typed outcome.
     pub outcome: V,

@@ -126,42 +126,39 @@ fn every_parameter() -> EveryParameter {
 
 /// A query in `format` with every parameter of `sent`, the system attributes, a page, a count and `local=true`.
 fn query_with_every_parameter<F>(sent: &EveryParameter, format: F) -> QueryEntities<'_, F> {
-    QueryEntities {
-        ids: &sent.ids,
-        id_pattern: Some(&sent.id_pattern),
-        attrs: &sent.attrs,
-        geo_q: Some(&sent.geo_q),
-        scope_q: Some(&sent.scope_q),
-        csf: Some(&sent.csf),
-        pick: Some(&sent.pick),
-        omit: Some(&sent.omit),
-        expand_values: &sent.expand_values,
-        json_keys: &sent.json_keys,
-        dataset_ids: &sent.dataset_ids,
-        lang: Some(&sent.lang),
-        join: Some(Join::Inline),
-        join_level: NonZeroU32::new(2),
-        contained_by: &sent.contained_by,
-        ordering: Some(&sent.ordering),
-        split_entities: EntitySplitting::Split,
-        entity_map: Some(&sent.entity_map),
-        system_attributes: SystemAttributes::Include,
-        limit: Some(20),
-        offset: Some(40),
-        count: ResultsCount::Include,
-        locality: Locality::Local,
-        ..query_vehicles(Some(&sent.entity_type), Some(&sent.q), format)
-    }
+    let mut query = query_vehicles(Some(&sent.entity_type), Some(&sent.q), format);
+    query.ids = &sent.ids;
+    query.id_pattern = Some(&sent.id_pattern);
+    query.attrs = &sent.attrs;
+    query.geo_q = Some(&sent.geo_q);
+    query.scope_q = Some(&sent.scope_q);
+    query.csf = Some(&sent.csf);
+    query.pick = Some(&sent.pick);
+    query.omit = Some(&sent.omit);
+    query.expand_values = &sent.expand_values;
+    query.json_keys = &sent.json_keys;
+    query.dataset_ids = &sent.dataset_ids;
+    query.lang = Some(&sent.lang);
+    query.join = Some(Join::Inline);
+    query.join_level = NonZeroU32::new(2);
+    query.contained_by = &sent.contained_by;
+    query.ordering = Some(&sent.ordering);
+    query.split_entities = EntitySplitting::Split;
+    query.entity_map = Some(&sent.entity_map);
+    query.system_attributes = SystemAttributes::Include;
+    query.limit = Some(20);
+    query.offset = Some(40);
+    query.count = ResultsCount::Include;
+    query.locality = Locality::Local;
+    query
 }
 
 #[test]
 fn retrieve_selects_dataset_ids_including_the_default_instance() {
     let id = vehicle_id();
     let dataset_ids = dataset_ids();
-    let retrieve = RetrieveEntity {
-        dataset_ids: &dataset_ids,
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.dataset_ids = &dataset_ids;
     assert_eq!(query_string(&retrieve).as_deref(), Some("datasetId=%40none,urn%3Angsi-ld%3Adataset%3Agps"));
 }
 
@@ -169,10 +166,8 @@ fn retrieve_selects_dataset_ids_including_the_default_instance() {
 fn retrieve_sends_a_language_filter_with_its_syntax_literal() {
     let id = vehicle_id();
     let lang: LanguageFilter = "fr-CH,fr;q=0.9".parse().unwrap();
-    let retrieve = RetrieveEntity {
-        lang: Some(&lang),
-        ..retrieve_entity(&id, Simplified)
-    };
+    let mut retrieve = retrieve_entity(&id, Simplified);
+    retrieve.lang = Some(&lang);
     assert_eq!(query_string(&retrieve).as_deref(), Some("lang=fr-CH,fr;q=0.9&format=simplified"));
 }
 
@@ -180,12 +175,10 @@ fn retrieve_sends_a_language_filter_with_its_syntax_literal() {
 fn retrieve_sends_an_inline_join_with_its_level_and_the_entities_encountered() {
     let id = vehicle_id();
     let contained_by = building();
-    let retrieve = RetrieveEntity {
-        join: Some(InlineJoin::Inline),
-        join_level: NonZeroU32::new(2),
-        contained_by: &contained_by,
-        ..retrieve_entity(&id, Lossless::Concise)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Concise);
+    retrieve.join = Some(InlineJoin::Inline);
+    retrieve.join_level = NonZeroU32::new(2);
+    retrieve.contained_by = &contained_by;
     assert_eq!(
         query_string(&retrieve).as_deref(),
         Some("join=inline&joinLevel=2&containedBy=urn%3Angsi-ld%3ABuilding%3A1&format=concise")
@@ -213,10 +206,8 @@ fn a_flattened_retrieve_sends_join_flat_and_reads_an_array() {
 fn returning_an_entity_map_sends_the_flag_and_the_lifetime() {
     let id = vehicle_id();
     let request = EntityMapRequest::returned_for("PT1H".parse().unwrap());
-    let retrieve = RetrieveEntity {
-        entity_map: Some(&request),
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.entity_map = Some(&request);
     let sent = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(sent.uri().query(), Some("entityMap=true&entityMapLifetime=PT1H"));
     assert_eq!(header_value(&sent, NgsiLdEntityMap::name()), None);
@@ -226,10 +217,8 @@ fn returning_an_entity_map_sends_the_flag_and_the_lifetime() {
 fn reusing_an_entity_map_sends_its_location_in_the_header_only() {
     let id = vehicle_id();
     let request = EntityMapRequest::reuse(entity_map());
-    let retrieve = RetrieveEntity {
-        entity_map: Some(&request),
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.entity_map = Some(&request);
     let sent = retrieve.to_request(&endpoint()).unwrap();
     assert_eq!(sent.uri().query(), None);
     assert_eq!(
@@ -243,21 +232,19 @@ fn a_retrieve_sends_every_parameter_of_its_table() {
     let sent = every_parameter();
     let id = vehicle_id();
     let entity_type: TypeSelection = "Vehicle".parse().unwrap();
-    let retrieve = RetrieveEntity {
-        entity_type: Some(&entity_type),
-        attrs: &sent.attrs,
-        pick: Some(&sent.pick),
-        omit: Some(&sent.omit),
-        dataset_ids: &sent.dataset_ids,
-        lang: Some(&sent.lang),
-        join: Some(InlineJoin::Inline),
-        join_level: NonZeroU32::new(3),
-        contained_by: &sent.contained_by,
-        entity_map: Some(&sent.entity_map),
-        system_attributes: SystemAttributes::Include,
-        spelling: RepresentationSpelling::default().in_options(),
-        ..retrieve_entity(&id, Lossless::Concise)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Concise);
+    retrieve.entity_type = Some(&entity_type);
+    retrieve.attrs = &sent.attrs;
+    retrieve.pick = Some(&sent.pick);
+    retrieve.omit = Some(&sent.omit);
+    retrieve.dataset_ids = &sent.dataset_ids;
+    retrieve.lang = Some(&sent.lang);
+    retrieve.join = Some(InlineJoin::Inline);
+    retrieve.join_level = NonZeroU32::new(3);
+    retrieve.contained_by = &sent.contained_by;
+    retrieve.entity_map = Some(&sent.entity_map);
+    retrieve.system_attributes = SystemAttributes::Include;
+    retrieve.spelling = RepresentationSpelling::default().in_options();
     assert_eq!(
         query_string(&retrieve).as_deref(),
         Some(concat!(
@@ -273,18 +260,14 @@ fn a_join_level_without_a_linking_join_and_contained_by_without_a_level_are_sent
     let id = vehicle_id();
     let contained_by = building();
     for join in [None, Some(InlineJoin::None)] {
-        let retrieve = RetrieveEntity {
-            join,
-            join_level: NonZeroU32::new(2),
-            ..retrieve_entity(&id, Lossless::Normalized)
-        };
+        let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+        retrieve.join = join;
+        retrieve.join_level = NonZeroU32::new(2);
         assert!(query_string(&retrieve).is_some_and(|query| query.ends_with("joinLevel=2")));
     }
-    let retrieve = RetrieveEntity {
-        join: Some(InlineJoin::Inline),
-        contained_by: &contained_by,
-        ..retrieve_entity(&id, Lossless::Normalized)
-    };
+    let mut retrieve = retrieve_entity(&id, Lossless::Normalized);
+    retrieve.join = Some(InlineJoin::Inline);
+    retrieve.contained_by = &contained_by;
     assert_eq!(query_string(&retrieve).as_deref(), Some("join=inline&containedBy=urn%3Angsi-ld%3ABuilding%3A1"));
 }
 
@@ -298,19 +281,17 @@ fn a_get_query_sends_every_parameter_with_its_encoding() {
     let contained_by = building();
     let ordering = ordering::by("name").then_descending("age").collation("de-u-co-phonebk").build().unwrap();
     let request = EntityMapRequest::returned();
-    let query = QueryEntities {
-        expand_values: &expand,
-        json_keys: &json_keys,
-        dataset_ids: &dataset_ids,
-        lang: Some(&lang),
-        join: Some(Join::Flat),
-        join_level: NonZeroU32::new(2),
-        contained_by: &contained_by,
-        ordering: Some(&ordering),
-        split_entities: EntitySplitting::Split,
-        entity_map: Some(&request),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.expand_values = &expand;
+    query.json_keys = &json_keys;
+    query.dataset_ids = &dataset_ids;
+    query.lang = Some(&lang);
+    query.join = Some(Join::Flat);
+    query.join_level = NonZeroU32::new(2);
+    query.contained_by = &contained_by;
+    query.ordering = Some(&ordering);
+    query.split_entities = EntitySplitting::Split;
+    query.entity_map = Some(&request);
     assert_eq!(
         query_string(&query).as_deref(),
         Some(concat!(
@@ -324,10 +305,8 @@ fn a_get_query_sends_every_parameter_with_its_encoding() {
 #[test]
 fn a_get_query_sends_every_parameter_of_its_table() {
     let sent = every_parameter();
-    let query = QueryEntities {
-        spelling: RepresentationSpelling::default().in_options().key_values(),
-        ..query_with_every_parameter(&sent, Simplified)
-    };
+    let mut query = query_with_every_parameter(&sent, Simplified);
+    query.spelling = RepresentationSpelling::default().in_options().key_values();
     assert_eq!(
         query_string(&query).as_deref(),
         Some(concat!(
@@ -351,10 +330,8 @@ fn an_ordering_by_distance_sends_its_origin() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let point = Shape::Point(Position::try_new(13.3986, 52.5547).unwrap());
     let nearest = ordering::nearest("location").origin(point).build().unwrap();
-    let query = QueryEntities {
-        ordering: Some(&nearest),
-        ..query_vehicles(Some(&entity_type), None, Simplified)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Simplified);
+    query.ordering = Some(&nearest);
     assert_eq!(
         query_string(&query).as_deref(),
         Some("type=Vehicle&orderBy=location;dist-asc&orderFrom=%5B13.3986%2C52.5547%5D&format=simplified")
@@ -362,10 +339,8 @@ fn an_ordering_by_distance_sends_its_origin() {
     let positions = vec![Position::try_new(13.3986, 52.5547).unwrap(), Position::try_new(13.4, 52.6).unwrap()];
     let line = Shape::LineString(LineString::try_new(positions).unwrap());
     let farthest = ordering::farthest("location").origin(line).build().unwrap();
-    let query = QueryEntities {
-        ordering: Some(&farthest),
-        ..query_vehicles(Some(&entity_type), None, Simplified)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Simplified);
+    query.ordering = Some(&farthest);
     assert_eq!(
         query_string(&query).as_deref(),
         Some(concat!(
@@ -392,21 +367,19 @@ fn a_post_query_carries_the_parameters_in_its_body() {
         .build()
         .unwrap();
     let request = EntityMapRequest::returned_for("P1D".parse().unwrap());
-    let query = QueryEntities {
-        expand_values: &expand,
-        json_keys: &json_keys,
-        dataset_ids: &dataset_ids,
-        lang: Some(&lang),
-        join: Some(Join::Inline),
-        join_level: NonZeroU32::new(3),
-        contained_by: &contained_by,
-        ordering: Some(&ordering),
-        split_entities: EntitySplitting::Whole,
-        entity_map: Some(&request),
-        method: QueryMethod::Post,
-        limit: Some(5),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.expand_values = &expand;
+    query.json_keys = &json_keys;
+    query.dataset_ids = &dataset_ids;
+    query.lang = Some(&lang);
+    query.join = Some(Join::Inline);
+    query.join_level = NonZeroU32::new(3);
+    query.contained_by = &contained_by;
+    query.ordering = Some(&ordering);
+    query.split_entities = EntitySplitting::Whole;
+    query.entity_map = Some(&request);
+    query.method = QueryMethod::Post;
+    query.limit = Some(5);
     let sent = query.to_request(&endpoint()).unwrap();
     assert_eq!(sent.uri().query(), Some("limit=5"));
     assert_eq!(
@@ -440,11 +413,9 @@ fn a_post_query_carries_the_parameters_in_its_body() {
 fn a_post_query_reusing_an_entity_map_sends_the_header_and_no_flag() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let request = EntityMapRequest::reuse(entity_map());
-    let query = QueryEntities {
-        entity_map: Some(&request),
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.entity_map = Some(&request);
+    query.method = QueryMethod::Post;
     let sent = query.to_request(&endpoint()).unwrap();
     assert_eq!(
         header_value(&sent, NgsiLdEntityMap::name()),
@@ -459,20 +430,16 @@ fn a_post_query_reusing_an_entity_map_sends_the_header_and_no_flag() {
 #[test]
 fn a_post_query_with_every_parameter_sends_what_its_body_cannot_hold_in_the_query_string() {
     let sent = every_parameter();
-    let both = QueryEntities {
-        method: QueryMethod::Post,
-        ..query_with_every_parameter(&sent, Lossless::Normalized)
-    };
+    let mut both = query_with_every_parameter(&sent, Lossless::Normalized);
+    both.method = QueryMethod::Post;
     assert!(matches!(
         both.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::IdsWithIdPatternInSelector))
     ));
     let selectors = [EntitySelector::new("Car".parse().unwrap()).with_id_pattern("^a$|^b$".parse().unwrap())];
-    let query = QueryEntities {
-        id_pattern: None,
-        selectors: &selectors,
-        ..both
-    };
+    let mut query = both;
+    query.id_pattern = None;
+    query.selectors = &selectors;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("options=sysAttrs&limit=20&offset=40&count=true&local=true"));
     assert_eq!(
@@ -515,11 +482,9 @@ fn a_post_query_with_every_parameter_sends_what_its_body_cannot_hold_in_the_quer
 #[test]
 fn a_query_sends_a_join_level_beside_a_join_of_none() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
-    let query = QueryEntities {
-        join: Some(Join::None),
-        join_level: NonZeroU32::new(1),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.join = Some(Join::None);
+    query.join_level = NonZeroU32::new(1);
     assert_eq!(query_string(&query).as_deref(), Some("type=Vehicle&join=%40none&joinLevel=1"));
 }
 

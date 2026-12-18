@@ -35,6 +35,8 @@ use jstrict::Value as Json;
 /// other member when it was added (clause 5.13.2.3), so a member beside it in the served document is no part of the
 /// stored context and is not kept. [`LocalContext`] reads the whole document when it is needed.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -61,6 +63,7 @@ use jstrict::Value as Json;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct ServeContext<'a> {
     /// The stored context.
     pub id: &'a ContextId,
@@ -72,6 +75,8 @@ pub struct ServeContext<'a> {
 /// Reads the metadata of a stored context, of any kind.
 ///
 /// Its request is `GET /jsonldContexts/{contextId}?details=true` (NGSI-LD clauses 5.13.4.4 and 6.30.3.1).
+///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
 ///
 /// ```
 /// use iri_rs::iri;
@@ -88,14 +93,18 @@ pub struct ServeContext<'a> {
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
-/// let request = ServeContextDetails { id: &id }.to_request(&endpoint)?;
+/// let request = ServeContextDetails::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(
 ///     request.uri(),
 ///     "http://broker.test/ngsi-ld/v1/jsonldContexts/urn:ngsi-ld:context:c1?details=true"
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct ServeContextDetails<'a> {
     /// The stored context.
     pub id: &'a ContextId,
@@ -114,6 +123,8 @@ pub struct ServeContextDetails<'a> {
 /// Clause 13.4.4 answers a request that names both `core` and `details` with a `BadRequest`, so the operation has no
 /// `details`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -129,18 +140,19 @@ pub struct ServeContextDetails<'a> {
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
-/// let request = ServeContextWithCore {
-///     id: &id,
-///     core: ConformanceVersion::new(1, 9),
-/// }
-/// .to_request(&endpoint)?;
+/// let request = ServeContextWithCore::builder()
+///     .id(&id)
+///     .core(ConformanceVersion::new(1, 9))
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(
 ///     request.uri(),
 ///     "http://broker.test/ngsi-ld/v1/jsonldContexts/urn:ngsi-ld:context:c1?core=1.9"
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct ServeContextWithCore<'a> {
     /// The stored context.
     pub id: &'a ContextId,

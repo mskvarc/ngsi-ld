@@ -97,12 +97,12 @@ reads_back! {
     outcomes: [returned_snapshot()];
     retrieve_snapshot_reads_back_the_snapshot {
         let id = snapshot_id();
-        RetrieveSnapshot { id: &id }
+        RetrieveSnapshot::builder().id(&id).build()
     }
     update_snapshot_reads_back_the_snapshot_updated {
         let id = snapshot_id();
         let fragment = SnapshotFragment::builder().lifetime("PT2H".parse().unwrap()).build().unwrap();
-        UpdateSnapshot { id: &id, fragment: &fragment }
+        UpdateSnapshot::builder().id(&id).fragment(&fragment).build()
     }
 }
 
@@ -111,7 +111,7 @@ reads_back! {
     outcomes: [returned_entity_map()];
     retrieve_entity_map_reads_back_the_entity_map {
         let id = entity_map_id();
-        RetrieveEntityMap { id: &id }
+        RetrieveEntityMap::builder().id(&id).build()
     }
 }
 
@@ -174,7 +174,7 @@ reads_back! {
     }
     serve_context_with_core_reads_back_the_context {
         let id = context_id();
-        ServeContextWithCore { id: &id, core: ConformanceVersion::new(1, 9) }
+        ServeContextWithCore::builder().id(&id).core(ConformanceVersion::new(1, 9)).build()
     }
 }
 
@@ -182,7 +182,7 @@ reads_back! {
     outcomes: [cached("https://example.org/context.jsonld")];
     serve_context_details_reads_back_the_metadata_of_the_context {
         let id = context_id();
-        ServeContextDetails { id: &id }
+        ServeContextDetails::builder().id(&id).build()
     }
 }
 

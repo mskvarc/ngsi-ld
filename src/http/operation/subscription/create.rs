@@ -31,6 +31,8 @@ use http::{Method, Request, Response};
 /// subscription sent without an `id` is given one by the broker (clauses 5.8.1.4 and 5.11.2.4), which
 /// [`ResourceCreated::id`] reads from the `Location` of the answer.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -52,15 +54,16 @@ use http::{Method, Request, Response};
 ///     .entities(["Vehicle"])
 ///     .notification(notify)
 ///     .build()?;
-/// let request = CreateSubscription {
-///     subscription: &vehicles,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = CreateSubscription::builder()
+///     .subscription(&vehicles)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "POST");
 /// assert_eq!(request.uri(), "http://broker.test/ngsi-ld/v1/subscriptions");
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateSubscription<'a, K: SubscriptionKind = EntitySubscription> {
     /// The subscription.
     pub subscription: &'a Subscription<Input, K>,

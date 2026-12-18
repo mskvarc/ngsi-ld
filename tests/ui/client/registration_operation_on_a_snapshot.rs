@@ -9,6 +9,6 @@ use ngsi_ld::{
 fn main() {
     let snapshot: SnapshotId = "urn:ngsi-ld:Snapshot:1".parse().unwrap();
     let registration: RegistrationId = "urn:ngsi-ld:ContextSourceRegistration:r1".parse().unwrap();
-    let delete = DeleteRegistration { id: &registration };
+    let delete = DeleteRegistration::builder().id(&registration).build();
     let _ = OnSnapshot::new(&snapshot, &delete);
 }

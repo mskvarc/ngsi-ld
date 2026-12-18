@@ -36,10 +36,8 @@ use std::{num::NonZeroU64, str};
 #[test]
 fn a_query_by_type_gets_the_collection_and_asks_for_json() {
     let entity_type = vehicles();
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/csourceRegistrations");
@@ -94,42 +92,28 @@ fn a_query_needs_a_type_attributes_a_q_or_a_geoquery() {
     let ids: [EntityId; 1] = ["urn:ngsi-ld:Vehicle:A4567".parse().unwrap()];
     let scope_q: ScopeQuery = "/Madrid/#".parse().unwrap();
     let temporal_q = TemporalQuery::after("2024-01-01T00:00:00Z".parse().unwrap());
-    let unbounded = [
-        QueryRegistrations::default(),
-        QueryRegistrations {
-            ids: &ids,
-            ..QueryRegistrations::default()
-        },
-        QueryRegistrations {
-            scope_q: Some(&scope_q),
-            ..QueryRegistrations::default()
-        },
-        QueryRegistrations {
-            temporal_q: Some(&temporal_q),
-            ..QueryRegistrations::default()
-        },
-    ];
+    let mut by_ids = QueryRegistrations::default();
+    by_ids.ids = &ids;
+    let mut by_scope = QueryRegistrations::default();
+    by_scope.scope_q = Some(&scope_q);
+    let mut by_time = QueryRegistrations::default();
+    by_time.temporal_q = Some(&temporal_q);
+    let unbounded = [QueryRegistrations::default(), by_ids, by_scope, by_time];
     for query in unbounded {
         let error = query.to_request(&endpoint()).unwrap_err();
         assert!(matches!(error, RequestError::Argument(ArgumentError::UnboundedRegistrationQuery)), "{error:?}");
     }
     let attrs: [AttributeName; 1] = ["speed".parse().unwrap()];
-    let by_attribute = QueryRegistrations {
-        attrs: &attrs,
-        ..QueryRegistrations::default()
-    };
+    let mut by_attribute = QueryRegistrations::default();
+    by_attribute.attrs = &attrs;
     assert_eq!(query_string(&by_attribute).as_deref(), Some("attrs=speed"));
     let q: Query = q::attr("speed").gt(50).build().unwrap();
-    let by_q = QueryRegistrations {
-        q: Some(&q),
-        ..QueryRegistrations::default()
-    };
+    let mut by_q = QueryRegistrations::default();
+    by_q.q = Some(&q);
     assert_eq!(query_string(&by_q).as_deref(), Some("q=speed%3E50"));
     let geo_q = GeoQuery::parse(r#"{"georel":"within","geometry":"Point","coordinates":[8,40]}"#).unwrap();
-    let by_geoquery = QueryRegistrations {
-        geo_q: Some(&geo_q),
-        ..QueryRegistrations::default()
-    };
+    let mut by_geoquery = QueryRegistrations::default();
+    by_geoquery.geo_q = Some(&geo_q);
     assert_eq!(
         query_string(&by_geoquery).as_deref(),
         Some("georel=within&geometry=Point&coordinates=%5B8%2C40%5D")
@@ -140,27 +124,21 @@ fn a_query_needs_a_type_attributes_a_q_or_a_geoquery() {
 fn a_query_refuses_instance_options_and_a_zero_limit_without_count() {
     let entity_type = vehicles();
     let last_two = TemporalQuery::after("2024-01-01T00:00:00Z".parse().unwrap()).with_last_n(NonZeroU64::MIN.saturating_add(1));
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        temporal_q: Some(&last_two),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
+    query.temporal_q = Some(&last_two);
     let error = query.to_request(&endpoint()).unwrap_err();
     assert!(
         matches!(error, RequestError::Argument(ArgumentError::InstanceOptionsOnRegistrations)),
         "{error:?}"
     );
-    let zero = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        limit: Some(0),
-        ..QueryRegistrations::default()
-    };
+    let mut zero = QueryRegistrations::default();
+    zero.entity_type = Some(&entity_type);
+    zero.limit = Some(0);
     let error = zero.to_request(&endpoint()).unwrap_err();
     assert!(matches!(error, RequestError::Argument(ArgumentError::ZeroLimitWithoutCount)), "{error:?}");
-    let counted = QueryRegistrations {
-        count: ResultsCount::Include,
-        ..zero
-    };
+    let mut counted = zero;
+    counted.count = ResultsCount::Include;
     assert_eq!(query_string(&counted).as_deref(), Some("type=Vehicle&limit=0&count=true"));
 }
 
@@ -168,11 +146,9 @@ fn a_query_refuses_instance_options_and_a_zero_limit_without_count() {
 fn the_next_page_of_registrations_stays_on_the_tenant_and_asks_for_json() {
     let tenant: Tenant = "t1".parse().unwrap();
     let entity_type = vehicles();
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        limit: Some(1),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
+    query.limit = Some(1);
     let request = query.to_request(&endpoint().with_tenant(tenant)).unwrap();
     let page = query
         .decode(
@@ -200,10 +176,8 @@ fn the_next_page_of_registrations_stays_on_the_tenant_and_asks_for_json() {
 #[test]
 fn a_query_reads_a_page_of_registrations_with_its_links_and_total() {
     let entity_type = vehicles();
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
     let second = RETRIEVED.replace("csr1", "csr2");
     let page: Page<CSourceRegistration<Output>> = query
         .decode(
@@ -233,10 +207,8 @@ fn a_query_reads_a_page_of_registrations_with_its_links_and_total() {
 #[test]
 fn a_query_answer_that_is_not_a_list_of_registrations_fails() {
     let entity_type = vehicles();
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
     let error = query.decode(&context(), response(200, &[], RETRIEVED)).unwrap_err();
     assert!(
         matches!(&error, ResponseError::Body { source, .. } if matches!(**source, BodyError::NotAnArray)),

@@ -126,8 +126,11 @@ impl ValueList {
 }
 
 /// A value list was given fewer than two values.
+///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and only the crate builds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("a value list needs at least two values, found {found}")]
+#[non_exhaustive]
 pub struct ValueListError {
     /// The number of values given.
     pub found: usize,
@@ -220,8 +223,11 @@ impl Range {
 pub struct UnquotedUri(Uri);
 
 /// A URI holds a character that delimits an unquoted URI in a query.
+///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and only the crate builds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("`{found}` at byte {position} cannot appear in an unquoted URI")]
+#[non_exhaustive]
 pub struct UnquotedUriError {
     /// The delimiting character.
     pub found: char,

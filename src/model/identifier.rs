@@ -100,6 +100,8 @@ impl TryFrom<String> for EntityId {
 /// same instance; the explicit spelling is kept as [`DatasetId::DefaultInstance`] so a document that used it is
 /// written back the way it was read, and [`Equivalent`](crate::model::Equivalent) reads both as the default instance.
 ///
+/// The enum is exhaustive: an instance is the default one or a named one.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::model::DatasetId;

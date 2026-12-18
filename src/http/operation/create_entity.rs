@@ -25,6 +25,8 @@ use http::{Method, Request, Response, StatusCode};
 ///
 /// Its request is `POST /entities` (NGSI-LD clause 6.4.3.1).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -53,6 +55,7 @@ use http::{Method, Request, Response, StatusCode};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateEntity<'a> {
     /// The entity.
     pub entity: &'a Entity<Input>,

@@ -127,12 +127,8 @@ fn the_operations_that_change_an_evolution_read_204_only() {
         .instance_id(&instance_id)
         .instance(&instance)
         .build();
-    let delete_instance = DeleteAttributeInstance {
-        id: &id,
-        name: &name,
-        instance_id: &instance_id,
-    };
-    let delete = DeleteTemporalEvolution { id: &id };
+    let delete_instance = DeleteAttributeInstance::builder().id(&id).name(&name).instance_id(&instance_id).build();
+    let delete = DeleteTemporalEvolution::builder().id(&id).build();
     let decoders: [&dyn Fn(u16) -> Result<(), ResponseError>; 5] = [
         &|status| add.decode(&context(), response(status, &[], "")),
         &|status| delete_attribute.decode(&context(), response(status, &[], "")),

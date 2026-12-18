@@ -16,7 +16,6 @@ use ngsi_ld::{
             NormalizedTemporal,
             Operation,
             PurgeEntities,
-            QueryEntities,
             QueryMethod,
             QueryRegistrations,
             QueryTemporalEvolution,
@@ -68,14 +67,12 @@ fn a_temporal_query_sends_every_type_a_whole_id_pattern_the_whole_temporal_query
         .with_last_n(NonZeroU64::new(4).unwrap())
         .with_aggregation_methods("min,max".parse().unwrap())
         .with_aggregation_period("PT1H".parse().unwrap());
-    let query = QueryTemporalEvolution {
-        id_pattern: Some(&pattern),
-        limit: Some(5),
-        count: ResultsCount::Include,
-        system_attributes: SystemAttributes::Include,
-        spelling: RepresentationSpelling::default().format_over_options(RepresentationToken::TemporalValues),
-        ..temporal_query(Some(&every), &window, Aggregated)
-    };
+    let mut query = temporal_query(Some(&every), &window, Aggregated);
+    query.id_pattern = Some(&pattern);
+    query.limit = Some(5);
+    query.count = ResultsCount::Include;
+    query.system_attributes = SystemAttributes::Include;
+    query.spelling = RepresentationSpelling::default().format_over_options(RepresentationToken::TemporalValues);
     assert_eq!(
         query_string(&query).as_deref(),
         Some(concat!(
@@ -85,10 +82,8 @@ fn a_temporal_query_sends_every_type_a_whole_id_pattern_the_whole_temporal_query
             "&limit=5&count=true",
         ))
     );
-    let distributed = QueryTemporalEvolution {
-        locality: Locality::Distributed,
-        ..query
-    };
+    let mut distributed = query;
+    distributed.locality = Locality::Distributed;
     assert!(matches!(
         distributed.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::AllTypesNotLocal))
@@ -100,15 +95,13 @@ fn a_temporal_query_sends_every_type_a_whole_id_pattern_the_whole_temporal_query
 fn a_post_temporal_query_sends_only_what_its_body_cannot_hold_in_the_query_string() {
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let window = TemporalQuery::after("2024-05-01T10:00:00Z".parse().unwrap());
-    let query = QueryTemporalEvolution {
-        system_attributes: SystemAttributes::Include,
-        limit: Some(5),
-        offset: Some(10),
-        count: ResultsCount::Include,
-        locality: Locality::Local,
-        method: QueryMethod::Post,
-        ..temporal_query(Some(&vehicle), &window, SimplifiedTemporal)
-    };
+    let mut query = temporal_query(Some(&vehicle), &window, SimplifiedTemporal);
+    query.system_attributes = SystemAttributes::Include;
+    query.limit = Some(5);
+    query.offset = Some(10);
+    query.count = ResultsCount::Include;
+    query.locality = Locality::Local;
+    query.method = QueryMethod::Post;
     assert_eq!(
         query_string(&query).as_deref(),
         Some("format=temporalValues&options=sysAttrs&limit=5&offset=10&count=true&local=true")
@@ -119,20 +112,16 @@ fn a_post_temporal_query_sends_only_what_its_body_cannot_hold_in_the_query_strin
 fn a_purge_of_every_type_is_local_and_takes_a_whole_id_pattern() {
     let every = SelectorType::All;
     assert_eq!(query_string(&purge(Some(&every))).as_deref(), Some("type=*"));
-    let distributed = PurgeEntities {
-        locality: Locality::Distributed,
-        ..purge(Some(&every))
-    };
+    let mut distributed = purge(Some(&every));
+    distributed.locality = Locality::Distributed;
     assert!(matches!(
         distributed.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::AllTypesNotLocal))
     ));
     let vehicle: SelectorType = "Vehicle".parse().unwrap();
     let pattern: IdPattern = "^a$|^b$".parse().unwrap();
-    let patterned = PurgeEntities {
-        id_pattern: Some(&pattern),
-        ..purge(Some(&vehicle))
-    };
+    let mut patterned = purge(Some(&vehicle));
+    patterned.id_pattern = Some(&pattern);
     assert_eq!(query_string(&patterned).as_deref(), Some("type=Vehicle&idPattern=%5Ea%24%7C%5Eb%24"));
 }
 
@@ -140,18 +129,14 @@ fn a_purge_of_every_type_is_local_and_takes_a_whole_id_pattern() {
 fn an_entity_map_creation_and_a_registration_query_take_every_type_and_a_whole_id_pattern() {
     let every = SelectorType::All;
     let pattern: IdPattern = "^a$|^b$".parse().unwrap();
-    let creation = CreateEntityMap {
-        entity_type: Some(&every),
-        id_pattern: Some(&pattern),
-        ..CreateEntityMap::default()
-    };
+    let mut creation = CreateEntityMap::default();
+    creation.entity_type = Some(&every);
+    creation.id_pattern = Some(&pattern);
     assert_eq!(query_string(&creation).as_deref(), Some("type=*&idPattern=%5Ea%24%7C%5Eb%24"));
     let vehicles: TypeSelection = "Vehicle".parse().unwrap();
-    let registrations = QueryRegistrations {
-        entity_type: Some(&vehicles),
-        id_pattern: Some(&pattern),
-        ..QueryRegistrations::default()
-    };
+    let mut registrations = QueryRegistrations::default();
+    registrations.entity_type = Some(&vehicles);
+    registrations.id_pattern = Some(&pattern);
     assert_eq!(query_string(&registrations).as_deref(), Some("type=Vehicle&idPattern=%5Ea%24%7C%5Eb%24"));
 }
 
@@ -161,16 +146,14 @@ fn a_post_query_sends_its_parameters_as_a_query_document_body() {
     let ids = [EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"))];
     let contained_by = ids.clone();
     let entity_map = EntityMapRequest::returned_for("PT1H".parse().unwrap());
-    let query = QueryEntities {
-        ids: &ids,
-        join: Some(Join::Flat),
-        join_level: NonZeroU32::new(2),
-        contained_by: &contained_by,
-        split_entities: EntitySplitting::Whole,
-        entity_map: Some(&entity_map),
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&vehicle), None, Simplified)
-    };
+    let mut query = query_vehicles(Some(&vehicle), None, Simplified);
+    query.ids = &ids;
+    query.join = Some(Join::Flat);
+    query.join_level = NonZeroU32::new(2);
+    query.contained_by = &contained_by;
+    query.split_entities = EntitySplitting::Whole;
+    query.entity_map = Some(&entity_map);
+    query.method = QueryMethod::Post;
     let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(
         str::from_utf8(request.body()).unwrap(),
@@ -180,10 +163,8 @@ fn a_post_query_sends_its_parameters_as_a_query_document_body() {
         )
     );
     let window = TemporalQuery::after("2024-05-01T10:00:00Z".parse().unwrap());
-    let temporal = QueryTemporalEvolution {
-        method: QueryMethod::Post,
-        ..temporal_query(Some(&vehicle), &window, NormalizedTemporal)
-    };
+    let mut temporal = temporal_query(Some(&vehicle), &window, NormalizedTemporal);
+    temporal.method = QueryMethod::Post;
     let request = temporal.to_request(&endpoint()).unwrap();
     let body = str::from_utf8(request.body()).unwrap();
     assert_eq!(

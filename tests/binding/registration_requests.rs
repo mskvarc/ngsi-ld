@@ -22,11 +22,11 @@ use pretty_assertions::assert_eq;
 
 #[test]
 fn register_posts_the_registration_with_the_json_headers_and_no_accept() {
-    let request = RegisterContextSource {
-        registration: &vehicle_source(),
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let request = RegisterContextSource::builder()
+        .registration(&vehicle_source())
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/csourceRegistrations");
     assert_eq!(request.uri().query(), None);
@@ -47,7 +47,11 @@ fn register_sends_the_endpoint_a_registration_was_built_with_as_it_was_given() {
             .unwrap()])
         .build()
         .unwrap();
-    let request = RegisterContextSource { registration: &registration }.to_request(&endpoint()).unwrap();
+    let request = RegisterContextSource::builder()
+        .registration(&registration)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert!(
         body_text(&request).ends_with(r#""endpoint":"http://localhost:8080"}"#),
         "{}",
@@ -57,11 +61,11 @@ fn register_sends_the_endpoint_a_registration_was_built_with_as_it_was_given() {
 
 #[test]
 fn under_ld_json_body_the_registration_carries_the_context_last() {
-    let request = RegisterContextSource {
-        registration: &vehicle_source(),
-    }
-    .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
-    .unwrap();
+    let request = RegisterContextSource::builder()
+        .registration(&vehicle_source())
+        .build()
+        .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
+        .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
     assert_eq!(link_of(&request), None);
     let expected = format!(
@@ -75,10 +79,7 @@ fn under_ld_json_body_the_registration_carries_the_context_last() {
 fn update_patches_the_fragment_without_an_id() {
     let target = id(R);
     let fragment = postpone();
-    let update = UpdateRegistration {
-        id: &target,
-        fragment: &fragment,
-    };
+    let update = UpdateRegistration::builder().id(&target).fragment(&fragment).build();
     let request = update.to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::PATCH);
     assert_eq!(request.uri().path(), format!("/ngsi-ld/v1/csourceRegistrations/{R}"));
@@ -120,7 +121,7 @@ fn retrieve_gets_the_registration_and_asks_for_json() {
 #[test]
 fn delete_sends_no_body_and_no_accept() {
     let target = id(R);
-    let request = DeleteRegistration { id: &target }.to_request(&endpoint()).unwrap();
+    let request = DeleteRegistration::builder().id(&target).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), format!("/ngsi-ld/v1/csourceRegistrations/{R}"));
     assert_eq!(request.uri().query(), None);
@@ -136,13 +137,13 @@ fn a_registration_id_is_one_encoded_path_segment() {
     let expected = "/ngsi-ld/v1/csourceRegistrations/https:%2F%2Fexample.org%2Fcsr%2F1%23a";
     let requests = [
         RetrieveRegistration::builder().id(&target).build().to_request(&endpoint()).unwrap(),
-        UpdateRegistration {
-            id: &target,
-            fragment: &fragment,
-        }
-        .to_request(&endpoint())
-        .unwrap(),
-        DeleteRegistration { id: &target }.to_request(&endpoint()).unwrap(),
+        UpdateRegistration::builder()
+            .id(&target)
+            .fragment(&fragment)
+            .build()
+            .to_request(&endpoint())
+            .unwrap(),
+        DeleteRegistration::builder().id(&target).build().to_request(&endpoint()).unwrap(),
     ];
     for request in requests {
         assert_eq!(request.uri().path(), expected);
@@ -156,23 +157,24 @@ fn every_registration_operation_names_the_tenant() {
     let registration = vehicle_source();
     let fragment = postpone();
     let entity_type = vehicles();
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
     let requests = [
-        RegisterContextSource { registration: &registration }.to_request(&endpoint().with_tenant(tenant.clone())),
-        UpdateRegistration {
-            id: &target,
-            fragment: &fragment,
-        }
-        .to_request(&endpoint().with_tenant(tenant.clone())),
+        RegisterContextSource::builder()
+            .registration(&registration)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone())),
+        UpdateRegistration::builder()
+            .id(&target)
+            .fragment(&fragment)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone())),
         RetrieveRegistration::builder()
             .id(&target)
             .build()
             .to_request(&endpoint().with_tenant(tenant.clone())),
-        QueryRegistrations {
-            entity_type: Some(&entity_type),
-            ..QueryRegistrations::default()
-        }
-        .to_request(&endpoint().with_tenant(tenant.clone())),
-        DeleteRegistration { id: &target }.to_request(&endpoint().with_tenant(tenant)),
+        query.to_request(&endpoint().with_tenant(tenant.clone())),
+        DeleteRegistration::builder().id(&target).build().to_request(&endpoint().with_tenant(tenant)),
     ];
     for request in requests {
         assert_eq!(header_value(&request.unwrap(), NgsiLdTenant::name()), Some("t1"));

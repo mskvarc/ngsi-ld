@@ -6,6 +6,8 @@ use crate::{http::path::ResourcePath, registration::EntityMapId};
 ///
 /// Its request is `DELETE /entityMaps/{entityMapId}` (NGSI-LD clause 6.32.3.3).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -21,7 +23,10 @@ use crate::{http::path::ResourcePath, registration::EntityMapId};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityMapId::from(iri!("urn:ngsi-ld:EntityMap:1"));
-/// let request = DeleteEntityMap { id: &id }.to_request(&endpoint)?;
+/// let request = DeleteEntityMap::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
 ///     request.uri(),
@@ -29,7 +34,8 @@ use crate::{http::path::ResourcePath, registration::EntityMapId};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteEntityMap<'a> {
     /// The entity map.
     pub id: &'a EntityMapId,

@@ -197,7 +197,10 @@ impl Plain for Output {
 /// The members of an attribute only a broker writes.
 ///
 /// NGSI-LD clauses 5.2.2, 5.2.5-2, 5.2.6-2, 5.2.7-2.
+///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add members only a broker writes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct AttributeOutputMembers {
     /// `createdAt`.
     pub created_at: Option<DateTime>,
@@ -212,7 +215,10 @@ pub struct AttributeOutputMembers {
 /// The members of an entity only a broker writes.
 ///
 /// NGSI-LD clause 5.2.2.
+///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add members only a broker writes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct EntityOutputMembers {
     /// `createdAt`.
     pub created_at: Option<DateTime>,
@@ -229,6 +235,8 @@ pub struct EntityOutputMembers {
 /// `X` is the deletion the fragment can write: a [`Deletion`] in an entity fragment, where an attribute is a member of
 /// the entity; an [`InstanceDeletion`] in the [`AttributeFragment`] of Partial Attribute Update (clause 6.7.3.1), whose
 /// body is an object.
+///
+/// The enum is exhaustive: a fragment writes an attribute or deletes it.
 #[derive(Debug, Clone, PartialEq, Eq, derive_more::IsVariant)]
 pub enum Change<T, X = Deletion> {
     /// Write the attribute: add it, or replace (or merge into) the instance with the same dataset id.
@@ -242,6 +250,8 @@ pub enum Change<T, X = Deletion> {
 /// The Null is the one of NGSI-LD clause 4.5.0, written in the shape the attribute kind needs.
 ///
 /// The caller never spells `urn:ngsi-ld:null` nor picks the shape: the representation writes it.
+///
+/// The enum is exhaustive: the Null deletes the whole member or one instance.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::IsVariant, derive_more::From)]
 pub enum Deletion {
     /// The default instance of an attribute of any kind, written as the bare `"urn:ngsi-ld:null"` member value

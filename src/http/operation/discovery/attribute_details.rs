@@ -27,6 +27,8 @@ use http::{Request, Response};
 /// Its request is `GET /attributes?details=true` (NGSI-LD clause 6.27.3.1), answered with a list of
 /// [`AttributeDetails`], one for each attribute the broker holds instances of.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::http::{
 ///     Endpoint,
@@ -48,6 +50,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveAttributeDetails {
     /// Whether only the broker's own entities are considered (`local`, clause 6.3.18).
     #[builder(default)]

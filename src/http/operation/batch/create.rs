@@ -27,6 +27,8 @@ use http::{Request, Response};
 /// Its request is `POST /entityOperations/create` (NGSI-LD clause 6.14.3.1). Of several instances of one entity, the
 /// first creates it and every later one is reported as `AlreadyExists` (clause 5.5.11.1).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -65,6 +67,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct BatchCreate<'a> {
     /// The entities, in the order the broker processes them (clause 4.6.6).
     pub entities: &'a [Entity<Input>],

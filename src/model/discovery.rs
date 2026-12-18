@@ -42,7 +42,8 @@ mod names;
 ///
 /// NGSI-LD clauses 4.5.10 to 4.5.15.
 ///
-/// The enum is exhaustive: clauses 4.5.10 to 4.5.15 define these five types only.
+/// The enum is `#[non_exhaustive]`: clauses 4.5.10 to 4.5.15 define these five types, and a later version of the
+/// specification may define more.
 ///
 /// ```
 /// use ngsi_ld::model::discovery::DiscoveryType;
@@ -51,6 +52,7 @@ mod names;
 /// assert_eq!("Attribute".parse(), Ok(DiscoveryType::Attribute));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
+#[non_exhaustive]
 pub enum DiscoveryType {
     /// `EntityTypeList`: the entity type list (clauses 4.5.10 and 5.2.24).
     EntityTypeList,

@@ -29,6 +29,8 @@ use http::{Method, Request, Response};
 /// The query is mandatory (Table 6.36.3.2-1) and restricted to the members of the Snapshot data type (clause
 /// 5.16.7.4), which the broker checks. The broker answers 204, or 207 with the snapshots it could not delete.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -43,7 +45,10 @@ use http::{Method, Request, Response};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let low_priority: Query = "snapshotPriority<3".parse()?;
-/// let request = PurgeSnapshots { q: &low_priority }.to_request(&endpoint)?;
+/// let request = PurgeSnapshots::builder()
+///     .q(&low_priority)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
 ///     request.uri(),
@@ -51,7 +56,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct PurgeSnapshots<'a> {
     /// The query the snapshots to purge match (`q`).
     pub q: &'a Query,

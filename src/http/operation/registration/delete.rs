@@ -6,6 +6,8 @@ use crate::{http::path::ResourcePath, registration::RegistrationId};
 ///
 /// Its request is `DELETE /csourceRegistrations/{registrationId}` (NGSI-LD clause 6.9.3.3).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -21,7 +23,10 @@ use crate::{http::path::ResourcePath, registration::RegistrationId};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = RegistrationId::from(iri!("urn:ngsi-ld:ContextSourceRegistration:csr1a3456"));
-/// let request = DeleteRegistration { id: &id }.to_request(&endpoint)?;
+/// let request = DeleteRegistration::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
 ///     request.uri(),
@@ -32,7 +37,8 @@ use crate::{http::path::ResourcePath, registration::RegistrationId};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteRegistration<'a> {
     /// The registration.
     pub id: &'a RegistrationId,

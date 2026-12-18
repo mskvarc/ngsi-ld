@@ -60,9 +60,9 @@ fn local_reaches_the_body_operations_and_the_temporal_api() {
     let entity = vehicle();
     let create = CreateEntity::builder().entity(&entity).build();
     let ids = [vehicle_id()];
-    let batch = BatchDelete { ids: &ids };
+    let batch = BatchDelete::builder().ids(&ids).build();
     let forget_id = b();
-    let forget = DeleteTemporalEvolution { id: &forget_id };
+    let forget = DeleteTemporalEvolution::builder().id(&forget_id).build();
     for request in [
         request(&WithLocality::new(Locality::Local, &create)),
         request(&WithLocality::new(Locality::Local, &batch)),

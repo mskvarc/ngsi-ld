@@ -28,6 +28,8 @@ use http::{Request, Response};
 /// Its request is `GET /types/{type}` (NGSI-LD clause 6.26.3.1), answered with an [`EntityTypeInfo`]. An unknown type
 /// answers 404 `ResourceNotFound`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -51,6 +53,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveEntityTypeInfo<'a> {
     /// The entity type: its short name, which the client's context expands, or its Fully Qualified Name (Table
     /// 6.26.2-1).

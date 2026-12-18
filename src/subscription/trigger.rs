@@ -9,8 +9,8 @@ use std::{
 ///
 /// NGSI-LD Table 5.2.12-1.
 ///
-/// The enum is exhaustive: the table lists exactly these six triggers. They are ordered as the table lists them,
-/// which is the order a set of triggers is written in.
+/// The enum is `#[non_exhaustive]`: the table lists these six triggers, and a later version of the specification may
+/// add more. They are ordered as the table lists them, which is the order a set of triggers is written in.
 ///
 /// ```
 /// use ngsi_ld::subscription::NotificationTrigger;
@@ -27,6 +27,7 @@ use std::{
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, strum::Display, strum::EnumString, strum::IntoStaticStr, strum::EnumIter)]
 #[strum(serialize_all = "camelCase")]
+#[non_exhaustive]
 pub enum NotificationTrigger {
     /// `entityCreated`.
     EntityCreated,

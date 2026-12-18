@@ -29,6 +29,8 @@ use http::{Method, Request, Response};
 /// path and the changes from a Context Source Registration Fragment (clause 5.4), and Table 6.9.3.2-1, unlike
 /// Table 6.11.3.2-1 for subscriptions, does not ask the fragment to repeat the `id`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -48,11 +50,11 @@ use http::{Method, Request, Response};
 /// let postpone = RegistrationFragment::builder()
 ///     .expires_at("2030-01-01T00:00:00Z".parse::<DateTime>()?)
 ///     .build()?;
-/// let request = UpdateRegistration {
-///     id: &id,
-///     fragment: &postpone,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = UpdateRegistration::builder()
+///     .id(&id)
+///     .fragment(&postpone)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "PATCH");
 /// assert_eq!(
 ///     request.uri(),
@@ -63,7 +65,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct UpdateRegistration<'a> {
     /// The registration.
     pub id: &'a RegistrationId,

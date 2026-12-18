@@ -31,6 +31,8 @@ use indexmap::IndexMap;
 /// `@context` (clause 5.13.2.3). It names the stored context in the `Location` of its 201, which
 /// [`ResourceCreated::id`] reads.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use indexmap::IndexMap;
 /// use iri_rs::IriRefBuf;
@@ -64,6 +66,7 @@ use indexmap::IndexMap;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct AddContext<'a> {
     /// The context to store.
     pub context: &'a Context,

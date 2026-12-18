@@ -133,7 +133,7 @@ fn snapshot_path(encoded: &str) -> String {
 
 #[test]
 fn create_posts_the_snapshot_with_the_link_header_and_no_accept() {
-    let request = CreateSnapshot { snapshot: &snap() }.to_request(&endpoint()).unwrap();
+    let request = CreateSnapshot::builder().snapshot(&snap()).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/snapshots");
     assert_eq!(request.uri().query(), None);
@@ -146,7 +146,9 @@ fn create_posts_the_snapshot_with_the_link_header_and_no_accept() {
 
 #[test]
 fn create_with_ld_json_body_puts_the_context_last_in_the_body() {
-    let request = CreateSnapshot { snapshot: &snap() }
+    let request = CreateSnapshot::builder()
+        .snapshot(&snap())
+        .build()
         .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
         .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
@@ -159,7 +161,7 @@ fn create_with_ld_json_body_puts_the_context_last_in_the_body() {
 fn clone_posts_the_clone_to_the_clone_resource() {
     let snapshot = id(S);
     let clone = clone();
-    let request = CloneSnapshot { id: &snapshot, clone: &clone }.to_request(&endpoint()).unwrap();
+    let request = CloneSnapshot::builder().id(&snapshot).clone(&clone).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/snapshots/urn:ngsi-ld:Snapshot:1/clone");
     assert_eq!(body_text(&request), CLONE);
@@ -168,7 +170,7 @@ fn clone_posts_the_clone_to_the_clone_resource() {
 #[test]
 fn retrieve_gets_the_snapshot_as_json() {
     let snapshot = id(S);
-    let request = RetrieveSnapshot { id: &snapshot }.to_request(&endpoint()).unwrap();
+    let request = RetrieveSnapshot::builder().id(&snapshot).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::GET);
     assert_eq!(request.uri().path(), snapshot_path(S));
     assert_eq!(header_value(&request, &header::ACCEPT), Some("application/json"));
@@ -180,12 +182,12 @@ fn retrieve_gets_the_snapshot_as_json() {
 fn update_patches_the_fragment_and_asks_for_the_updated_snapshot() {
     let snapshot = id(S);
     let fragment = longer();
-    let request = UpdateSnapshot {
-        id: &snapshot,
-        fragment: &fragment,
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let request = UpdateSnapshot::builder()
+        .id(&snapshot)
+        .fragment(&fragment)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(request.method(), Method::PATCH);
     assert_eq!(request.uri().path(), snapshot_path(S));
     assert_eq!(header_value(&request, &header::ACCEPT), Some("application/json"));
@@ -196,7 +198,7 @@ fn update_patches_the_fragment_and_asks_for_the_updated_snapshot() {
 #[test]
 fn delete_sends_no_body_and_no_accept() {
     let snapshot = id(S);
-    let request = DeleteSnapshot { id: &snapshot }.to_request(&endpoint()).unwrap();
+    let request = DeleteSnapshot::builder().id(&snapshot).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), snapshot_path(S));
     assert_eq!(link_of(&request), Some(context_link()));
@@ -207,7 +209,7 @@ fn delete_sends_no_body_and_no_accept() {
 #[test]
 fn purge_deletes_the_snapshots_its_query_selects() {
     let q = q::attr("snapshotPriority").lt(3).build().unwrap();
-    let request = PurgeSnapshots { q: &q }.to_request(&endpoint()).unwrap();
+    let request = PurgeSnapshots::builder().q(&q).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/snapshots");
     assert_eq!(request.uri().query(), Some("q=snapshotPriority%3C3"));
@@ -220,9 +222,9 @@ fn a_snapshot_id_is_one_encoded_path_segment() {
     let clone = clone();
     let encoded = "https:%2F%2Fexample.org%2Fsnapshots%2F1%23a";
     let paths = [
-        RetrieveSnapshot { id: &snapshot }.to_request(&endpoint()).unwrap(),
-        CloneSnapshot { id: &snapshot, clone: &clone }.to_request(&endpoint()).unwrap(),
-        DeleteSnapshot { id: &snapshot }.to_request(&endpoint()).unwrap(),
+        RetrieveSnapshot::builder().id(&snapshot).build().to_request(&endpoint()).unwrap(),
+        CloneSnapshot::builder().id(&snapshot).clone(&clone).build().to_request(&endpoint()).unwrap(),
+        DeleteSnapshot::builder().id(&snapshot).build().to_request(&endpoint()).unwrap(),
     ]
     .map(|request| request.uri().path().to_owned());
     assert_eq!(
@@ -238,19 +240,34 @@ fn every_snapshot_operation_names_the_tenant_and_no_snapshot() {
     let (snap, clone, fragment) = (snap(), clone(), longer());
     let q = q::attr("snapshotPriority").lt(3).build().unwrap();
     let requests = [
-        CreateSnapshot { snapshot: &snap }.to_request(&endpoint().with_tenant(tenant.clone())).unwrap(),
-        CloneSnapshot { id: &snapshot, clone: &clone }
+        CreateSnapshot::builder()
+            .snapshot(&snap)
+            .build()
             .to_request(&endpoint().with_tenant(tenant.clone()))
             .unwrap(),
-        RetrieveSnapshot { id: &snapshot }.to_request(&endpoint().with_tenant(tenant.clone())).unwrap(),
-        UpdateSnapshot {
-            id: &snapshot,
-            fragment: &fragment,
-        }
-        .to_request(&endpoint().with_tenant(tenant.clone()))
-        .unwrap(),
-        DeleteSnapshot { id: &snapshot }.to_request(&endpoint().with_tenant(tenant.clone())).unwrap(),
-        PurgeSnapshots { q: &q }.to_request(&endpoint().with_tenant(tenant)).unwrap(),
+        CloneSnapshot::builder()
+            .id(&snapshot)
+            .clone(&clone)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone()))
+            .unwrap(),
+        RetrieveSnapshot::builder()
+            .id(&snapshot)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone()))
+            .unwrap(),
+        UpdateSnapshot::builder()
+            .id(&snapshot)
+            .fragment(&fragment)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone()))
+            .unwrap(),
+        DeleteSnapshot::builder()
+            .id(&snapshot)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone()))
+            .unwrap(),
+        PurgeSnapshots::builder().q(&q).build().to_request(&endpoint().with_tenant(tenant)).unwrap(),
     ];
     for request in &requests {
         assert_eq!(header_value(request, NgsiLdTenant::name()), Some("t1"));
@@ -285,8 +302,8 @@ fn each_api_of_the_core_and_temporal_apis_can_be_aimed_at_a_snapshot() {
     let create = CreateEntity::builder().entity(&vehicle).build();
     let purge = PurgeEntities::builder().entity_type(&entity_type).build();
     let types = RetrieveEntityTypes::default();
-    let subscribe = CreateSubscription { subscription: &subscription };
-    let forget = DeleteTemporalEvolution { id: &vehicle_id };
+    let subscribe = CreateSubscription::builder().subscription(&subscription).build();
+    let forget = DeleteTemporalEvolution::builder().id(&vehicle_id).build();
     let pairs = [
         (
             create.to_request(&endpoint()).unwrap(),
@@ -372,7 +389,7 @@ fn the_first_and_last_pages_of_a_query_on_a_snapshot_stay_on_it_and_on_its_tenan
 #[test]
 fn create_reads_the_id_of_the_snapshot_from_its_location() {
     let snapshot = snap();
-    let create = CreateSnapshot { snapshot: &snapshot };
+    let create = CreateSnapshot::builder().snapshot(&snapshot).build();
     let created = create
         .decode(
             &context(),
@@ -389,7 +406,7 @@ fn create_reads_the_id_of_the_snapshot_from_its_location() {
 fn clone_reads_the_id_of_the_clone_or_the_conflict() {
     let snapshot = id(S);
     let clone = clone();
-    let operation = CloneSnapshot { id: &snapshot, clone: &clone };
+    let operation = CloneSnapshot::builder().id(&snapshot).clone(&clone).build();
     let created = operation
         .decode(
             &context(),
@@ -407,22 +424,30 @@ fn retrieve_and_update_read_the_snapshot_they_answer_with() {
     let snapshot = id(S);
     let fragment = longer();
     let expected = Snapshot::<Output>::parse(OUT).unwrap();
-    let retrieved = RetrieveSnapshot { id: &snapshot }.decode(&context(), response(200, &[], OUT)).unwrap();
+    let retrieved = RetrieveSnapshot::builder()
+        .id(&snapshot)
+        .build()
+        .decode(&context(), response(200, &[], OUT))
+        .unwrap();
     assert_eq!(retrieved, expected);
     assert_eq!(retrieved.status(), SnapshotStatus::Settled(SettledStatus::Success));
-    let updated = UpdateSnapshot {
-        id: &snapshot,
-        fragment: &fragment,
-    }
-    .decode(&context(), response(200, &[], OUT))
-    .unwrap();
+    let updated = UpdateSnapshot::builder()
+        .id(&snapshot)
+        .fragment(&fragment)
+        .build()
+        .decode(&context(), response(200, &[], OUT))
+        .unwrap();
     assert_eq!(updated, expected);
 }
 
 #[test]
 fn a_retrieved_snapshot_without_its_status_or_a_missing_one_is_an_error() {
     let snapshot = id(S);
-    let error = RetrieveSnapshot { id: &snapshot }.decode(&context(), response(200, &[], SNAP)).unwrap_err();
+    let error = RetrieveSnapshot::builder()
+        .id(&snapshot)
+        .build()
+        .decode(&context(), response(200, &[], SNAP))
+        .unwrap_err();
     let ResponseError::Body { source, .. } = error else {
         panic!("expected a body error, got {error:?}")
     };
@@ -434,7 +459,11 @@ fn a_retrieved_snapshot_without_its_status_or_a_missing_one_is_an_error() {
         "{error:?}"
     );
     let problem = r#"{"type":"https://uri.etsi.org/ngsi-ld/errors/ResourceNotFound","title":"Not found"}"#;
-    let error = RetrieveSnapshot { id: &snapshot }.decode(&context(), response(404, &[], problem)).unwrap_err();
+    let error = RetrieveSnapshot::builder()
+        .id(&snapshot)
+        .build()
+        .decode(&context(), response(404, &[], problem))
+        .unwrap_err();
     assert_eq!(problem_type(&error), Some(ErrorType::ResourceNotFound));
 }
 
@@ -442,21 +471,25 @@ fn a_retrieved_snapshot_without_its_status_or_a_missing_one_is_an_error() {
 fn update_and_retrieve_read_only_their_success_status() {
     let snapshot = id(S);
     let fragment = longer();
-    let update = UpdateSnapshot {
-        id: &snapshot,
-        fragment: &fragment,
-    }
-    .decode(&context(), response(204, &[], ""))
-    .unwrap_err();
+    let update = UpdateSnapshot::builder()
+        .id(&snapshot)
+        .fragment(&fragment)
+        .build()
+        .decode(&context(), response(204, &[], ""))
+        .unwrap_err();
     assert!(matches!(update, ResponseError::UnexpectedStatus { .. }), "{update:?}");
-    let retrieve = RetrieveSnapshot { id: &snapshot }.decode(&context(), response(201, &[], OUT)).unwrap_err();
+    let retrieve = RetrieveSnapshot::builder()
+        .id(&snapshot)
+        .build()
+        .decode(&context(), response(201, &[], OUT))
+        .unwrap_err();
     assert!(matches!(retrieve, ResponseError::UnexpectedStatus { .. }), "{retrieve:?}");
 }
 
 #[test]
 fn delete_reads_no_content_only() {
     let snapshot = id(S);
-    let delete = DeleteSnapshot { id: &snapshot };
+    let delete = DeleteSnapshot::builder().id(&snapshot).build();
     delete.decode(&context(), response(204, &[], "")).unwrap();
     let error = delete.decode(&context(), response(200, &[], "")).unwrap_err();
     assert!(matches!(error, ResponseError::UnexpectedStatus { .. }), "{error:?}");
@@ -465,7 +498,7 @@ fn delete_reads_no_content_only() {
 #[test]
 fn purge_reads_every_snapshot_it_could_not_delete() {
     let q = q::attr("snapshotPriority").lt(3).build().unwrap();
-    let purge = PurgeSnapshots { q: &q };
+    let purge = PurgeSnapshots::builder().q(&q).build();
     assert_eq!(purge.decode(&context(), response(204, &[], "")).unwrap(), BatchOutcome::Done);
     let body = r#"{"success":["urn:ngsi-ld:Snapshot:1"],"errors":[{"entityId":"urn:ngsi-ld:Snapshot:2","error":{"type":"https://uri.etsi.org/ngsi-ld/errors/ResourceNotFound"}}]}"#;
     let BatchOutcome::Partial(result) = purge.decode(&context(), response(207, &[], body)).unwrap() else {

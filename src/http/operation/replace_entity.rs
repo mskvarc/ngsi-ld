@@ -29,6 +29,8 @@ use http::{Method, Request, Response};
 /// The entity is named by the request path (NGSI-LD clauses 6.5.3.3 and 6.20.3.1), so a body that leaves the `id` out
 /// is a complete representation of that entity all the same (Table 6.5.3.3-2), and the `id` of a fragment is optional
 /// where the operation names the target (clause 5.4).
+///
+/// The enum is exhaustive: the member is written or left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum EntityIdMember {
     /// The body holds the `id` of the new representation.
@@ -42,6 +44,8 @@ pub enum EntityIdMember {
 ///
 /// Its request is `PUT /entities/{entityId}` (NGSI-LD clause 6.5.3.3). The entity is addressed by the id of the new
 /// representation, which the body repeats unless [`EntityIdMember::Omitted`] leaves it out.
+///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
 ///
 /// ```
 /// use iri_rs::iri;
@@ -74,6 +78,7 @@ pub enum EntityIdMember {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct ReplaceEntity<'a> {
     /// The new representation.
     pub entity: &'a Entity<Input>,

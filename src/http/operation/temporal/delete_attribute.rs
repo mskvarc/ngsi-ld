@@ -27,6 +27,8 @@ use http::{Method, Request, Response};
 /// instance over time of the default instance, of one dataset, or of all of them; the clause's `datasetId` and
 /// `deleteAll` select the instances as for Delete Attribute.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -56,6 +58,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteTemporalAttribute<'a> {
     /// The entity.
     pub id: &'a EntityId,

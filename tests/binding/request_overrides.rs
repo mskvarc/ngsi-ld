@@ -73,7 +73,9 @@ fn a_context_that_is_not_one_reference_cannot_travel_in_a_link_header() {
 #[test]
 fn a_batch_delete_holds_no_term_so_it_goes_without_a_context_that_no_link_can_carry() {
     let ids = [vehicle_id()];
-    let request = BatchDelete { ids: &ids }
+    let request = BatchDelete::builder()
+        .ids(&ids)
+        .build()
         .to_request(&with_context(mixed_context(), ContextDelivery::LdJsonBody))
         .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/json"));
@@ -118,7 +120,7 @@ fn a_single_relative_context_reference_is_refused_in_an_ld_json_body() {
         Err(RequestError::Context(ContextDeliveryError::RelativeInBody { reference })) if reference.as_str() == "/ngsi-ld/v1/jsonldContexts/fleet"
     ));
     let ids = [vehicle_id()];
-    let delete = BatchDelete { ids: &ids }.to_request(&endpoint).unwrap();
+    let delete = BatchDelete::builder().ids(&ids).build().to_request(&endpoint).unwrap();
     assert_eq!(header_value(&delete, &header::CONTENT_TYPE), Some("application/json"));
 }
 

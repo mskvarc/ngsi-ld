@@ -159,7 +159,8 @@ async fn main() -> anyhow::Result<()> {
     println!("read {}", retrieved.render(Representation::Concise));
 
     let missing = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
-    let retrieve_missing = RetrieveEntity { id: &missing, ..retrieve };
+    let mut retrieve_missing = retrieve;
+    retrieve_missing.id = &missing;
     let request = retrieve_missing.to_request(&endpoint)?;
     let response = exchange(&request, &held, &link);
     match retrieve_missing.decode(&ResponseContext::new(&request), response) {

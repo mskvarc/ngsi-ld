@@ -55,7 +55,10 @@ pub(crate) const NGSI_LD_NULL: Iri<&str> = iri!("urn:ngsi-ld:null");
 /// (clause 4.5.24.2), so it is not checked. A JSON literal is never the Property value as a whole, which is the Null
 /// only as the bare URI (clause 5.5.4), so a fragment whose `value` is a literal is still a set. A fragment deletes
 /// through [`Change::Delete`](crate::model::Change::Delete), never through a value that happens to be the Null.
+///
+/// The enum is `#[non_exhaustive]`: a member a later version of the specification adds may hold the Null too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display)]
+#[non_exhaustive]
 pub enum NullMember {
     /// The `value` of a Property is the Null.
     #[strum(serialize = "`value`")]

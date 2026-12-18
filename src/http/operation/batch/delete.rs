@@ -30,6 +30,8 @@ use http::{Request, Response};
 /// The body is an array of ids, which has no object to hold an `@context`, so it is always sent as
 /// `application/json` with the `Link` header (clause 6.3.5).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -48,7 +50,10 @@ use http::{Request, Response};
 ///     EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567")),
 ///     EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211")),
 /// ];
-/// let request = BatchDelete { ids: &ids }.to_request(&endpoint)?;
+/// let request = BatchDelete::builder()
+///     .ids(&ids)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "POST");
 /// assert_eq!(
 ///     request.uri(),
@@ -56,7 +61,8 @@ use http::{Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct BatchDelete<'a> {
     /// The ids of the entities, in the order the broker processes them.
     pub ids: &'a [EntityId],

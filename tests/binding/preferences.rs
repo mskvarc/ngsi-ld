@@ -36,7 +36,7 @@ fn every_request_states_the_endpoint_preferences() {
     let id = vehicle_id();
     let retrieve = retrieve_entity(&id, Lossless::Normalized).to_request(&preferring()).unwrap();
     let forget_id = b();
-    let forget = DeleteTemporalEvolution { id: &forget_id }.to_request(&preferring()).unwrap();
+    let forget = DeleteTemporalEvolution::builder().id(&forget_id).build().to_request(&preferring()).unwrap();
     for request in [&retrieve, &forget] {
         assert_eq!(header_value(request, Prefer::name()), Some("ngsi-ld=1.9, body=json"));
     }

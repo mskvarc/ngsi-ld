@@ -7,6 +7,8 @@
 /// It is the `local` parameter (NGSI-LD clauses 5.5.13 and 6.3.18) and the `localOnly` member of a subscription (Table
 /// 5.2.12-1).
 ///
+/// The enum is exhaustive: a boolean parameter or member is absent, `true` or `false`.
+///
 /// ```
 /// use ngsi_ld::query::Locality;
 ///
@@ -29,6 +31,8 @@ flag_choice!(Locality, Local, Distributed);
 ///
 /// It is the `splitEntities` parameter (NGSI-LD clause 6.4.3.2) and the `splitEntities` member of a subscription (Table
 /// 5.2.12-1). It decides whether filters are applied before or after the parts are merged.
+///
+/// The enum is exhaustive: a boolean parameter or member is absent, `true` or `false`.
 ///
 /// ```
 /// use ngsi_ld::query::EntitySplitting;
@@ -53,6 +57,8 @@ flag_choice!(EntitySplitting, Split, Whole);
 ///
 /// It is the `entityMap` member of NGSI-LD Table 5.2.23-1 (clause 4.5.25). An explicit `false` is kept apart from an
 /// absent member so that it survives a round trip.
+///
+/// The enum is exhaustive: a boolean parameter or member is absent, `true` or `false`.
 ///
 /// ```
 /// use ngsi_ld::query::EntityMapReturn;

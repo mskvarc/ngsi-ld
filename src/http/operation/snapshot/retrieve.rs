@@ -26,6 +26,8 @@ use http::{Method, Request, Response};
 /// NGSI-LD clause 5.16.3 defines the operation. Its request is `GET /snapshots/{snapshotId}` (clause 6.37.3.1),
 /// answered 200 with the snapshot.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -41,7 +43,10 @@ use http::{Method, Request, Response};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = SnapshotId::from(iri!("urn:ngsi-ld:Snapshot:1"));
-/// let request = RetrieveSnapshot { id: &id }.to_request(&endpoint)?;
+/// let request = RetrieveSnapshot::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "GET");
 /// assert_eq!(
 ///     request.uri(),
@@ -49,7 +54,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveSnapshot<'a> {
     /// The snapshot.
     pub id: &'a SnapshotId,

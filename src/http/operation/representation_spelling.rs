@@ -105,6 +105,9 @@ pub enum NormalizedSpelling {
 /// Each choice applies only to the representation it names: a request for concise entities writes `concise`
 /// whatever [`SimplifiedSpelling`] says.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification may allow other spellings, and the methods
+/// below choose each one.
+///
 /// ```
 /// use ngsi_ld::http::operation::{RepresentationSpelling, RepresentationToken};
 ///
@@ -115,6 +118,7 @@ pub enum NormalizedSpelling {
 /// assert_ne!(both, deprecated);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub struct RepresentationSpelling {
     /// The parameter, or parameters, that carry the token.
     pub parameter: RepresentationParameter,

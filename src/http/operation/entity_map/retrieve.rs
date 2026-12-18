@@ -25,6 +25,8 @@ use http::{Method, Request, Response};
 ///
 /// Its request is `GET /entityMaps/{entityMapId}` (NGSI-LD clause 6.32.3.1).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -40,7 +42,10 @@ use http::{Method, Request, Response};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityMapId::from(iri!("urn:ngsi-ld:EntityMap:1"));
-/// let request = RetrieveEntityMap { id: &id }.to_request(&endpoint)?;
+/// let request = RetrieveEntityMap::builder()
+///     .id(&id)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "GET");
 /// assert_eq!(
 ///     request.uri(),
@@ -48,7 +53,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveEntityMap<'a> {
     /// The entity map.
     pub id: &'a EntityMapId,

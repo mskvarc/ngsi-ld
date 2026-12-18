@@ -33,6 +33,8 @@ use jstrict::{Object, Value as Json};
 /// fragment "including id, type and any other subscription field to be changed". The id is the one the path names,
 /// so the fragment never changes it.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -51,11 +53,11 @@ use jstrict::{Object, Value as Json};
 /// let pause = SubscriptionFragment::builder()
 ///     .activation(Activation::Paused)
 ///     .build()?;
-/// let request = UpdateSubscription {
-///     id: &id,
-///     fragment: &pause,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = UpdateSubscription::builder()
+///     .id(&id)
+///     .fragment(&pause)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "PATCH");
 /// assert_eq!(
 ///     request.uri(),
@@ -63,7 +65,8 @@ use jstrict::{Object, Value as Json};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct UpdateSubscription<'a, K: SubscriptionKind = EntitySubscription> {
     /// The subscription.
     pub id: &'a SubscriptionId,

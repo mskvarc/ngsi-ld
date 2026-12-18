@@ -5,6 +5,8 @@
 ///
 /// It is the `isActive` member of NGSI-LD Table 5.2.12-1.
 ///
+/// The enum is exhaustive: a boolean member is absent, `true` or `false`.
+///
 /// ```
 /// use ngsi_ld::subscription::Activation;
 ///
@@ -27,7 +29,8 @@ flag_choice!(Activation, Active, Paused);
 ///
 /// It is the `status` member of NGSI-LD Table 5.2.12-2.
 ///
-/// The enum is exhaustive: the table allows exactly these three values.
+/// The enum is `#[non_exhaustive]`: the table allows these three values, and a later version of the specification may
+/// allow more.
 ///
 /// ```
 /// use ngsi_ld::subscription::SubscriptionStatus;
@@ -40,6 +43,7 @@ flag_choice!(Activation, Active, Paused);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "camelCase")]
+#[non_exhaustive]
 pub enum SubscriptionStatus {
     /// `active`: notifications are sent.
     Active,

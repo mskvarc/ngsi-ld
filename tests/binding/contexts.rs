@@ -149,10 +149,8 @@ fn list_asks_for_urls_or_details_of_one_kind_or_every_kind() {
     assert_eq!(every.uri().query(), None);
     assert_eq!(header_value(&every, &header::ACCEPT), Some("application/json"));
     assert_eq!(link_of(&every), Some(context_link()));
-    let hosted = ListContexts {
-        kind: Some(ContextKindFilter::Hosted),
-        ..ListContexts::default()
-    };
+    let mut hosted = ListContexts::default();
+    hosted.kind = Some(ContextKindFilter::Hosted);
     assert_eq!(built(&hosted).uri().query(), Some("kind=Hosted"));
     let cached = ListContextDetails::builder().kind(ContextKindFilter::Cached).build();
     assert_eq!(built(&cached).uri().query(), Some("details=true&kind=Cached"));
@@ -167,7 +165,7 @@ fn serve_names_the_context_in_one_path_segment() {
     assert_eq!(serve.uri().path(), "/ngsi-ld/v1/jsonldContexts/urn:ngsi-ld:context:c1");
     assert_eq!(serve.uri().query(), None);
     assert_eq!(header_value(&serve, &header::ACCEPT), Some("application/json"));
-    assert_eq!(built(&ServeContextDetails { id: &id }).uri().query(), Some("details=true"));
+    assert_eq!(built(&ServeContextDetails::builder().id(&id).build()).uri().query(), Some("details=true"));
     let cached: ContextId = "https://example.org/context.jsonld".parse().unwrap();
     assert_eq!(
         built(&ServeContext::builder().id(&cached).build()).uri().path(),
@@ -182,11 +180,8 @@ const WITH_CORE: &str = concat!(
 );
 
 /// Serve @context with `core=1.9` of `id`.
-const fn with_core(id: &ContextId) -> ServeContextWithCore<'_> {
-    ServeContextWithCore {
-        id,
-        core: ConformanceVersion::new(1, 9),
-    }
+fn with_core(id: &ContextId) -> ServeContextWithCore<'_> {
+    ServeContextWithCore::builder().id(id).core(ConformanceVersion::new(1, 9)).build()
 }
 
 #[test]
@@ -242,7 +237,7 @@ fn serve_with_core_reports_an_unknown_context_and_a_bad_request_as_problems() {
 fn the_unchecked_path_writes_core_as_written_beside_details() {
     // The negative cases of ETSI TS 104 175 clause 13.4.4: `core` with `details`, and a `core` that is no version.
     let id = c();
-    let details = UncheckedRequest::try_from_operation(&ServeContextDetails { id: &id }, &endpoint())
+    let details = UncheckedRequest::try_from_operation(&ServeContextDetails::builder().id(&id).build(), &endpoint())
         .unwrap()
         .query_parameter(QueryParameter::Core, "1.9")
         .unwrap();
@@ -359,7 +354,11 @@ fn serve_reads_the_context_or_its_metadata_and_a_cached_context_is_a_problem() {
         .decode(&context(), response(200, &[], INLINE_DOCUMENT))
         .unwrap();
     assert_eq!(served, inline());
-    let metadata = ServeContextDetails { id: &id }.decode(&context(), response(200, &[], CACHED)).unwrap();
+    let metadata = ServeContextDetails::builder()
+        .id(&id)
+        .build()
+        .decode(&context(), response(200, &[], CACHED))
+        .unwrap();
     assert_eq!(metadata.number_of_hits, Some(3));
     let error = ServeContext::builder()
         .id(&id)
@@ -406,7 +405,9 @@ fn a_conditional_serve_goes_out_and_its_304_comes_back_as_an_unexpected_status_w
         "{error:?}"
     );
     assert_eq!(error.head().headers()[&header::ETAG], "\"v1\"");
-    let error = ServeContextDetails { id: &id }
+    let error = ServeContextDetails::builder()
+        .id(&id)
+        .build()
         .decode(&context(), response(304, &[(&header::ETAG, "\"v1\"")], ""))
         .unwrap_err();
     assert!(

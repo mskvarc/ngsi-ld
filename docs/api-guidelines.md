@@ -49,6 +49,7 @@ Adding a public item is a decision, not a side effect. An item is private or `pu
 
 - An enum the specification closes, such as the attribute kinds, the representations or the geometry types, is exhaustive, so a caller can match it without a wildcard.
 - A type that will grow with future versions of the specification is `#[non_exhaustive]`.
+- Every operation is `#[non_exhaustive]`, since later versions add parameters to it, so every operation has a builder, however few its fields.
 
 ## Domain Values
 

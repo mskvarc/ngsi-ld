@@ -131,6 +131,8 @@ impl<F, C> SnapshotOperation for RetrieveTemporalEvolution<'_, F, C> where Self:
 /// operation on a snapshot of a tenant names both. A page of a query on a snapshot remembers it, so its following pages
 /// are aimed at it too.
 ///
+/// The struct is exhaustive: it is the operation and the snapshot it is aimed at, and nothing else.
+///
 /// ```
 /// use headers::Header;
 /// use iri_rs::iri;

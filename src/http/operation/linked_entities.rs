@@ -16,6 +16,9 @@ use std::num::NonZeroU32;
 /// A flattened join answers with an array of entities instead (clause 4.5.23.3), so it is asked for through
 /// [`Flattened`], which changes the type of the answer.
 ///
+/// The enum is exhaustive: the specification allows exactly `flat`, `inline` and `@none`, and `flat` is asked for
+/// through [`Flattened`].
+///
 /// ```
 /// use ngsi_ld::{http::operation::InlineJoin, query::Join};
 ///

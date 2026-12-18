@@ -53,6 +53,8 @@ use std::num::NonZeroU32;
 /// [`flattened_builder`](RetrieveEntity::flattened_builder) and
 /// [`flattened_projected_builder`](RetrieveEntity::flattened_projected_builder).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -87,6 +89,7 @@ use std::num::NonZeroU32;
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
 #[builder(start_fn(name = generic_builder, vis = ""))]
+#[non_exhaustive]
 pub struct RetrieveEntity<'a, F, J: Default = Option<InlineJoin>, C = Complete> {
     /// What the entities hold of their `id` and `type`, which the start function names.
     #[builder(start_fn)]

@@ -38,6 +38,8 @@ use bon::bon;
 mod names;
 
 /// What a fragment does to the `scope` of an entity.
+///
+/// The enum is exhaustive: a fragment sets the scopes or deletes them.
 #[derive(Debug, Clone, PartialEq, Eq, derive_more::IsVariant)]
 pub enum ScopeChange {
     /// Sets the scopes.

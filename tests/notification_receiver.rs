@@ -461,7 +461,7 @@ mod user_contexts {
         let body = aliased(r#"{"t":"ListProperty","vals":[1,2]}"#);
         assert_bad_request_data(&send(notification(&url, &[], &body)).await);
         let yielded = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap();
-        let Err(ReceiveError::Notification(DocumentError { path, kind })) = yielded else {
+        let Err(ReceiveError::Notification(DocumentError { path, kind, .. })) = yielded else {
             panic!("expected the error of the notification, found {yielded:?}")
         };
         assert!(matches!(kind, ReadErrorKind::Member(MemberError::ContainerMismatch)), "{kind:?}");

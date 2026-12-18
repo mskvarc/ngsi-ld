@@ -27,6 +27,8 @@ use http::{Method, Request, Response};
 /// [`SnapshotFragment`] as the body (clause 6.37.3.2), answered 200 with the updated snapshot, so the request asks for
 /// `application/json`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -45,11 +47,11 @@ use http::{Method, Request, Response};
 /// let longer = SnapshotFragment::builder()
 ///     .lifetime("PT2H".parse()?)
 ///     .build()?;
-/// let request = UpdateSnapshot {
-///     id: &id,
-///     fragment: &longer,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = UpdateSnapshot::builder()
+///     .id(&id)
+///     .fragment(&longer)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "PATCH");
 /// assert_eq!(
 ///     request.uri(),
@@ -57,7 +59,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct UpdateSnapshot<'a> {
     /// The snapshot.
     pub id: &'a SnapshotId,

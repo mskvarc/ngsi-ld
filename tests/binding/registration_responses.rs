@@ -24,11 +24,11 @@ use std::str;
 
 /// The 201 answer to Register with the headers given.
 fn registered(headers: &[(&HeaderName, &str)]) -> ResourceCreated<RegistrationId> {
-    RegisterContextSource {
-        registration: &vehicle_source(),
-    }
-    .decode(&context(), response(201, headers, ""))
-    .unwrap()
+    RegisterContextSource::builder()
+        .registration(&vehicle_source())
+        .build()
+        .decode(&context(), response(201, headers, ""))
+        .unwrap()
 }
 
 #[test]
@@ -79,21 +79,18 @@ fn a_member_the_tables_do_not_define_fails_the_response() {
 fn only_the_statuses_the_tables_list_are_successes() {
     let target = id(R);
     let fragment = postpone();
-    let update = UpdateRegistration {
-        id: &target,
-        fragment: &fragment,
-    };
-    let delete = DeleteRegistration { id: &target };
+    let update = UpdateRegistration::builder().id(&target).fragment(&fragment).build();
+    let delete = DeleteRegistration::builder().id(&target).build();
     update.decode(&context(), response(204, &[], "")).unwrap();
     delete.decode(&context(), response(204, &[], "")).unwrap();
     let errors = [
         delete.decode(&context(), response(200, &[], "")).unwrap_err(),
         update.decode(&context(), response(201, &[], "")).unwrap_err(),
-        RegisterContextSource {
-            registration: &vehicle_source(),
-        }
-        .decode(&context(), response(204, &[], ""))
-        .unwrap_err(),
+        RegisterContextSource::builder()
+            .registration(&vehicle_source())
+            .build()
+            .decode(&context(), response(204, &[], ""))
+            .unwrap_err(),
         RetrieveRegistration::builder()
             .id(&target)
             .build()
@@ -108,21 +105,21 @@ fn only_the_statuses_the_tables_list_are_successes() {
 #[test]
 fn problems_are_read_for_every_registration_operation() {
     let conflict = r#"{"type":"https://uri.etsi.org/ngsi-ld/errors/AlreadyExists","title":"exists"}"#;
-    let error = RegisterContextSource {
-        registration: &vehicle_source(),
-    }
-    .decode(&context(), response(409, &[(&header::CONTENT_TYPE, "application/json")], conflict))
-    .unwrap_err();
+    let error = RegisterContextSource::builder()
+        .registration(&vehicle_source())
+        .build()
+        .decode(&context(), response(409, &[(&header::CONTENT_TYPE, "application/json")], conflict))
+        .unwrap_err();
     assert!(
         matches!(&error, ResponseError::Problem { details, .. } if details.error_type == Some(ErrorType::AlreadyExists)),
         "{error:?}"
     );
     let unprocessable = r#"{"type":"https://uri.etsi.org/ngsi-ld/errors/OperationNotSupported","title":"unavailable"}"#;
-    let error = RegisterContextSource {
-        registration: &vehicle_source(),
-    }
-    .decode(&context(), response(422, &[(&header::CONTENT_TYPE, "application/json")], unprocessable))
-    .unwrap_err();
+    let error = RegisterContextSource::builder()
+        .registration(&vehicle_source())
+        .build()
+        .decode(&context(), response(422, &[(&header::CONTENT_TYPE, "application/json")], unprocessable))
+        .unwrap_err();
     assert!(
         matches!(&error, ResponseError::Problem { status, details, .. } if *status == 422 && details.error_type == Some(ErrorType::OperationNotSupported)),
         "{error:?}"

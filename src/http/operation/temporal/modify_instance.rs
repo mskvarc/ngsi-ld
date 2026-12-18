@@ -29,6 +29,8 @@ use jstrict::{Object, Value as Json};
 /// item", so it is written `{"<attrId>": [<instance>]}`, the attribute named by the path; taking one attribute
 /// makes any other number of items impossible.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -70,6 +72,7 @@ use jstrict::{Object, Value as Json};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct ModifyAttributeInstance<'a> {
     /// The entity.
     pub id: &'a EntityId,

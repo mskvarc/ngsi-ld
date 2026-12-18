@@ -68,14 +68,11 @@ fn a_simplified_merge_sends_type_observed_at_format_and_lang_in_that_order() {
     let entity_type: TypeSelection = "Vehicle".parse().unwrap();
     let observed_at: DateTime = "2024-05-01T10:00:00Z".parse().unwrap();
     let lang: LanguageTag = "nl".parse().unwrap();
-    let request = MergeSimplifiedEntity {
-        entity_type: Some(&entity_type),
-        observed_at: Some(&observed_at),
-        lang: Some(&lang),
-        ..merge(&id, &fragment)
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let mut merge = merge(&id, &fragment);
+    merge.entity_type = Some(&entity_type);
+    merge.observed_at = Some(&observed_at);
+    merge.lang = Some(&lang);
+    let request = merge.to_request(&endpoint()).unwrap();
     assert_eq!(
         request.uri().query(),
         Some("type=Vehicle&observedAt=2024-05-01T10%3A00%3A00Z&format=simplified&lang=nl")

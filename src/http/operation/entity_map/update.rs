@@ -29,6 +29,8 @@ use http::{Method, Request, Response};
 /// members a client could add (clause 5.14.2.4), so the expiry is the one member a client can change. The body is
 /// the members of Table 5.2.39-1: `{"id": ..., "type": "EntityMap", "expiresAt": ...}`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -46,11 +48,11 @@ use http::{Method, Request, Response};
 ///     .build()?;
 /// let id = EntityMapId::from(iri!("urn:ngsi-ld:EntityMap:1"));
 /// let expiry: DateTime = "2030-01-01T00:00:00Z".parse()?;
-/// let request = UpdateEntityMap {
-///     id: &id,
-///     expires_at: &expiry,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = UpdateEntityMap::builder()
+///     .id(&id)
+///     .expires_at(&expiry)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "PATCH");
 /// assert_eq!(
 ///     request.uri(),
@@ -58,7 +60,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct UpdateEntityMap<'a> {
     /// The entity map.
     pub id: &'a EntityMapId,

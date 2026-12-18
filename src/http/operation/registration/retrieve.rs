@@ -28,6 +28,8 @@ use http::{Method, Request, Response};
 ///
 /// The registration is read strictly: a member Tables 5.2.9-1 and 5.2.9-2 do not define fails the response.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -60,6 +62,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveRegistration<'a> {
     /// The registration.
     pub id: &'a RegistrationId,

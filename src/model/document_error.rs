@@ -15,6 +15,8 @@ pub(super) mod path;
 ///
 /// Both kinds hold the problems every reader shares as a [`MemberError`](crate::model::MemberError).
 ///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and only the crate builds it.
+///
 /// ```
 /// use ngsi_ld::model::{DocumentError, DocumentErrorKind, Entity, Lossless, Output};
 ///
@@ -36,6 +38,7 @@ pub(super) mod path;
 // error that holds the kind.
 #[derive(Debug, thiserror::Error)]
 #[error("{kind}{}", Location(&self.path))]
+#[non_exhaustive]
 pub struct DocumentError<K = DocumentErrorKind> {
     /// The members and array elements leading to the problem; empty for the top of the document.
     pub path: MemberPath,

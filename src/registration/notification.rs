@@ -25,7 +25,8 @@ use jstrict::{Object, Value as Json};
 ///
 /// NGSI-LD clause 5.3.3.
 ///
-/// The enum is exhaustive: clause 5.3.3 enumerates exactly these three reasons.
+/// The enum is `#[non_exhaustive]`: clause 5.3.3 enumerates these three reasons, and a later version of the
+/// specification may add more.
 ///
 /// ```
 /// use ngsi_ld::registration::TriggerReason;
@@ -42,6 +43,7 @@ use jstrict::{Object, Value as Json};
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "camelCase")]
+#[non_exhaustive]
 pub enum TriggerReason {
     /// `newlyMatching`: the registrations match the subscription for the first time, on the initial notification,
     /// on their creation, or after an update made them match.

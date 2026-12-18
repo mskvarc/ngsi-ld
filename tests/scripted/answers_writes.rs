@@ -244,19 +244,19 @@ reads_back! {
     outcomes: [ResourceCreated::new(location("/ngsi-ld/v1/resources/urn:ngsi-ld:Resource:1"))];
     create_subscription_reads_back_the_location_of_the_subscription {
         let subscription = entity_subscription();
-        CreateSubscription { subscription: &subscription }
+        CreateSubscription::builder().subscription(&subscription).build()
     }
     create_registration_subscription_reads_back_the_location_of_the_subscription {
         let subscription = registration_subscription();
-        CreateSubscription { subscription: &subscription }
+        CreateSubscription::builder().subscription(&subscription).build()
     }
     register_context_source_reads_back_the_location_of_the_registration {
         let registration = vehicle_source();
-        RegisterContextSource { registration: &registration }
+        RegisterContextSource::builder().registration(&registration).build()
     }
     create_snapshot_reads_back_the_location_of_the_snapshot {
         let snapshot = snapshot();
-        CreateSnapshot { snapshot: &snapshot }
+        CreateSnapshot::builder().snapshot(&snapshot).build()
     }
     clone_snapshot_reads_back_the_location_of_the_clone {
         let id = snapshot_id();
@@ -265,7 +265,7 @@ reads_back! {
             .lifetime("P1D".parse().unwrap())
             .build()
             .unwrap();
-        CloneSnapshot { id: &id, clone: &clone }
+        CloneSnapshot::builder().id(&id).clone(&clone).build()
     }
     add_context_reads_back_the_location_of_the_stored_context {
         let context = speed_context();
@@ -285,7 +285,7 @@ reads_back! {
     }
     create_or_update_simplified_temporal_evolution_reads_back_a_creation_and_an_update {
         let entity = simplified_evolution();
-        CreateOrUpdateSimplifiedTemporalEvolution { entity: &entity }
+        CreateOrUpdateSimplifiedTemporalEvolution::builder().entity(&entity).build()
     }
 }
 
@@ -324,7 +324,7 @@ reads_back! {
     }
     batch_delete_reads_back_done_and_a_partial_result {
         let ids = [vehicle_id()];
-        BatchDelete { ids: &ids }
+        BatchDelete::builder().ids(&ids).build()
     }
     batch_merge_reads_back_done_and_a_partial_result {
         let fragments = [stopped_vehicle()];
@@ -336,7 +336,7 @@ reads_back! {
     }
     purge_snapshots_reads_back_done_and_a_partial_result {
         let expired = query("snapshotStatus==\"expired\"");
-        PurgeSnapshots { q: &expired }
+        PurgeSnapshots::builder().q(&expired).build()
     }
 }
 
@@ -397,23 +397,23 @@ reads_back! {
     outcomes: [()];
     delete_snapshot_reads_back_no_content {
         let id = snapshot_id();
-        DeleteSnapshot { id: &id }
+        DeleteSnapshot::builder().id(&id).build()
     }
     delete_temporal_evolution_reads_back_no_content {
         let id = vehicle_id();
-        DeleteTemporalEvolution { id: &id }
+        DeleteTemporalEvolution::builder().id(&id).build()
     }
     delete_registration_reads_back_no_content {
         let id = registration_id();
-        DeleteRegistration { id: &id }
+        DeleteRegistration::builder().id(&id).build()
     }
     delete_entity_map_reads_back_no_content {
         let id = entity_map_id();
-        DeleteEntityMap { id: &id }
+        DeleteEntityMap::builder().id(&id).build()
     }
     delete_attribute_instance_reads_back_no_content {
         let (id, name, instance_id) = (vehicle_id(), speed(), instance_id());
-        DeleteAttributeInstance { id: &id, name: &name, instance_id: &instance_id }
+        DeleteAttributeInstance::builder().id(&id).name(&name).instance_id(&instance_id).build()
     }
     add_temporal_attributes_reads_back_no_content {
         let (id, attributes) = (vehicle_id(), speed_instances());
@@ -430,25 +430,25 @@ reads_back! {
     update_registration_reads_back_no_content {
         let id = registration_id();
         let fragment = RegistrationFragment::builder().expires_at(later()).build().unwrap();
-        UpdateRegistration { id: &id, fragment: &fragment }
+        UpdateRegistration::builder().id(&id).fragment(&fragment).build()
     }
     update_subscription_reads_back_no_content {
         let id = subscription_id();
         let fragment = SubscriptionFragment::builder().activation(Activation::Paused).build().unwrap();
-        UpdateSubscription::<EntitySubscription> { id: &id, fragment: &fragment }
+        UpdateSubscription::builder().id(&id).fragment(&fragment).build()
     }
     update_registration_subscription_reads_back_no_content {
         let id = subscription_id();
         let fragment = SubscriptionFragment::registration_builder().activation(Activation::Paused).build().unwrap();
-        UpdateSubscription::<RegistrationSubscription> { id: &id, fragment: &fragment }
+        UpdateSubscription::builder().id(&id).fragment(&fragment).build()
     }
     delete_subscription_reads_back_no_content {
         let id = subscription_id();
-        DeleteSubscription { id: &id, kind: EntitySubscription }
+        DeleteSubscription::builder().id(&id).kind(EntitySubscription).build()
     }
     delete_registration_subscription_reads_back_no_content {
         let id = subscription_id();
-        DeleteSubscription { id: &id, kind: RegistrationSubscription }
+        DeleteSubscription::builder().id(&id).kind(RegistrationSubscription).build()
     }
     delete_context_reads_back_no_content {
         let id = context_id();
@@ -456,7 +456,7 @@ reads_back! {
     }
     update_entity_map_reads_back_no_content {
         let (id, expires_at) = (entity_map_id(), later());
-        UpdateEntityMap { id: &id, expires_at: &expires_at }
+        UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build()
     }
 }
 

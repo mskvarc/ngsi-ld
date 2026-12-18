@@ -32,6 +32,8 @@ use http::{Method, Request, Response};
 /// The subscription is read strictly: a member Table 5.2.12-1 does not define, or a member of the other kind,
 /// fails the response.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -60,6 +62,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveSubscription<'a, K: SubscriptionKind = EntitySubscription> {
     /// The subscription.
     pub id: &'a SubscriptionId,

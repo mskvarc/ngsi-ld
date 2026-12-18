@@ -28,6 +28,8 @@ use http::{Method, Request, Response};
 /// /csourceSubscriptions/{subscriptionId}` (clause 6.13.3.3) for the kind
 /// [`RegistrationSubscription`](crate::subscription::RegistrationSubscription).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -43,10 +45,10 @@ use http::{Method, Request, Response};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = SubscriptionId::from(iri!("urn:ngsi-ld:Subscription:registrations"));
-/// let delete = DeleteSubscription {
-///     id: &id,
-///     kind: RegistrationSubscription,
-/// };
+/// let delete = DeleteSubscription::builder()
+///     .id(&id)
+///     .kind(RegistrationSubscription)
+///     .build();
 /// let request = delete.to_request(&endpoint)?;
 /// assert_eq!(request.method(), "DELETE");
 /// assert_eq!(
@@ -58,7 +60,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteSubscription<'a, K: SubscriptionKind = EntitySubscription> {
     /// The subscription.
     pub id: &'a SubscriptionId,

@@ -90,11 +90,9 @@ fn a_typed_value_written_as_text_is_escaped_the_same_through_either_path() {
     let buildings = buildings();
     let scope: ScopeQuery = "(/Madrid/+/Gardens;/CompanyA),/CompanyB/#".parse().unwrap();
     let pick: Projection = "id,type,locatedAt{name}".parse().unwrap();
-    let typed = QueryEntities {
-        scope_q: Some(&scope),
-        pick: Some(&pick),
-        ..query(&buildings)
-    };
+    let mut typed = query(&buildings);
+    typed.scope_q = Some(&scope);
+    typed.pick = Some(&pick);
     let unchecked = unchecked(&buildings)
         .query_parameter(QueryParameter::ScopeQ, &scope.to_string())
         .unwrap()
@@ -107,11 +105,9 @@ fn a_typed_value_written_as_text_is_escaped_the_same_through_either_path() {
 fn a_parameter_the_operation_sent_is_replaced_in_place() {
     let buildings = buildings();
     let madrid: ScopeQuery = "/Madrid".parse().unwrap();
-    let typed = QueryEntities {
-        scope_q: Some(&madrid),
-        limit: Some(5),
-        ..query(&buildings)
-    };
+    let mut typed = query(&buildings);
+    typed.scope_q = Some(&madrid);
+    typed.limit = Some(5);
     let request = UncheckedRequest::try_from_operation(&typed, &endpoint())
         .unwrap()
         .query_parameter(QueryParameter::ScopeQ, "(/Madrid")
@@ -122,10 +118,8 @@ fn a_parameter_the_operation_sent_is_replaced_in_place() {
 #[test]
 fn a_parameter_is_added_last_after_the_local_flag() {
     let buildings = buildings();
-    let local = QueryEntities {
-        locality: Locality::Local,
-        ..query(&buildings)
-    };
+    let mut local = query(&buildings);
+    local.locality = Locality::Local;
     let request = UncheckedRequest::try_from_operation(&local, &endpoint())
         .unwrap()
         .query_parameter(QueryParameter::ScopeQ, "/Madrid;")
@@ -137,10 +131,8 @@ fn a_parameter_is_added_last_after_the_local_flag() {
 fn a_second_parameter_alongside_a_typed_one_sends_both() {
     let buildings = buildings();
     let pick: Projection = "id,type,name".parse().unwrap();
-    let typed = QueryEntities {
-        pick: Some(&pick),
-        ..query(&buildings)
-    };
+    let mut typed = query(&buildings);
+    typed.pick = Some(&pick);
     let request = UncheckedRequest::try_from_operation(&typed, &endpoint())
         .unwrap()
         .query_parameter(QueryParameter::Omit, "name")
@@ -152,11 +144,9 @@ fn a_second_parameter_alongside_a_typed_one_sends_both() {
 fn removing_the_type_sends_a_query_the_operation_refuses_to_build() {
     let buildings = buildings();
     let ids: [EntityId; 2] = ["urn:ngsi-ld:Building:1".parse().unwrap(), "urn:ngsi-ld:Building:2".parse().unwrap()];
-    let bounded = QueryEntities {
-        ids: &ids,
-        ..query(&buildings)
-    };
-    let unbounded = QueryEntities { entity_type: None, ..bounded };
+    let mut bounded = query(&buildings);
+    bounded.ids = &ids;
+    let unbounded = QueryEntities::builder().ids(&ids).format(Lossless::Normalized).build();
     assert!(unbounded.to_request(&endpoint()).is_err());
     let request = UncheckedRequest::try_from_operation(&bounded, &endpoint())
         .unwrap()

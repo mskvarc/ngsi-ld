@@ -38,6 +38,8 @@ use http::{Method, Request, Response, StatusCode};
 /// Table 7.6.3.1-1 gives the operation no `join`, `joinLevel`, `containedBy` or `options`: neither the Linked Entities
 /// nor the system attributes they ask for have a place in a value only fragment.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -72,6 +74,7 @@ use http::{Method, Request, Response, StatusCode};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveAttributeValue<'a> {
     /// The entity.
     pub id: &'a EntityId,

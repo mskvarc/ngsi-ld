@@ -34,6 +34,8 @@ use jstrict::Value as Json;
 /// A builder takes a [`Geometry`], so a client never builds the Null; a request document holding it is refused
 /// (clause 5.5.4).
 ///
+/// The enum is exhaustive: a `GeoProperty` value is a geometry or, once deleted, the Null.
+///
 /// ```
 /// use ngsi_ld::model::{
 ///     GeoValue,

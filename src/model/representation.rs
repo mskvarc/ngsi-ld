@@ -98,6 +98,8 @@ pub enum Representation {
 ///   then `datasetId`, `observedAt`, `expiresAt`, the output-only members of the kind (its `previous*` member,
 ///   then `lang`, `entity` or `entityList`), the output-only members every kind shares (`createdAt`,
 ///   `modifiedAt`, `deletedAt`, `instanceId`), `ngsildproof`, and the sub-attributes in their order.
+///
+/// The enum is exhaustive: the specification defines these two lossless representations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, strum::Display, strum::IntoStaticStr)]
 #[strum(serialize_all = "camelCase")]
 pub enum Lossless {

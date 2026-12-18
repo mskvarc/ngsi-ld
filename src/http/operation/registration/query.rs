@@ -54,6 +54,8 @@ use http::{Method, Request, Response};
 /// `pick`, `omit` and `geometryProperty`, which the table also lists, are not sent: they name the members of an
 /// entity and the geometry of its `GeoJSON` representation (clauses 4.21 and 6.3.15), and a registration is neither.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -80,6 +82,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Default, bon::Builder)]
+#[non_exhaustive]
 pub struct QueryRegistrations<'a> {
     /// The entity types (`type`, clause 4.17).
     pub entity_type: Option<&'a TypeSelection>,

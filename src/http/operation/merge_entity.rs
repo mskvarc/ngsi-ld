@@ -32,6 +32,8 @@ use http::{Method, Request, Response};
 /// Its request is `PATCH /entities/{entityId}` (NGSI-LD clause 6.5.3.4). Attributes the fragment sets are merged,
 /// attributes it deletes are removed (clause 5.6.17). The fragment may name its entity or not ([`Completeness`]).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -61,6 +63,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct MergeEntity<'a, C: Completeness = Projected> {
     /// The entity.
     pub id: &'a EntityId,
@@ -102,6 +105,8 @@ impl<C: Completeness> BuildsRequest for MergeEntity<'_, C> {
 /// Its request is `PATCH /entities/{entityId}?format=simplified` (NGSI-LD clause 6.5.3.4). Each attribute the fragment
 /// names is merged into the attribute the entity holds, whose kind is kept (clause 5.6.17.4).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -131,6 +136,7 @@ impl<C: Completeness> BuildsRequest for MergeEntity<'_, C> {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct MergeSimplifiedEntity<'a> {
     /// The entity.
     pub id: &'a EntityId,

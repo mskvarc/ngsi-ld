@@ -144,6 +144,7 @@ fn main() -> anyhow::Result<()> {
                     println!("{reason}: {} is served at {}", registration.id(), registration.endpoint());
                 }
                 TriggerReason::NoLongerMatching => println!("{reason}: {} is no longer served", registration.id()),
+                other => println!("{other}: {}", registration.id()),
             }
         }
     }

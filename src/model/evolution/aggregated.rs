@@ -34,7 +34,8 @@ pub(super) mod output;
 /// It is the key of a member of an aggregated temporal attribute and an item of the `aggrMethods` parameter (NGSI-LD
 /// clause 4.5.19.1).
 ///
-/// The enum is exhaustive: clause 4.5.19.1 closes the set.
+/// The enum is `#[non_exhaustive]`: clause 4.5.19.1 defines these methods, and a later version of the specification may
+/// add more.
 ///
 /// ```
 /// use ngsi_ld::model::evolution::AggregationMethod;
@@ -48,6 +49,7 @@ pub(super) mod output;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr, strum::EnumIter)]
 #[strum(serialize_all = "camelCase")]
+#[non_exhaustive]
 pub enum AggregationMethod {
     /// `avg`: the average of the values inside the period.
     Avg,

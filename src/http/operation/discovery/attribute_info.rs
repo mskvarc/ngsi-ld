@@ -28,6 +28,8 @@ use http::{Request, Response};
 /// Its request is `GET /attributes/{attrId}` (NGSI-LD clause 6.28.3.1), answered with an [`AttributeInfo`]. An unknown
 /// attribute answers 404 `ResourceNotFound`.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -56,6 +58,7 @@ use http::{Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bon::Builder)]
+#[non_exhaustive]
 pub struct RetrieveAttributeInfo<'a> {
     /// The attribute: its short name, which the client's context expands, or its Fully Qualified Name (Table
     /// 6.28.2-1).

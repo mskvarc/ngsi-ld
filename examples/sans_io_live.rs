@@ -60,7 +60,7 @@ fn main() -> anyhow::Result<()> {
             .build()?,
     ];
     let ids = fleet.each_ref().map(|vehicle| vehicle.id.clone());
-    perform(&agent, &endpoint, &BatchDelete { ids: &ids })?;
+    perform(&agent, &endpoint, &BatchDelete::builder().ids(&ids).build())?;
 
     for vehicle in &fleet {
         let created = perform(&agent, &endpoint, &CreateEntity::builder().entity(vehicle).build())?;
@@ -86,7 +86,9 @@ fn main() -> anyhow::Result<()> {
     }
 
     let missing = EntityId::from(iri!("urn:ngsi-ld:Vehicle:Y9999"));
-    match perform(&agent, &endpoint, &RetrieveEntity { id: &missing, ..retrieve }) {
+    let mut retrieve_missing = retrieve;
+    retrieve_missing.id = &missing;
+    match perform(&agent, &endpoint, &retrieve_missing) {
         Ok(found) => println!("  {}", found.into_body().render(Representation::Concise)),
         Err(error) => {
             let Some(ResponseError::Problem { status, details, .. }) = error.downcast_ref() else {
@@ -96,7 +98,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
-    let deleted = perform(&agent, &endpoint, &BatchDelete { ids: &ids })?;
+    let deleted = perform(&agent, &endpoint, &BatchDelete::builder().ids(&ids).build())?;
     println!("  {deleted:?}");
     Ok(())
 }

@@ -43,7 +43,7 @@ async fn a_body_that_is_not_a_notification_of_the_kind_read_is_refused_with_the_
     let (serving, mut notifications) = Receiver::new(transport).entities(Lossless::Normalized);
     let _serving = spawn(serving);
     script.deliver(message(envelope(LINKED, SIMPLIFIED)));
-    let ReceiveError::Notification(DocumentError { path, kind }) = refused(&mut notifications).await else {
+    let ReceiveError::Notification(DocumentError { path, kind, .. }) = refused(&mut notifications).await else {
         panic!("expected the error of the notification")
     };
     assert_eq!(path.to_string(), "data.0");

@@ -87,6 +87,8 @@ use jstrict::Object;
 /// and the ordering go into the `Query` body (clause 5.2.23); the format, paging, count and locality stay in the
 /// query string.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -121,6 +123,7 @@ use jstrict::Object;
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
 #[builder(start_fn(name = generic_builder, vis = ""))]
+#[non_exhaustive]
 pub struct QueryTemporalEvolution<'a, F = NormalizedTemporal, C = Complete> {
     /// What the entities hold of their `id` and `type`, which the start function names.
     #[builder(start_fn)]

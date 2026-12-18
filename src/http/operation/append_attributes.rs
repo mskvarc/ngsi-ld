@@ -31,6 +31,8 @@ use http::{Method, Request, Response};
 /// Its request is `POST /entities/{entityId}/attrs` (NGSI-LD clause 6.6.3.1). The fragment may name its entity or not
 /// ([`Completeness`]).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -64,6 +66,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct AppendAttributes<'a, C: Completeness = Projected> {
     /// The entity.
     pub id: &'a EntityId,

@@ -46,6 +46,8 @@ use url::Url;
 ///
 /// Clause 5.4 makes `type` optional "for certain bindings where it can be determined from the operation signature",
 /// and the path of Update Context Source Registration names a registration.
+///
+/// The enum is exhaustive: the member is written or left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RegistrationTypeMember {
     /// The fragment writes `"type": "ContextSourceRegistration"`.

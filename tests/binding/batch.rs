@@ -125,7 +125,7 @@ fn an_empty_batch_is_refused_before_sending_by_every_batch_operation() {
         BatchUpsert::builder().entities(&[]).build().to_request(&endpoint).map(drop),
         BatchUpdate::builder().fragments(&[]).build().to_request(&endpoint).map(drop),
         BatchMerge::builder().fragments(&[]).build().to_request(&endpoint).map(drop),
-        BatchDelete { ids: &[] }.to_request(&endpoint).map(drop),
+        BatchDelete::builder().ids(&[]).build().to_request(&endpoint).map(drop),
     ];
     for refusal in refusals {
         assert!(matches!(refusal, Err(RequestError::Argument(ArgumentError::EmptyBatch))), "{refusal:?}");
@@ -135,42 +135,30 @@ fn an_empty_batch_is_refused_before_sending_by_every_batch_operation() {
 #[test]
 fn a_batch_upsert_sends_no_options_by_default_and_options_update_in_update_mode() {
     let entities = [vehicle(A, 80)];
-    let upsert = BatchUpsert::builder().entities(&entities).build();
+    let mut upsert = BatchUpsert::builder().entities(&entities).build();
     let request = upsert.to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "upsert", None);
     assert_eq!(header_value(&request, &header::ACCEPT), Some("application/json"));
     assert_eq!(request.body(), &Bytes::from(format!("[{}]", vehicle_text(A, 80))));
-    let request = BatchUpsert {
-        mode: UpsertMode::Update,
-        ..upsert
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    upsert.mode = UpsertMode::Update;
+    let request = upsert.to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "upsert", Some("options=update"));
-    let request = BatchUpsert {
-        mode: UpsertMode::Replace,
-        ..upsert
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    upsert.mode = UpsertMode::Replace;
+    let request = upsert.to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "upsert", Some("options=replace"));
 }
 
 #[test]
 fn a_batch_update_sends_the_fragments_and_options_no_overwrite_when_keeping() {
     let fragments = [stopped()];
-    let update = BatchUpdate::builder().fragments(&fragments).build();
+    let mut update = BatchUpdate::builder().fragments(&fragments).build();
     let request = update.to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "update", None);
     assert_eq!(header_value(&request, &header::ACCEPT), None);
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/json"));
     assert_eq!(request.body(), &Bytes::from(format!("[{STOPPED}]")));
-    let request = BatchUpdate {
-        overwrite: Overwrite::Keep,
-        ..update
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    update.overwrite = Overwrite::Keep;
+    let request = update.to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "update", Some("options=noOverwrite"));
 }
 
@@ -187,7 +175,7 @@ fn a_batch_merge_sends_the_fragments_in_order_with_no_parameter() {
 #[test]
 fn a_batch_delete_sends_the_ids_as_json_with_the_link_header() {
     let ids = [id(A), id(B)];
-    let request = BatchDelete { ids: &ids }.to_request(&endpoint()).unwrap();
+    let request = BatchDelete::builder().ids(&ids).build().to_request(&endpoint()).unwrap();
     assert_batch_target(&request, "delete", None);
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/json"));
     assert_eq!(link_of(&request), Some(context_link()));
@@ -198,7 +186,11 @@ fn a_batch_delete_sends_the_ids_as_json_with_the_link_header() {
 #[test]
 fn a_batch_delete_under_ld_json_body_is_still_json_with_the_link_header() {
     let ids = [id(A), id(B)];
-    let request = BatchDelete { ids: &ids }.to_request(&endpoint_with(ContextDelivery::LdJsonBody)).unwrap();
+    let request = BatchDelete::builder()
+        .ids(&ids)
+        .build()
+        .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
+        .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/json"));
     assert_eq!(link_of(&request), Some(context_link()));
     assert_eq!(request.body(), &Bytes::from(format!(r#"["{A}","{B}"]"#)));
@@ -207,7 +199,7 @@ fn a_batch_delete_under_ld_json_body_is_still_json_with_the_link_header() {
 #[test]
 fn a_repeated_id_is_sent_twice_in_order() {
     let ids = [id(A), id(A)];
-    let request = BatchDelete { ids: &ids }.to_request(&endpoint()).unwrap();
+    let request = BatchDelete::builder().ids(&ids).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.body(), &Bytes::from(format!(r#"["{A}","{A}"]"#)));
 }
 
@@ -303,7 +295,7 @@ fn batch_update_merge_and_delete_answer_204_done_and_207_partial() {
     let ids = [id(A), id(B)];
     let update = BatchUpdate::builder().fragments(&fragments).build();
     let merge = BatchMerge::builder().fragments(&fragments).build();
-    let delete = BatchDelete { ids: &ids };
+    let delete = BatchDelete::builder().ids(&ids).build();
     assert_eq!(update.decode(&context(), response(204, &[], "")).unwrap(), BatchOutcome::Done);
     assert_eq!(merge.decode(&context(), response(204, &[], "")).unwrap(), BatchOutcome::Done);
     assert_eq!(delete.decode(&context(), response(204, &[], "")).unwrap(), BatchOutcome::Done);
@@ -322,7 +314,7 @@ fn a_batch_error_keeps_the_registration_of_a_failed_distributed_operation() {
     let body = format!(
         r#"{{"success":[],"errors":[{{"entityId":"{A}","error":{{"type":"https://uri.etsi.org/ngsi-ld/errors/Conflict"}},"registrationId":"urn:ngsi-ld:ContextSourceRegistration:r1"}}]}}"#
     );
-    let outcome = BatchDelete { ids: &ids }.decode(&context(), response(207, &[], &body)).unwrap();
+    let outcome = BatchDelete::builder().ids(&ids).build().decode(&context(), response(207, &[], &body)).unwrap();
     let BatchOutcome::Partial(result) = outcome else {
         panic!("expected a partial result, got {outcome:?}")
     };
@@ -348,7 +340,7 @@ fn a_400_to_a_batch_create_is_a_bad_request_data_problem() {
 #[test]
 fn a_200_to_a_batch_delete_is_an_unexpected_status() {
     let ids = [id(A)];
-    let error = BatchDelete { ids: &ids }.decode(&context(), response(200, &[], "")).unwrap_err();
+    let error = BatchDelete::builder().ids(&ids).build().decode(&context(), response(200, &[], "")).unwrap_err();
     assert!(matches!(error, ResponseError::UnexpectedStatus { status: StatusCode::OK, .. }), "{error:?}");
 }
 

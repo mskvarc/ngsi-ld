@@ -10,6 +10,8 @@ use http::Method;
 ///
 /// The system attributes are `createdAt`, `modifiedAt` and `expiresAt`, asked for with `options=sysAttrs` (NGSI-LD
 /// clause 6.3.11).
+///
+/// The enum is exhaustive: `sysAttrs` is in `options` or it is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SystemAttributes {
     /// The broker's default: no system attributes.
@@ -129,6 +131,8 @@ pub(crate) fn push_paging(query: &mut QueryString, limit: Option<u32>, offset: O
 ///
 /// It is `GET /entities` (NGSI-LD clause 6.4.3.2) or `POST /entityOperations/query` (clause 6.23.3.1). Both are built
 /// from the same parameters.
+///
+/// The enum is exhaustive: the operation has these two bindings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum QueryMethod {
     /// `GET /entities` with the parameters in the query string.
@@ -141,6 +145,8 @@ pub enum QueryMethod {
 /// Whether Append Attributes and Batch Entity Update overwrite existing attributes.
 ///
 /// NGSI-LD clauses 6.6.3.1 and 6.16.3.1.
+///
+/// The enum is exhaustive: `noOverwrite` is in `options` or it is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Overwrite {
     /// Existing attributes are replaced.

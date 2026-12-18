@@ -35,6 +35,8 @@ use http::{Method, Request, Response};
 /// its target: `id`, equal to the entity of the path, and `type`, the entity type names to add to the target (clause
 /// 5.6.12.4). The body names neither unless asked to.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -72,6 +74,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct AddTemporalAttributes<'a> {
     /// The entity.
     pub id: &'a EntityId,

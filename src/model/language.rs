@@ -85,6 +85,8 @@ pub enum LanguageMapError {
 ///
 /// It is a BCP 47 language tag, or `@none` for the text used when no more specific language matches (NGSI-LD clause
 /// 4.6.5).
+///
+/// The enum is exhaustive: a key is a language tag or `@none`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::Display, derive_more::From)]
 pub enum LanguageKey {
     /// `@none`: the default text.
@@ -111,6 +113,8 @@ impl FromStr for LanguageKey {
 /// The text of one language: a string or an array of strings.
 ///
 /// NGSI-LD clause 4.6.5.
+///
+/// The enum is exhaustive: clause 4.6.5 allows a string or an array of strings.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, derive_more::From)]
 pub enum LanguageText {
     /// One string.

@@ -140,10 +140,8 @@ fn a_page_of_entities_decodes_in_full_when_one_holds_ill_typed_value_objects() {
 #[test]
 fn a_page_of_registrations_decodes_in_full_when_one_holds_ill_typed_value_objects() {
     let entity_type = vehicles();
-    let query = QueryRegistrations {
-        entity_type: Some(&entity_type),
-        ..QueryRegistrations::default()
-    };
+    let mut query = QueryRegistrations::default();
+    query.entity_type = Some(&entity_type);
     let page: Page<CSourceRegistration<Output>> = query
         .decode(&context(), response(200, &[], &format!("[{RETRIEVED},{}]", registration())))
         .unwrap();

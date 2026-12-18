@@ -57,12 +57,10 @@ fn every_parameter_of_table_7_6_3_2_1_is_sent_with_its_encoding() {
     let vehicles: TypeSelection = "Vehicle".parse().unwrap();
     let gps: DatasetId = "urn:ngsi-ld:dataset:gps".parse().unwrap();
     let observed: DateTime = "2024-05-01T10:00:00Z".parse().unwrap();
-    let set = SetAttributeValue {
-        entity_type: Some(&vehicles),
-        dataset_id: Some(&gps),
-        observed_at: Some(&observed),
-        ..set(&id, &name, &value)
-    };
+    let mut set = set(&id, &name, &value);
+    set.entity_type = Some(&vehicles);
+    set.dataset_id = Some(&gps);
+    set.observed_at = Some(&observed);
     assert_eq!(
         set.to_request(&endpoint()).unwrap().uri().query(),
         Some("type=Vehicle&datasetId=urn%3Angsi-ld%3Adataset%3Agps&observedAt=2024-05-01T10%3A00%3A00Z")
@@ -75,10 +73,8 @@ fn the_value_of_the_default_instance_is_set_with_none() {
     let name = speed();
     let value = Value::from(30);
     let default: DatasetId = "@none".parse().unwrap();
-    let set = SetAttributeValue {
-        dataset_id: Some(&default),
-        ..set(&id, &name, &value)
-    };
+    let mut set = set(&id, &name, &value);
+    set.dataset_id = Some(&default);
     assert_eq!(set.to_request(&endpoint()).unwrap().uri().query(), Some("datasetId=%40none"));
 }
 

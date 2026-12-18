@@ -194,7 +194,10 @@ async fn creating_a_subscription_without_notification_is_bad_request_data() {
     let entity_type = unique("UnnotifiedVehicle");
     let sent = subscription(Some(&id), &entity_type, "http://notify.test/none", Representation::Normalized);
     let body = format!(r#"{{"id":"{id}","type":"Subscription","entities":[{{"type":"{entity_type}"}}]}}"#);
-    let request = client.unchecked(&CreateSubscription { subscription: &sent }).unwrap().body(Bytes::from(body));
+    let request = client
+        .unchecked(&CreateSubscription::builder().subscription(&sent).build())
+        .unwrap()
+        .body(Bytes::from(body));
     let outcome = client.send_unchecked(request).await;
     unsubscribe(&client, &id).await;
     let error = outcome.unwrap_err();

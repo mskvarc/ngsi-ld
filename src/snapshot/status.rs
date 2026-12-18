@@ -8,7 +8,8 @@ use std::str::FromStr;
 /// It is the `snapshotStatus` of NGSI-LD clause 5.16.1.4, and the status a snapshot notification reports (Table
 /// 5.3.4-1).
 ///
-/// The enum is exhaustive: Tables 5.2.41-2 and 5.3.4-1 close the set.
+/// The enum is `#[non_exhaustive]`: Tables 5.2.41-2 and 5.3.4-1 allow these values, and a later version of the
+/// specification may allow more.
 ///
 /// ```
 /// use ngsi_ld::snapshot::SettledStatus;
@@ -19,6 +20,7 @@ use std::str::FromStr;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
+#[non_exhaustive]
 pub enum SettledStatus {
     /// `success`: every query ran and yielded at least one result.
     Success,
@@ -35,7 +37,8 @@ pub enum SettledStatus {
 /// It is the `snapshotStatus` of NGSI-LD Table 5.2.41-2: `preparing` while its queries run (clauses 5.16.1.4 and
 /// 5.16.2.4), then the status it settles in.
 ///
-/// The enum is exhaustive: Table 5.2.41-2 closes the set.
+/// The enum is `#[non_exhaustive]`: Table 5.2.41-2 allows these values, and a later version of the specification may
+/// allow more.
 ///
 /// ```
 /// use ngsi_ld::snapshot::{SettledStatus, SnapshotStatus};
@@ -55,6 +58,7 @@ pub enum SettledStatus {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
+#[non_exhaustive]
 pub enum SnapshotStatus {
     /// `preparing`: the queries of the snapshot are still running.
     #[display("preparing")]

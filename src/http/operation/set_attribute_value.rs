@@ -85,6 +85,8 @@ impl ValueOnly<'_> {
 /// 404 when the entity has no such instance of the attribute. Where the attribute had an `observedAt`, the broker sets
 /// it to `observed_at`, and removes it when there is none (ETSI TS 104 175 clause 10.2.6.4).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -122,6 +124,7 @@ impl ValueOnly<'_> {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct SetAttributeValue<'a> {
     /// The entity.
     pub id: &'a EntityId,

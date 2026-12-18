@@ -27,6 +27,9 @@ use http::{Method, Request, Response};
 ///
 /// It selects the instances Delete Attribute removes (NGSI-LD clause 6.7.3.2), and the instances whose evolution Delete
 /// Attribute from Temporal Evolution removes (clause 6.21.3.1).
+///
+/// The enum is exhaustive: these are the combinations of `datasetId` and `deleteAll`, the two parameters that select
+/// instances.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum InstanceSelection<'a> {
     /// The default instance, the one without a dataset id.
@@ -65,6 +68,8 @@ impl InstanceSelection<'_> {
 ///
 /// Its request is `DELETE /entities/{entityId}/attrs/{attrId}` (NGSI-LD clause 6.7.3.2).
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -98,6 +103,7 @@ impl InstanceSelection<'_> {
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct DeleteAttribute<'a> {
     /// The entity.
     pub id: &'a EntityId,

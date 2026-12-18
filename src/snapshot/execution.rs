@@ -19,7 +19,8 @@ use std::error::Error;
 ///
 /// It is the `resultStatus` of NGSI-LD Table 5.2.42-1.
 ///
-/// The enum is exhaustive: the table allows exactly these three values.
+/// The enum is `#[non_exhaustive]`: the table allows these three values, and a later version of the specification may
+/// allow more.
 ///
 /// ```
 /// use ngsi_ld::snapshot::ExecutionStatus;
@@ -29,6 +30,7 @@ use std::error::Error;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
+#[non_exhaustive]
 pub enum ExecutionStatus {
     /// `success`: the request ran and its result is not empty.
     Success,

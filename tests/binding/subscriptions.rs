@@ -95,7 +95,9 @@ fn body_text(request: &Request<Bytes>) -> &str {
 
 /// The 201 answer to Create with the `Location` given.
 fn created(location: &str) -> ResourceCreated<SubscriptionId> {
-    CreateSubscription { subscription: &vehicles() }
+    CreateSubscription::builder()
+        .subscription(&vehicles())
+        .build()
         .decode(&context(), response(201, &[(&header::LOCATION, location)], ""))
         .unwrap()
 }
@@ -113,7 +115,7 @@ fn subscription_error(error: ResponseError) -> DocumentError<ReadErrorKind<Subsc
 
 #[test]
 fn create_posts_the_subscription_with_the_json_headers_and_no_accept() {
-    let request = CreateSubscription { subscription: &vehicles() }.to_request(&endpoint()).unwrap();
+    let request = CreateSubscription::builder().subscription(&vehicles()).build().to_request(&endpoint()).unwrap();
     assert_eq!(request.method(), Method::POST);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/subscriptions");
     assert_eq!(request.uri().query(), None);
@@ -133,7 +135,11 @@ fn create_sends_the_urls_a_subscription_was_built_with_as_they_were_given() {
         .jsonld_context(UrlDraft::verbatim("https://example.org"))
         .build()
         .unwrap();
-    let request = CreateSubscription { subscription: &subscription }.to_request(&endpoint()).unwrap();
+    let request = CreateSubscription::builder()
+        .subscription(&subscription)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     let body = body_text(&request);
     assert!(body.contains(r#""endpoint":{"uri":"http://localhost:8080""#), "{body}");
     assert!(body.contains(r#""jsonldContext":"https://example.org""#), "{body}");
@@ -141,7 +147,9 @@ fn create_sends_the_urls_a_subscription_was_built_with_as_they_were_given() {
 
 #[test]
 fn under_ld_json_body_the_subscription_carries_the_context_last() {
-    let request = CreateSubscription { subscription: &vehicles() }
+    let request = CreateSubscription::builder()
+        .subscription(&vehicles())
+        .build()
         .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
         .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
@@ -154,19 +162,23 @@ fn under_ld_json_body_the_subscription_carries_the_context_last() {
 fn the_context_a_subscription_carries_is_not_sent() {
     let other = Context::from(IriRefBuf::new("https://example.org/other.jsonld").unwrap());
     let subscription = vehicle_subscription(Some(id(S)), Some(other));
-    let request = CreateSubscription { subscription: &subscription }.to_request(&endpoint()).unwrap();
+    let request = CreateSubscription::builder()
+        .subscription(&subscription)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(body_text(&request), format!(r#"{{"id":"{S}",{}"#, VEHICLES.strip_prefix('{').unwrap()));
     assert_eq!(link_of(&request), Some(context_link()));
 }
 
 #[test]
 fn update_patches_the_subscription_with_its_id_before_the_fragment() {
-    let request = UpdateSubscription {
-        id: &id(S),
-        fragment: &pause(),
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let request = UpdateSubscription::builder()
+        .id(&id(S))
+        .fragment(&pause())
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(request.method(), Method::PATCH);
     assert_eq!(request.uri().path(), subscription_path(S));
     assert_eq!(request.uri().query(), None);
@@ -178,12 +190,12 @@ fn update_patches_the_subscription_with_its_id_before_the_fragment() {
 
 #[test]
 fn under_ld_json_body_the_update_carries_the_context_last() {
-    let request = UpdateSubscription {
-        id: &id(S),
-        fragment: &pause(),
-    }
-    .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
-    .unwrap();
+    let request = UpdateSubscription::builder()
+        .id(&id(S))
+        .fragment(&pause())
+        .build()
+        .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
+        .unwrap();
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/ld+json"));
     assert_eq!(link_of(&request), None);
     let expected = format!(r#"{},"@context":"https://example.org/context.jsonld"}}"#, PAUSED.strip_suffix('}').unwrap());
@@ -228,18 +240,18 @@ fn an_id_with_slash_and_hash_is_one_encoded_path_segment() {
             .build()
             .to_request(&endpoint())
             .unwrap(),
-        UpdateSubscription {
-            id: &subscription,
-            fragment: &fragment,
-        }
-        .to_request(&endpoint())
-        .unwrap(),
-        DeleteSubscription {
-            id: &subscription,
-            kind: EntitySubscription,
-        }
-        .to_request(&endpoint())
-        .unwrap(),
+        UpdateSubscription::builder()
+            .id(&subscription)
+            .fragment(&fragment)
+            .build()
+            .to_request(&endpoint())
+            .unwrap(),
+        DeleteSubscription::builder()
+            .id(&subscription)
+            .kind(EntitySubscription)
+            .build()
+            .to_request(&endpoint())
+            .unwrap(),
     ];
     for request in requests {
         assert_eq!(request.uri().path(), expected);
@@ -268,31 +280,25 @@ fn query_subscriptions_gets_the_list_with_its_paging_parameters() {
 
 #[test]
 fn a_limit_of_zero_needs_count() {
-    let error = QuerySubscriptions {
-        limit: Some(0),
-        ..QuerySubscriptions::<EntitySubscription>::default()
-    }
-    .to_request(&endpoint())
-    .unwrap_err();
+    let mut query = QuerySubscriptions::<EntitySubscription>::default();
+    query.limit = Some(0);
+    let error = query.to_request(&endpoint()).unwrap_err();
     assert!(matches!(error, RequestError::Argument(ArgumentError::ZeroLimitWithoutCount)), "{error:?}");
-    let request = QuerySubscriptions {
-        limit: Some(0),
-        count: ResultsCount::Include,
-        ..QuerySubscriptions::<EntitySubscription>::default()
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let mut query = QuerySubscriptions::<EntitySubscription>::default();
+    query.limit = Some(0);
+    query.count = ResultsCount::Include;
+    let request = query.to_request(&endpoint()).unwrap();
     assert_eq!(request.uri().query(), Some("limit=0&count=true"));
 }
 
 #[test]
 fn delete_deletes_the_subscription_with_the_link_header_only() {
-    let request = DeleteSubscription {
-        id: &id(S),
-        kind: EntitySubscription,
-    }
-    .to_request(&endpoint())
-    .unwrap();
+    let request = DeleteSubscription::builder()
+        .id(&id(S))
+        .kind(EntitySubscription)
+        .build()
+        .to_request(&endpoint())
+        .unwrap();
     assert_eq!(request.method(), Method::DELETE);
     assert_eq!(request.uri().path(), subscription_path(S));
     assert_eq!(request.uri().query(), None);
@@ -309,23 +315,26 @@ fn every_subscription_operation_names_the_tenant() {
     let target = id(S);
     let fragment = pause();
     let requests = [
-        CreateSubscription { subscription: &subscription }.to_request(&endpoint().with_tenant(tenant.clone())),
-        UpdateSubscription {
-            id: &target,
-            fragment: &fragment,
-        }
-        .to_request(&endpoint().with_tenant(tenant.clone())),
+        CreateSubscription::builder()
+            .subscription(&subscription)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone())),
+        UpdateSubscription::builder()
+            .id(&target)
+            .fragment(&fragment)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant.clone())),
         RetrieveSubscription::builder()
             .id(&target)
             .kind(EntitySubscription)
             .build()
             .to_request(&endpoint().with_tenant(tenant.clone())),
         QuerySubscriptions::<EntitySubscription>::default().to_request(&endpoint().with_tenant(tenant.clone())),
-        DeleteSubscription {
-            id: &target,
-            kind: EntitySubscription,
-        }
-        .to_request(&endpoint().with_tenant(tenant)),
+        DeleteSubscription::builder()
+            .id(&target)
+            .kind(EntitySubscription)
+            .build()
+            .to_request(&endpoint().with_tenant(tenant)),
     ];
     for request in requests {
         assert_eq!(header_value(&request.unwrap(), NgsiLdTenant::name()), Some("t1"));
@@ -335,10 +344,8 @@ fn every_subscription_operation_names_the_tenant() {
 #[test]
 fn the_next_page_of_subscriptions_is_requested_on_the_tenant_of_the_query() {
     let tenant: Tenant = "t1".parse().unwrap();
-    let query = QuerySubscriptions {
-        limit: Some(1),
-        ..QuerySubscriptions::<EntitySubscription>::default()
-    };
+    let mut query = QuerySubscriptions::<EntitySubscription>::default();
+    query.limit = Some(1);
     let request = query.to_request(&endpoint().with_tenant(tenant)).unwrap();
     let page = query
         .decode(
@@ -384,7 +391,9 @@ fn the_id_is_the_last_path_segment_percent_decoded() {
 
 #[test]
 fn a_missing_unreadable_or_empty_location_names_no_subscription() {
-    let absent = CreateSubscription { subscription: &vehicles() }
+    let absent = CreateSubscription::builder()
+        .subscription(&vehicles())
+        .build()
         .decode(&context(), response(201, &[], ""))
         .unwrap();
     assert_eq!(absent.location, OptionalHeader::Absent);
@@ -400,7 +409,9 @@ fn a_missing_unreadable_or_empty_location_names_no_subscription() {
 #[test]
 fn create_answers_only_201() {
     for status in [200, 204, 207] {
-        let error = CreateSubscription { subscription: &vehicles() }
+        let error = CreateSubscription::builder()
+            .subscription(&vehicles())
+            .build()
             .decode(&context(), response(status, &[], ""))
             .unwrap_err();
         assert!(
@@ -417,7 +428,9 @@ fn create_reports_already_exists_and_bad_request_data() {
         (400, "BadRequestData", ErrorType::BadRequestData),
     ] {
         let body = format!(r#"{{"type":"https://uri.etsi.org/ngsi-ld/errors/{kind}","title":"{kind}"}}"#);
-        let error = CreateSubscription { subscription: &vehicles() }
+        let error = CreateSubscription::builder()
+            .subscription(&vehicles())
+            .build()
             .decode(&context(), response(status, &[], &body))
             .unwrap_err();
         assert!(matches!(error, ResponseError::Problem { details, .. } if details.error_type == Some(error_type)));
@@ -472,18 +485,18 @@ fn retrieve_update_and_delete_report_resource_not_found() {
             .build()
             .decode(&context(), response(404, &[], body))
             .unwrap_err(),
-        UpdateSubscription {
-            id: &subscription,
-            fragment: &fragment,
-        }
-        .decode(&context(), response(404, &[], body))
-        .unwrap_err(),
-        DeleteSubscription {
-            id: &subscription,
-            kind: EntitySubscription,
-        }
-        .decode(&context(), response(404, &[], body))
-        .unwrap_err(),
+        UpdateSubscription::builder()
+            .id(&subscription)
+            .fragment(&fragment)
+            .build()
+            .decode(&context(), response(404, &[], body))
+            .unwrap_err(),
+        DeleteSubscription::builder()
+            .id(&subscription)
+            .kind(EntitySubscription)
+            .build()
+            .decode(&context(), response(404, &[], body))
+            .unwrap_err(),
     ];
     for error in errors {
         assert!(
@@ -497,14 +510,8 @@ fn retrieve_update_and_delete_report_resource_not_found() {
 fn update_and_delete_answer_only_204_and_retrieve_only_200() {
     let subscription = id(S);
     let fragment = pause();
-    let update = UpdateSubscription {
-        id: &subscription,
-        fragment: &fragment,
-    };
-    let delete = DeleteSubscription {
-        id: &subscription,
-        kind: EntitySubscription,
-    };
+    let update = UpdateSubscription::builder().id(&subscription).fragment(&fragment).build();
+    let delete = DeleteSubscription::builder().id(&subscription).kind(EntitySubscription).build();
     let retrieve = RetrieveSubscription::builder().id(&subscription).kind(EntitySubscription).build();
     update.decode(&context(), response(204, &[], "")).unwrap();
     delete.decode(&context(), response(204, &[], "")).unwrap();

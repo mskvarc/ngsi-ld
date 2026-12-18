@@ -36,7 +36,7 @@ fn a_simplified_temporal_evolution_is_posted_as_written() {
         .values("speed", speed)
         .build()
         .unwrap();
-    let create = CreateOrUpdateSimplifiedTemporalEvolution { entity: &entity };
+    let create = CreateOrUpdateSimplifiedTemporalEvolution::builder().entity(&entity).build();
     let linked = create.to_request(&endpoint_with(ContextDelivery::JsonWithLink)).unwrap();
     assert_eq!(linked.uri().path(), "/ngsi-ld/v1/temporal/entities");
     assert_eq!(linked.headers()[&header::CONTENT_TYPE], "application/json");

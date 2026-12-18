@@ -18,6 +18,8 @@ use std::num::NonZeroU64;
 ///
 /// The default asks for neither.
 ///
+/// The struct is exhaustive: ETSI TS 104 176 clause 6.4.7.3 pages the instances with `firstN` and `offsetN`.
+///
 /// ```
 /// use ngsi_ld::http::operation::InstancePaging;
 /// use std::num::NonZeroU64;

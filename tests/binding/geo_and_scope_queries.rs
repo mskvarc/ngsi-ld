@@ -7,7 +7,7 @@ use http::Method;
 use ngsi_ld::{
     http::{
         RequestError,
-        operation::{ArgumentError, Operation, PurgeEntities, QueryEntities, QueryMethod},
+        operation::{ArgumentError, Operation, PurgeEntities, QueryMethod},
     },
     model::Lossless,
     query::{SelectorType, geoquery::GeoQuery, q, scope_query::ScopeQuery},
@@ -49,10 +49,8 @@ fn purge() -> PurgeEntities<'static> {
 fn a_get_query_writes_the_geoquery_of_example_1() {
     let entity_type: SelectorType = "Vehicle".parse().unwrap();
     let geo_q = near_observation_space();
-    let query = QueryEntities {
-        geo_q: Some(&geo_q),
-        ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+    query.geo_q = Some(&geo_q);
     assert_eq!(
         query_string(&query).as_deref(),
         Some("type=Vehicle&georel=near;maxDistance==2000&geometry=Point&coordinates=%5B8%2C40%5D&geoproperty=observationSpace")
@@ -62,10 +60,8 @@ fn a_get_query_writes_the_geoquery_of_example_1() {
 #[test]
 fn a_geoquery_alone_bounds_a_query() {
     let geo_q = within_polygon();
-    let query = QueryEntities {
-        geo_q: Some(&geo_q),
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.geo_q = Some(&geo_q);
     assert_eq!(query_string(&query).as_deref(), Some(WITHIN_POLYGON));
 }
 
@@ -83,10 +79,8 @@ fn a_get_query_writes_scope_queries_with_their_syntax() {
     ];
     for (text, expected) in cases {
         let scope_q: ScopeQuery = text.parse().unwrap();
-        let query = QueryEntities {
-            scope_q: Some(&scope_q),
-            ..query_vehicles(Some(&entity_type), None, Lossless::Normalized)
-        };
+        let mut query = query_vehicles(Some(&entity_type), None, Lossless::Normalized);
+        query.scope_q = Some(&scope_q);
         assert_eq!(query_string(&query).as_deref(), Some(expected), "{text}");
     }
 }
@@ -94,10 +88,8 @@ fn a_get_query_writes_scope_queries_with_their_syntax() {
 #[test]
 fn a_scope_query_alone_does_not_bound_a_query() {
     let scope_q: ScopeQuery = "/Madrid".parse().unwrap();
-    let query = QueryEntities {
-        scope_q: Some(&scope_q),
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.scope_q = Some(&scope_q);
     assert!(matches!(
         query.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::UnboundedQuery))
@@ -110,12 +102,10 @@ fn a_post_query_carries_the_geoquery_and_the_scope_query_in_its_body() {
     let speed = q::attr("speed").gt(50).build().unwrap();
     let geo_q = near_observation_space();
     let scope_q: ScopeQuery = "/Madrid/#".parse().unwrap();
-    let query = QueryEntities {
-        geo_q: Some(&geo_q),
-        scope_q: Some(&scope_q),
-        method: QueryMethod::Post,
-        ..query_vehicles(Some(&entity_type), Some(&speed), Lossless::Normalized)
-    };
+    let mut query = query_vehicles(Some(&entity_type), Some(&speed), Lossless::Normalized);
+    query.geo_q = Some(&geo_q);
+    query.scope_q = Some(&scope_q);
+    query.method = QueryMethod::Post;
     let sent = query.to_request(&endpoint()).unwrap();
     assert_eq!(sent.method(), Method::POST);
     assert_eq!(sent.uri().query(), None);
@@ -128,11 +118,9 @@ fn a_post_query_carries_the_geoquery_and_the_scope_query_in_its_body() {
 #[test]
 fn a_post_query_with_a_geoquery_alone_is_sent() {
     let geo_q = near_location();
-    let query = QueryEntities {
-        geo_q: Some(&geo_q),
-        method: QueryMethod::Post,
-        ..query_vehicles(None, None, Lossless::Normalized)
-    };
+    let mut query = query_vehicles(None, None, Lossless::Normalized);
+    query.geo_q = Some(&geo_q);
+    query.method = QueryMethod::Post;
     let sent = query.to_request(&endpoint()).unwrap();
     assert_eq!(
         str::from_utf8(sent.body()).unwrap(),
@@ -144,19 +132,15 @@ fn a_post_query_with_a_geoquery_alone_is_sent() {
 fn purge_takes_a_geoquery_and_a_scope_query_but_a_scope_query_alone_does_not_bound_it() {
     let geo_q = within_polygon();
     let scope_q: ScopeQuery = "/Madrid".parse().unwrap();
-    let bounded = PurgeEntities {
-        geo_q: Some(&geo_q),
-        scope_q: Some(&scope_q),
-        ..purge()
-    };
+    let mut bounded = purge();
+    bounded.geo_q = Some(&geo_q);
+    bounded.scope_q = Some(&scope_q);
     let sent = bounded.to_request(&endpoint()).unwrap();
     assert_eq!(sent.method(), Method::DELETE);
     assert_eq!(sent.uri().path(), "/ngsi-ld/v1/entities");
     assert_eq!(sent.uri().query().map(str::to_owned), Some(format!("{WITHIN_POLYGON}&scopeQ=/Madrid")));
-    let scoped_only = PurgeEntities {
-        scope_q: Some(&scope_q),
-        ..purge()
-    };
+    let mut scoped_only = purge();
+    scoped_only.scope_q = Some(&scope_q);
     assert!(matches!(
         scoped_only.to_request(&endpoint()),
         Err(RequestError::Argument(ArgumentError::UnboundedQuery))

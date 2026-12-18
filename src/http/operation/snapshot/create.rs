@@ -30,6 +30,8 @@ use http::{Method, Request, Response};
 /// The broker answers 201 with the location of the snapshot, whose last path segment is its id, generated when the
 /// snapshot names none (clause 5.16.1.4); the snapshot is `preparing` until its queries have run.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -45,14 +47,15 @@ use http::{Method, Request, Response};
 ///     .build()?;
 /// let vehicles = QueryDocument::builder().entities(["Vehicle"]).build()?;
 /// let snapshot = Snapshot::builder().query(vehicles).build()?;
-/// let request = CreateSnapshot {
-///     snapshot: &snapshot,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = CreateSnapshot::builder()
+///     .snapshot(&snapshot)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.uri(), "http://broker.test/ngsi-ld/v1/snapshots");
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateSnapshot<'a> {
     /// The snapshot to create.
     pub snapshot: &'a Snapshot<Input>,

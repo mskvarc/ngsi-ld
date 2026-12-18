@@ -3,8 +3,11 @@
 use crate::model::{MemberProblem, Number};
 
 /// A number is zero or negative where the specification requires it above 0.
+///
+/// The struct is `#[non_exhaustive]`: its fields are readable, and only the crate builds it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("{number} is not greater than 0")]
+#[non_exhaustive]
 pub struct NotPositive {
     /// The number refused.
     pub number: Number,

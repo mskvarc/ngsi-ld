@@ -27,6 +27,8 @@ use http::{Method, Request, Response};
 /// Its request is `POST /csourceRegistrations` (NGSI-LD clause 6.8.3.1). A registration sent without an `id` is given
 /// one by the broker (clause 5.9.2.4), which [`ResourceCreated::id`] reads from the `Location` of the answer.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -47,10 +49,10 @@ use http::{Method, Request, Response};
 /// let registration = CSourceRegistration::builder("http://my.csource.org:1026")
 ///     .information([vehicles])
 ///     .build()?;
-/// let request = RegisterContextSource {
-///     registration: &registration,
-/// }
-/// .to_request(&endpoint)?;
+/// let request = RegisterContextSource::builder()
+///     .registration(&registration)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "POST");
 /// assert_eq!(
 ///     request.uri(),
@@ -58,7 +60,8 @@ use http::{Method, Request, Response};
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bon::Builder)]
+#[non_exhaustive]
 pub struct RegisterContextSource<'a> {
     /// The registration.
     pub registration: &'a CSourceRegistration<Input>,

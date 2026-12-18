@@ -39,6 +39,8 @@ use http::{Method, Request, Response};
 /// uses to find the entities to purge; unlike a query, Purge Entities takes no `entityMap` or `entityMapLifetime`
 /// parameter (Table 6.4.3.3-1), so the header is all it carries of an entity map.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use ngsi_ld::{
 ///     http::{
@@ -69,6 +71,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct PurgeEntities<'a> {
     /// The entity types to match (clause 4.17), or every type (`*`).
     pub entity_type: Option<&'a SelectorType>,

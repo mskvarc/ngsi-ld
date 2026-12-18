@@ -102,6 +102,8 @@ impl AttributeKind {
 /// Each kind is its own type, generic over the [`Direction`] of the document it belongs to; `Attribute` is the
 /// closed sum of the eight.
 ///
+/// The enum is exhaustive, so a caller matches it without a wildcard: clause 5.2.4 closes the set of attribute kinds.
+///
 /// ```
 /// use ngsi_ld::model::{Attribute, AttributeKind, Property};
 ///

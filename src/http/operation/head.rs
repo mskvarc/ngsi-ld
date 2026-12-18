@@ -102,6 +102,8 @@ impl<O: LocalScopeOperation + HeadOperation> HeadOperation for WithLocality<'_, 
 /// `NGSILD-Results-Count` of a query asked to count, `Link` to the next page, `ETag` or `Content-Type`. An error
 /// carries no body either, so a resource that does not exist is a [`ResponseError::Status`] with the status 404.
 ///
+/// The struct is exhaustive: it is the GET operation and nothing else.
+///
 /// ```
 /// use bytes::Bytes;
 /// use http::{Response, StatusCode};

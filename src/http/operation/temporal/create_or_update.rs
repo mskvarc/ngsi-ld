@@ -31,6 +31,8 @@ use http::{Method, Request, Response};
 /// Its request is `POST /temporal/entities` (NGSI-LD clause 6.18.3.1). When the evolution exists, the instances sent
 /// are added to it.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -65,6 +67,7 @@ use http::{Method, Request, Response};
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateOrUpdateTemporalEvolution<'a> {
     /// The temporal evolution.
     pub entity: &'a TemporalEntity<Input>,
@@ -101,6 +104,8 @@ impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
 /// allows in either representation. Table 6.18.3.1-1 has no parameter naming the representation; each attribute's
 /// member (`values`, `languageMaps`, ..., clause 4.5.9) tells it.
 ///
+/// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
@@ -127,8 +132,10 @@ impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
 ///     .entity_type("Vehicle")
 ///     .values("speed", speed)
 ///     .build()?;
-/// let request =
-///     CreateOrUpdateSimplifiedTemporalEvolution { entity: &vehicle }.to_request(&endpoint)?;
+/// let request = CreateOrUpdateSimplifiedTemporalEvolution::builder()
+///     .entity(&vehicle)
+///     .build()
+///     .to_request(&endpoint)?;
 /// assert_eq!(
 ///     request.body().as_ref(),
 ///     concat!(
@@ -140,7 +147,8 @@ impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
 /// );
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, bon::Builder)]
+#[non_exhaustive]
 pub struct CreateOrUpdateSimplifiedTemporalEvolution<'a> {
     /// The temporal evolution.
     pub entity: &'a SimplifiedTemporalInput,

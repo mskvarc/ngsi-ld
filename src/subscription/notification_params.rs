@@ -24,6 +24,8 @@ use std::num::NonZeroU32;
 ///
 /// It is the `showChanges` member of NGSI-LD Table 5.2.14.1-1.
 ///
+/// The enum is exhaustive: a boolean member is absent, `true` or `false`.
+///
 /// ```
 /// use ngsi_ld::subscription::ChangeReporting;
 ///
@@ -47,6 +49,8 @@ flag_choice!(ChangeReporting, WithPrevious, CurrentOnly);
 ///
 /// The system attributes are `createdAt`, `modifiedAt`, `expiresAt`, and `deletedAt` for a deletion (the `sysAttrs`
 /// member of NGSI-LD Table 5.2.14.1-1).
+///
+/// The enum is exhaustive: a boolean member is absent, `true` or `false`.
 ///
 /// ```
 /// use ngsi_ld::subscription::SystemAttributeReporting;

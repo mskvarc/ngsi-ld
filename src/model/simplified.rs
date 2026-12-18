@@ -57,6 +57,9 @@ mod names;
 /// The simplified value of one attribute.
 ///
 /// NGSI-LD clause 4.5.4.
+///
+/// The enum is exhaustive, as the attribute kinds are: each shape the simplified form tells apart is a variant, and
+/// `dataset` holds several instances.
 #[derive(Debug, Clone, PartialEq, Eq, derive_more::From, derive_more::IsVariant)]
 pub enum SimplifiedValue {
     /// A Property value, a Relationship object or objects, a `ListProperty` or `ListRelationship` list: the

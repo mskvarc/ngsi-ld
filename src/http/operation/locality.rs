@@ -93,6 +93,8 @@ impl<F, C> LocalScopeOperation for RetrieveTemporalEvolution<'_, F, C> where Sel
 /// [`Locality::Distributed`], and nothing for [`Locality::Unspecified`] (NGSI-LD clause 6.3.18); its outcome is the
 /// operation's.
 ///
+/// The struct is exhaustive: it is the operation and its `local` parameter, and nothing else.
+///
 /// ```
 /// use iri_rs::iri;
 /// use ngsi_ld::{
