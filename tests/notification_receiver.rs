@@ -1,6 +1,7 @@
 //! Notifications received by `receiver::Listener` over HTTP (clause 6.3.8): each kind of notification is read and
-//! yielded with the request that carried it, a listener takes over a socket already bound, a request that is not a
-//! notification is refused, and the listener stops once its notifications are dropped or its serving task is aborted.
+//! yielded with the request that carried it, a listener takes over a socket already bound, answers with the replies it
+//! is given, refuses a request that is not a notification, and stops once its notifications are dropped or its serving
+//! task is aborted.
 
 use headers::Header;
 use http::{
@@ -15,7 +16,7 @@ use http::{
 use ngsi_ld::{
     http::{DeliveryError, headers::NgsiLdTenant},
     model::{DocumentError, Entity, ErrorType, Lossless, MemberError, Output, ProblemDetails, SimplifiedEntity},
-    receiver::{Listener, ListenerError, Notifications, ReceiveError, Serving},
+    receiver::{Listener, ListenerError, Notifications, ReceiveError, Reply, Serving},
     registration::CSourceNotification,
     snapshot::SnapshotNotification,
     subscription::{Notification, ReadErrorKind},
@@ -23,7 +24,7 @@ use ngsi_ld::{
 use pretty_assertions::assert_eq;
 use std::{
     net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     task::{self, JoinHandle},
@@ -159,6 +160,47 @@ async fn a_listener_taking_over_a_bound_socket_keeps_its_port_and_yields_its_not
     assert_eq!(send(notification(&url, &[], NORMALIZED)).await.status(), StatusCode::NO_CONTENT);
     let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
     assert_eq!(delivered.notification().id().as_str(), "urn:ngsi-ld:Notification:1");
+}
+
+/// A listener on the loopback interface answering with a failure, then with 200 OK.
+fn failing_once() -> Listener {
+    Listener::bind(LOOPBACK)
+        .unwrap()
+        .replies([Reply::new(StatusCode::INTERNAL_SERVER_ERROR), Reply::new(StatusCode::OK)])
+}
+
+#[tokio::test]
+async fn replies_are_given_in_turn_to_the_notifications_read_and_each_notification_is_yielded() {
+    let (url, _serving, mut notifications) = serve_on(failing_once(), |listener| listener.entities(Lossless::Normalized));
+    let mut statuses = Vec::new();
+    for _ in 0..3 {
+        statuses.push(send(notification(&url, &[], NORMALIZED)).await.status());
+    }
+    assert_eq!(statuses, [StatusCode::INTERNAL_SERVER_ERROR, StatusCode::OK, StatusCode::OK]);
+    for _ in 0..3 {
+        let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+        assert_eq!(delivered.notification().id().as_str(), "urn:ngsi-ld:Notification:1");
+    }
+}
+
+#[tokio::test]
+async fn a_request_the_listener_cannot_read_takes_no_reply() {
+    let (url, _serving, _notifications) = serve_on(failing_once(), |listener| listener.entities(Lossless::Normalized));
+    assert_bad_request_data(&send(request(Method::POST, &url, &[(&CONTENT_TYPE, "text/plain")], NORMALIZED)).await);
+    assert_eq!(send(notification(&url, &[], NORMALIZED)).await.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
+async fn a_delayed_reply_comes_once_its_delay_has_passed_and_its_notification_is_yielded_before() {
+    const DELAY: Duration = Duration::from_secs(1);
+    let listener = Listener::bind(LOOPBACK).unwrap().replies([Reply::new(StatusCode::NO_CONTENT).delayed(DELAY)]);
+    let (url, _serving, mut notifications) = serve_on(listener, |listener| listener.entities(Lossless::Normalized));
+    let started = Instant::now();
+    let sending = tokio::spawn(send(notification(&url, &[], NORMALIZED)));
+    timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    assert!(!sending.is_finished());
+    assert_eq!(sending.await.unwrap().status(), StatusCode::NO_CONTENT);
+    assert!(started.elapsed() >= DELAY, "{:?}", started.elapsed());
 }
 
 #[tokio::test]

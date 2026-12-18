@@ -38,7 +38,7 @@
 //!
 //! # Listening
 //!
-//! [`Listener`], [`Serving`], [`Notifications`], [`Delivered`].
+//! [`Listener`], [`Reply`], [`Serving`], [`Notifications`], [`Delivered`].
 //!
 //! # Errors
 //!
@@ -49,6 +49,7 @@ pub use crate::receiver::{
     error::{ListenerError, ReceiveError},
     listener::Listener,
     notifications::Notifications,
+    reply::Reply,
     serving::Serving,
 };
 
@@ -57,4 +58,5 @@ mod delivered;
 mod error;
 mod listener;
 mod notifications;
+mod reply;
 mod serving;

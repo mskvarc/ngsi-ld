@@ -3,7 +3,7 @@
 use crate::{
     listener::Socket,
     model::{Entity, Lossless, Output, SimplifiedEntity},
-    receiver::{ListenerError, Notifications, ReceiveError, Serving, courier::Courier, notifications::queue},
+    receiver::{ListenerError, Notifications, ReceiveError, Reply, Serving, courier::Courier, notifications::queue, reply::Replies},
     registration::CSourceNotification,
     shareable::shareable,
     snapshot::SnapshotNotification,
@@ -28,7 +28,8 @@ use url::Url;
 /// The listener answers every path, over HTTP/1.1 and, to a client that starts with it, HTTP/2, as the HTTP binding of
 /// notifications says (clause 6.3.8):
 ///
-/// - a `POST` it reads is answered with 204 No Content once the notification is queued;
+/// - a `POST` it reads is answered once the notification is queued, with 204 No Content at once, or with the replies
+///   [`Listener::replies`] gives it;
 /// - a `POST` it cannot read, because it is not a notification request or its body is not a notification of the kind
 ///   it reads, is answered with 400 and a `BadRequestData` problem (Table 6.3.2-1), and its [`ReceiveError`] is
 ///   queued;
@@ -59,6 +60,8 @@ pub struct Listener {
     socket: Socket,
     /// The notification endpoint URI naming the address the socket is bound to.
     url: Url,
+    /// The replies to the notifications it reads, in turn.
+    replies: Replies,
 }
 
 impl Listener {
@@ -81,7 +84,11 @@ impl Listener {
             address: socket.local_addr(),
             source,
         })?;
-        Ok(Listener { socket, url })
+        Ok(Listener {
+            socket,
+            url,
+            replies: Replies::default(),
+        })
     }
 
     /// The address the listener is bound to, for a notification endpoint URI that names it by another host, such as
@@ -96,6 +103,15 @@ impl Listener {
     #[must_use]
     pub const fn url(&self) -> &Url {
         &self.url
+    }
+
+    /// Answers the notifications the listener reads with `replies` in turn, the last one repeating, instead of 204 No
+    /// Content at once. Every notification read is queued, whatever its reply, as soon as it is read; a request the
+    /// listener cannot read takes no reply.
+    #[must_use]
+    pub fn replies(mut self, replies: impl IntoIterator<Item = Reply>) -> Listener {
+        self.replies = Replies::new(replies);
+        self
     }
 
     /// Reads the notifications of a subscription to entities in the normalized or concise representation `form`, the
@@ -131,11 +147,12 @@ impl Listener {
         N: Send + 'static,
         F: Fn(&str) -> Result<N, ReceiveError> + Send + Sync + 'static,
     {
+        let Listener { socket, replies, .. } = self;
         let (sender, notifications) = queue();
-        let courier = Arc::new(Courier::new(sender, parse));
+        let courier = Arc::new(Courier::new(sender, parse, replies));
         let watched = Arc::clone(&courier);
         let serving = Serving::new(async move {
-            self.socket
+            socket
                 .serve(courier, async move { watched.closed().await })
                 .await
                 .map_err(ListenerError::Accept)

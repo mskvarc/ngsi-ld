@@ -35,7 +35,8 @@ use std::{
 ///
 /// # Panics
 ///
-/// Panics when it is polled outside a Tokio runtime with IO enabled.
+/// Panics when it is polled outside a Tokio runtime with IO enabled, and when it gives a
+/// [delayed](crate::receiver::Reply::delayed) reply on a runtime whose timer is disabled.
 #[derive(derive_more::Debug)]
 #[must_use = "a listener answers nothing until the future serving it is polled"]
 pub struct Serving(#[debug(skip)] Pin<Box<dyn Future<Output = Result<(), ListenerError>> + Send>>);

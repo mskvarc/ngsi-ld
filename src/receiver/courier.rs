@@ -5,26 +5,41 @@ use crate::{
     http::{NotificationDelivery, response::problem_response},
     listener::{Responder, empty_response},
     model::{ErrorType, ProblemDetails},
-    receiver::{Delivered, ReceiveError, notifications::Received},
+    receiver::{Delivered, ReceiveError, notifications::Received, reply::Replies},
 };
 use bytes::Bytes;
 use headers::{Allow, HeaderMapExt};
 use http::{Method, Request, Response, StatusCode};
-use std::{error::Error, iter};
-use tokio::sync::mpsc::Sender;
+use std::{
+    error::Error,
+    iter,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
+use tokio::{sync::mpsc::Sender, time};
 
-/// Reads the requests a listener receives as notifications of the kind `N`, with `parse`, and queues them.
+/// Reads the requests a listener receives as notifications of the kind `N`, with `parse`, queues them, and replies.
 pub(super) struct Courier<N, F> {
     /// The sending end of the queue the listener's notifications are taken from.
     sender: Sender<Received<N>>,
     /// Parses the body of a delivery as a notification of the kind `N`.
     parse: F,
+    /// The replies to the notifications read, in turn.
+    replies: Replies,
+    /// How many notifications were read.
+    read: AtomicUsize,
 }
 
 impl<N, F> Courier<N, F> {
-    /// A courier parsing each notification with `parse` and queuing it with `sender`.
-    pub(super) const fn new(sender: Sender<Received<N>>, parse: F) -> Courier<N, F> {
-        Courier { sender, parse }
+    /// A courier parsing each notification with `parse`, queuing it with `sender` and answering it with `replies` in
+    /// turn.
+    pub(super) const fn new(sender: Sender<Received<N>>, parse: F, replies: Replies) -> Courier<N, F> {
+        Courier {
+            sender,
+            parse,
+            replies,
+            read: AtomicUsize::new(0),
+        }
     }
 }
 
@@ -52,23 +67,29 @@ where
     N: Send + 'static,
     F: Fn(&str) -> Result<N, ReceiveError> + Send + Sync + 'static,
 {
-    /// Answers a notification request once what was read from it is queued: 204 when it was read, 400 with a
-    /// `BadRequestData` problem when it was not. A request that is not a `POST` carries no notification (clause 6.3.8)
-    /// and is answered with 405, without being queued.
+    /// Answers a notification request once what was read from it is queued: with the next of the replies when it was
+    /// read, once its delay has passed, and with 400 and a `BadRequestData` problem when it was not. A request that is
+    /// not a `POST` carries no notification (clause 6.3.8) and is answered with 405, without being queued.
     async fn answer(&self, request: Request<Bytes>) -> Response<Bytes> {
         if request.method() != Method::POST {
             return not_allowed();
         }
         let received = self.read(request);
-        let response = match &received {
-            Ok(_) => empty_response(StatusCode::NO_CONTENT),
-            Err(error) => bad_request(error),
+        let (response, delay) = match &received {
+            Ok(_) => {
+                let reply = self.replies.to(self.read.fetch_add(1, Ordering::Relaxed));
+                (empty_response(reply.status()), reply.delay())
+            }
+            Err(error) => (bad_request(error), Duration::ZERO),
         };
-        match self.sender.send(received).await {
-            Ok(()) => response,
+        if self.sender.send(received).await.is_err() {
             // Nobody takes the notifications any more, and the listener is about to stop.
-            Err(_) => empty_response(StatusCode::SERVICE_UNAVAILABLE),
+            return empty_response(StatusCode::SERVICE_UNAVAILABLE);
         }
+        if !delay.is_zero() {
+            time::sleep(delay).await;
+        }
+        response
     }
 }
 
