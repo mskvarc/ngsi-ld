@@ -10,7 +10,7 @@ use crate::{
         type_selection::SelectableTypeError,
     },
 };
-use langtag::InvalidLangTag;
+use endonym::tag;
 
 /// What a query-language parser expected where it found something else.
 ///
@@ -102,8 +102,8 @@ pub enum Expected {
 /// query.
 ///
 /// Every variant carries the byte offset in the input where the problem starts.
-// `langtag`'s error carries no `Clone` and `TemporalError` no equality, so neither can the error that chains them.
-#[derive(Debug, thiserror::Error)]
+// `TemporalError` carries no equality, so neither can the error that chains it.
+#[derive(Debug, Clone, thiserror::Error)]
 #[non_exhaustive]
 pub enum ParseError {
     /// The input does not follow the grammar.
@@ -179,9 +179,9 @@ pub enum ParseError {
     InvalidLanguageTag {
         /// The byte offset where the tag starts.
         position: usize,
-        /// The tag parser's error.
+        /// The first defect of the tag; its offset counts from the start of the tag.
         #[source]
-        source: InvalidLangTag<String>,
+        source: tag::ParseError,
     },
     /// A weight is not a quality value (IETF RFC 9110 section 12.4.2).
     #[error("invalid quality value at byte {position}")]

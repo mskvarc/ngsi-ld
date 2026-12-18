@@ -1,89 +1,28 @@
 //! Language maps: one text per natural language (NGSI-LD clause 4.6.5).
 
 use crate::model::{keyword::NONE, null::NGSI_LD_NULL};
+use endonym::tag::{LanguageTag, ParseError};
 use indexmap::IndexMap;
 use jstrict::{Object, Print, Value as Json, object::Entry};
-use langtag::LangTagBuf;
 use std::{
     borrow::Cow,
     fmt::{self, Display},
     str::FromStr,
 };
 
-/// Why text is not a BCP 47 language tag.
-///
-/// IETF RFC 5646 defines the tags.
-///
-/// The tag parser reports only that a tag is refused, so the reason is classified from the text: no text at all, a
-/// character no tag holds, or subtags in an order or of a length the grammar refuses.
-///
-/// ```
-/// use ngsi_ld::model::LanguageTagError;
-///
-/// assert_eq!(
-///     LanguageTagError::InvalidCharacter {
-///         found: ' ',
-///         position: 3
-///     }
-///     .to_string(),
-///     "the character ` ` at position 3 cannot appear in a language tag"
-/// );
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
-#[non_exhaustive]
-pub enum LanguageTagError {
-    /// The text is empty.
-    #[error("a language tag cannot be empty")]
-    Empty,
-    /// A character is neither an ASCII letter, an ASCII digit nor `-`.
-    #[error("the character `{found}` at position {position} cannot appear in a language tag")]
-    InvalidCharacter {
-        /// The character.
-        found: char,
-        /// Its position among the characters of the text, counting from 0.
-        position: usize,
-    },
-    /// The subtags do not follow the grammar of IETF RFC 5646.
-    #[error("the subtags do not form a language tag")]
-    Malformed,
-}
-
-impl LanguageTagError {
-    /// Why `text`, which the tag parser refused, is not a language tag.
-    fn classify(text: &str) -> Self {
-        if text.is_empty() {
-            return Self::Empty;
-        }
-        text.chars()
-            .enumerate()
-            .find(|&(_, character)| !character.is_ascii_alphanumeric() && character != '-')
-            .map_or(Self::Malformed, |(position, found)| Self::InvalidCharacter { found, position })
-    }
-}
-
-/// Parses a BCP 47 language tag.
-///
-/// # Errors
-///
-/// Returns [`LanguageTagError`] when `text` is not one.
-pub(crate) fn parse_language_tag(text: &str) -> Result<LangTagBuf, LanguageTagError> {
-    // The parser's error holds nothing but the text, which the classification reads instead.
-    text.parse::<LangTagBuf>().map_err(|_| LanguageTagError::classify(text))
-}
-
 /// A language tag as a caller gives it: parsed, or as text.
 ///
-/// It is either already a [`LangTagBuf`], or text the call parses as a BCP 47 tag (IETF RFC 5646) and refuses with
-/// [`LanguageTagError`] when it is not one. Both convert with `From`, so a setter taking `impl Into<LanguageTagInput>`
-/// accepts `&LangTagBuf` and `&str` alike.
+/// It is either already a [`LanguageTag`], or text the call parses as a BCP 47 tag (IETF RFC 5646) and refuses with
+/// a [`ParseError`] when it is not one. Both convert with `From`, so a setter taking `impl Into<LanguageTagInput>`
+/// accepts `&LanguageTag` and `&str` alike.
 ///
 /// The enum is exhaustive: a tag is given parsed or as text.
 ///
 /// ```
-/// use langtag::LangTagBuf;
+/// use endonym::tag::LanguageTag;
 /// use ngsi_ld::model::LanguageTagInput;
 ///
-/// let french: LangTagBuf = "fr".parse()?;
+/// let french: LanguageTag = "fr".parse()?;
 /// assert_eq!(
 ///     LanguageTagInput::from(&french),
 ///     LanguageTagInput::Tag(&french)
@@ -95,7 +34,7 @@ pub(crate) fn parse_language_tag(text: &str) -> Result<LangTagBuf, LanguageTagEr
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::From)]
 pub enum LanguageTagInput<'a> {
     /// A parsed tag.
-    Tag(&'a LangTagBuf),
+    Tag(&'a LanguageTag),
     /// Text, parsed when the call is made.
     Text(&'a str),
 }
@@ -105,11 +44,11 @@ impl<'a> LanguageTagInput<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`LanguageTagError`] when the text is not a language tag.
-    pub fn resolve(self) -> Result<Cow<'a, LangTagBuf>, LanguageTagError> {
+    /// Returns the [`ParseError`] naming the first defect of the text when it is not a language tag.
+    pub fn resolve(self) -> Result<Cow<'a, LanguageTag>, ParseError> {
         match self {
             LanguageTagInput::Tag(tag) => Ok(Cow::Borrowed(tag)),
-            LanguageTagInput::Text(text) => parse_language_tag(text).map(Cow::Owned),
+            LanguageTagInput::Text(text) => text.parse().map(Cow::Owned),
         }
     }
 }
@@ -126,7 +65,7 @@ pub enum LanguageMapError {
     InvalidTag {
         /// Why the key is not a tag.
         #[source]
-        source: LanguageTagError,
+        source: ParseError,
     },
     /// A language appears twice.
     #[error("the language `{key}` appears twice")]
@@ -153,7 +92,7 @@ pub enum LanguageKey {
     Default,
     /// A language tag (IETF RFC 5646).
     #[display("{_0}")]
-    Tag(LangTagBuf),
+    Tag(LanguageTag),
 }
 
 // No derive parses the `@none` keyword into the unit variant.
@@ -164,9 +103,7 @@ impl FromStr for LanguageKey {
         if value == NONE {
             Ok(Self::Default)
         } else {
-            parse_language_tag(value)
-                .map(Self::Tag)
-                .map_err(|source| LanguageMapError::InvalidTag { source })
+            value.parse().map(Self::Tag).map_err(|source| LanguageMapError::InvalidTag { source })
         }
     }
 }

@@ -2,9 +2,10 @@
 
 use crate::{
     http::operation::RepresentationToken,
-    model::{BuildError, LanguageTagError},
+    model::BuildError,
     query::{Problem, projection::EntityMember},
 };
+use endonym::tag::ParseError;
 
 /// Why the arguments of an operation make a request the specification refuses.
 ///
@@ -67,7 +68,7 @@ pub enum ArgumentError {
     LanguageTag {
         /// Why.
         #[source]
-        source: LanguageTagError,
+        source: ParseError,
     },
     /// A batch operation with no element, which clauses 5.6.7.4 to 5.6.10.4 and 5.6.20 answer with a
     /// `BadRequestData`.

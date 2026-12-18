@@ -4,8 +4,8 @@ use crate::{
     fixtures::{context, endpoint, endpoint_with, header_value, json, link_of, response, vehicle_id},
     links::context_link,
 };
+use endonym::tag::LanguageTag;
 use http::{Method, header};
-use langtag::LangTagBuf;
 use ngsi_ld::{
     http::{
         BatchOutcome,
@@ -67,7 +67,7 @@ fn a_simplified_merge_sends_type_observed_at_format_and_lang_in_that_order() {
     let fragment = fragment();
     let entity_type: TypeSelection = "Vehicle".parse().unwrap();
     let observed_at: DateTime = "2024-05-01T10:00:00Z".parse().unwrap();
-    let lang: LangTagBuf = "nl".parse().unwrap();
+    let lang: LanguageTag = "nl".parse().unwrap();
     let request = MergeSimplifiedEntity {
         entity_type: Some(&entity_type),
         observed_at: Some(&observed_at),

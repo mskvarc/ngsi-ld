@@ -1,6 +1,6 @@
-use crate::model::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagError, LanguageTagInput, LanguageText};
+use crate::model::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagInput, LanguageText};
+use endonym::tag::{LanguageTag, ParseErrorKind};
 use jstrict::Value as Json;
-use langtag::LangTagBuf;
 use pretty_assertions::assert_eq;
 use std::borrow::Cow;
 
@@ -27,9 +27,8 @@ fn a_language_map_accepts_the_default_key_and_arrays() {
 fn a_language_map_rejects_an_invalid_tag() {
     assert!(matches!(
         parse(r#"{"not a tag":"x"}"#),
-        Err(LanguageMapError::InvalidTag {
-            source: LanguageTagError::InvalidCharacter { found: ' ', position: 3 }
-        })
+        Err(LanguageMapError::InvalidTag { source })
+            if source.kind() == ParseErrorKind::InvalidCharacter(' ') && source.offset() == 3
     ));
 }
 
@@ -52,11 +51,11 @@ fn the_ngsi_ld_null_language_map_is_the_null_under_none() {
 
 #[test]
 fn a_language_tag_input_borrows_a_parsed_tag_and_parses_text() {
-    let french: LangTagBuf = "fr".parse().unwrap();
+    let french: LanguageTag = "fr".parse().unwrap();
     assert!(matches!(LanguageTagInput::from(&french).resolve(), Ok(Cow::Borrowed(tag)) if tag == &french));
     assert!(matches!(LanguageTagInput::from("fr").resolve(), Ok(Cow::Owned(tag)) if tag == french));
-    assert_eq!(
+    assert!(matches!(
         LanguageTagInput::from("not a tag").resolve(),
-        Err(LanguageTagError::InvalidCharacter { found: ' ', position: 3 })
-    );
+        Err(error) if error.kind() == ParseErrorKind::InvalidCharacter(' ') && error.offset() == 3
+    ));
 }

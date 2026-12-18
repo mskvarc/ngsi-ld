@@ -55,7 +55,7 @@ use crate::{
         q::{ValuePath, builders::PathBuilder},
     },
 };
-use langtag::LangTagBuf;
+use endonym::tag::LanguageTag;
 use std::{fmt, str::FromStr};
 
 pub mod builders;
@@ -236,7 +236,7 @@ pub struct EntityOrdering {
     /// The terms.
     order_by: OrderBy,
     /// The ICU collation (IETF RFC 6067), when not the broker's default `und-x-icu`.
-    collation: Option<LangTagBuf>,
+    collation: Option<LanguageTag>,
     /// The geometry distances are measured from.
     origin: Option<Shape>,
 }
@@ -248,7 +248,7 @@ impl EntityOrdering {
     }
 
     /// Returns the collation (`collation`), a BCP 47 tag with a `-u-` extension such as `de-u-co-phonebk`.
-    pub(crate) const fn collation(&self) -> Option<&LangTagBuf> {
+    pub(crate) const fn collation(&self) -> Option<&LanguageTag> {
         self.collation.as_ref()
     }
 

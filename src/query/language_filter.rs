@@ -31,19 +31,16 @@
 //!
 //! The builders of these types are in [`builders`].
 
-use crate::{
-    model::language::parse_language_tag,
-    query::{
-        Expected,
-        ParseError,
-        Problem,
-        Weighted,
-        build_error::Deferred,
-        grammar::{self, write_separated},
-        language_filter::builders::LanguageFilterBuilder,
-    },
+use crate::query::{
+    Expected,
+    ParseError,
+    Problem,
+    Weighted,
+    build_error::Deferred,
+    grammar::{self, write_separated},
+    language_filter::builders::LanguageFilterBuilder,
 };
-use langtag::LangTagBuf;
+use endonym::tag::LanguageTag;
 use std::{fmt, str::FromStr};
 
 pub mod builders;
@@ -63,7 +60,7 @@ const WILDCARD: &str = "*";
 pub(crate) enum LanguageRange {
     /// A language tag (IETF RFC 5646).
     #[display("{_0}")]
-    Tag(LangTagBuf),
+    Tag(LanguageTag),
     /// `*`: any language the broker supports (clause 4.15, example 3).
     #[display("*")]
     Any,
@@ -110,11 +107,7 @@ impl FromStr for LanguageFilter {
 
 /// Validates a language tag.
 fn parse_tag(tag: &str) -> Deferred<LanguageRange> {
-    Deferred::from_result(
-        parse_language_tag(tag)
-            .map(LanguageRange::Tag)
-            .map_err(|source| Problem::InvalidLanguageTag { source }),
-    )
+    Deferred::from_result(tag.parse().map(LanguageRange::Tag).map_err(|source| Problem::InvalidLanguageTag { source }))
 }
 
 /// Starts a filter with the language `tag`.

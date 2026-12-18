@@ -1,14 +1,12 @@
-use crate::{
-    model::LanguageTagError,
-    query::{
-        Expected,
-        ParseError,
-        Problem,
-        Quality,
-        QualityError,
-        language_filter::{self, LanguageFilter, LanguageRange},
-    },
+use crate::query::{
+    Expected,
+    ParseError,
+    Problem,
+    Quality,
+    QualityError,
+    language_filter::{self, LanguageFilter, LanguageRange},
 };
+use endonym::tag::ParseErrorKind;
 use pretty_assertions::assert_eq;
 
 /// The quality `thousandths` / 1000.
@@ -100,17 +98,11 @@ fn l_07_an_invalid_language_tag_is_rejected() {
         .weighted_language("en-", quality(500))
         .build()
         .unwrap_err();
-    assert_eq!(
-        error.problems(),
-        [
-            Problem::InvalidLanguageTag {
-                source: LanguageTagError::InvalidCharacter { found: ' ', position: 3 }
-            },
-            Problem::InvalidLanguageTag {
-                source: LanguageTagError::Malformed
-            }
-        ]
-    );
+    let [Problem::InvalidLanguageTag { source: first }, Problem::InvalidLanguageTag { source: second }] = error.problems() else {
+        panic!("expected two invalid language tags: {:?}", error.problems());
+    };
+    assert_eq!((first.kind(), first.offset()), (ParseErrorKind::InvalidCharacter(' '), 3));
+    assert_eq!((second.kind(), second.offset()), (ParseErrorKind::EmptySubtag, 3));
 }
 
 #[test]
@@ -139,17 +131,17 @@ fn l_08_empty_parts_are_rejected() {
 }
 
 #[test]
-fn l_07_an_empty_or_malformed_language_tag_is_classified() {
-    for (tag, error) in [
-        ("", LanguageTagError::Empty),
-        ("en-", LanguageTagError::Malformed),
-        ("not a tag", LanguageTagError::InvalidCharacter { found: ' ', position: 3 }),
+fn l_07_an_empty_or_malformed_language_tag_reports_its_first_defect() {
+    for (tag, defect) in [
+        ("", (ParseErrorKind::Empty, 0)),
+        ("en-", (ParseErrorKind::EmptySubtag, 3)),
+        ("not a tag", (ParseErrorKind::InvalidCharacter(' '), 3)),
     ] {
-        assert_eq!(
-            language_filter::language(tag).build().unwrap_err().problems(),
-            [Problem::InvalidLanguageTag { source: error }],
-            "{tag}"
-        );
+        let error = language_filter::language(tag).build().unwrap_err();
+        let [Problem::InvalidLanguageTag { source }] = error.problems() else {
+            panic!("expected one invalid language tag for {tag:?}: {:?}", error.problems());
+        };
+        assert_eq!((source.kind(), source.offset()), defect, "{tag}");
     }
 }
 
@@ -161,10 +153,9 @@ fn l_09_a_basic_language_range_that_is_no_language_tag_is_rejected() {
         "en-a-b".parse::<LanguageFilter>(),
         Err(ParseError::InvalidLanguageTag { position: 0, .. })
     ));
-    assert_eq!(
-        language_filter::language("en-a-b").build().unwrap_err().problems(),
-        [Problem::InvalidLanguageTag {
-            source: LanguageTagError::Malformed
-        }]
-    );
+    let error = language_filter::language("en-a-b").build().unwrap_err();
+    let [Problem::InvalidLanguageTag { source }] = error.problems() else {
+        panic!("expected one invalid language tag: {:?}", error.problems());
+    };
+    assert_eq!((source.kind(), source.offset()), (ParseErrorKind::EmptyExtension, 3));
 }

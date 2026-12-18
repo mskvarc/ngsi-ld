@@ -59,7 +59,8 @@ Adding a public item is a decision, not a side effect. An item is private or `pu
 | URL | `url::Url` |
 | IRI | `iri-rs` types |
 | URN | `urn_rs::Urn` |
-| Language tag | `langtag::LangTagBuf` |
+| Language tag | `endonym::tag::LanguageTag` |
+| Language range | `endonym::range::BasicRange` |
 | Media type | `mediatype::MediaType` |
 | Timestamp, date, time | the `model` temporal types, built on `jiff` |
 | Duration | `model::Duration`, built on `tempora` |

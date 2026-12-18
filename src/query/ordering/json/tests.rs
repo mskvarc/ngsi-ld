@@ -7,7 +7,7 @@ use crate::{
         ordering::{EntityOrdering, OrderingParamsError},
     },
 };
-use langtag::LangTagBuf;
+use endonym::tag::LanguageTag;
 use pretty_assertions::assert_eq;
 
 /// Reads the text of an `OrderingParams` object.
@@ -35,7 +35,7 @@ fn an_ordering_with_a_line_origin_round_trips() {
     assert_eq!(round_trip(text), text);
     let ordering = read(text).unwrap();
     assert_eq!(ordering.order_by().to_string(), "name,location;dist-asc");
-    assert_eq!(ordering.collation().map(LangTagBuf::as_str), Some("und-u-ks-identic"));
+    assert_eq!(ordering.collation().map(LanguageTag::as_str), Some("und-u-ks-identic"));
 }
 
 #[test]

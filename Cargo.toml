@@ -19,11 +19,12 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-bon = "3.10.3"
+bon = "3.11.0"
 bytes = { version = "1.12.2", optional = true }
 cefact-units = { version = "1.0.0", features = ["serde"] }
 chrono = { version = "0.4.46", default-features = false, features = ["std"], optional = true }
 derive_more = { version = "2.1.1", features = ["debug", "display", "from", "from_str", "as_ref", "into", "is_variant", "deref"] }
+endonym = { version = "0.1.0", features = ["macros"] }
 geo-types = { version = "0.7.21", optional = true }
 geojson = { version = "1.0.0", default-features = false, optional = true }
 hashbrown = { version = "0.17.2", default-features = false }
@@ -35,9 +36,8 @@ hyper-util = { version = "0.1.22", default-features = false, features = ["server
 indexmap = "2.15.0"
 iri-rs = { version = "4.1.1", features = ["static", "serde"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-jsonld = { version = "0.30.1", default-features = false, optional = true }
+jsonld = { version = "0.31.0", default-features = false, optional = true }
 jstrict = { version = "0.16.2", features = ["serde"] }
-langtag = { version = "1.1.0", features = ["serde"] }
 mediatype = "0.23.0"
 nutype = { version = "0.8.1", features = ["serde"] }
 percent-encoding = { version = "2.3.2", optional = true }

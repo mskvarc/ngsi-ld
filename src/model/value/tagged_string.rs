@@ -3,11 +3,10 @@
 
 use crate::model::{
     keyword::{DIRECTION, LANGUAGE, VALUE},
-    language::parse_language_tag,
     value::string_object::StringObject,
 };
+use endonym::tag::LanguageTag;
 use jstrict::{Object, Value as Json};
-use langtag::LangTagBuf;
 
 /// A string with a language, a base direction, or both.
 ///
@@ -41,7 +40,7 @@ pub struct TaggedString {
     /// The string (`@value`).
     text: String,
     /// The language (`@language`); `None` for a string with a base direction alone.
-    language: Option<LangTagBuf>,
+    language: Option<LanguageTag>,
     /// The base direction (`@direction`); `None` for a string with a language alone.
     direction: Option<BaseDirection>,
 }
@@ -49,7 +48,7 @@ pub struct TaggedString {
 impl TaggedString {
     /// The string `text` in `language`, with no base direction.
     #[must_use]
-    pub fn new(text: impl Into<String>, language: LangTagBuf) -> TaggedString {
+    pub fn new(text: impl Into<String>, language: LanguageTag) -> TaggedString {
         TaggedString {
             text: text.into(),
             language: Some(language),
@@ -93,7 +92,7 @@ impl TaggedString {
 
     /// Returns the language (`@language`), as written; `None` for a string with a base direction alone.
     #[must_use]
-    pub const fn language(&self) -> Option<&LangTagBuf> {
+    pub const fn language(&self) -> Option<&LanguageTag> {
         self.language.as_ref()
     }
 
@@ -110,7 +109,7 @@ impl TaggedString {
     /// 5.1.2, step 13.4.8). It is no language a tag can hold, so its object is read as written, as an ill-typed literal
     /// is (see [`Value::Typed`](crate::model::Value::Typed)).
     pub(crate) fn from_object(string: StringObject<'_>) -> Option<TaggedString> {
-        let language = string.language.map(parse_language_tag).transpose().ok()?;
+        let language = string.language.map(str::parse::<LanguageTag>).transpose().ok()?;
         (language.is_some() || string.direction.is_some()).then(|| TaggedString {
             text: string.text.to_owned(),
             language,

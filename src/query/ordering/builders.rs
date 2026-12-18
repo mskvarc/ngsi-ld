@@ -4,7 +4,7 @@
 //! [`EntityOrderingBuilder`].
 
 use crate::{
-    model::{BuildError, geometry::Shape, language::parse_language_tag},
+    model::{BuildError, geometry::Shape},
     query::{
         Problem,
         build_error::Deferred,
@@ -12,7 +12,7 @@ use crate::{
         q::builders::PathBuilder,
     },
 };
-use langtag::LangTagBuf;
+use endonym::tag::LanguageTag;
 
 /// Validates an ordering key: a value path, never a path through a linked entity.
 fn ordering_key(path: impl Into<PathBuilder>) -> Deferred<OrderingKey> {
@@ -46,7 +46,7 @@ pub struct EntityOrderingBuilder {
     /// The terms so far.
     terms: Deferred<Vec<OrderingTerm>>,
     /// The collation, when one is given.
-    collation: Deferred<Option<LangTagBuf>>,
+    collation: Deferred<Option<LanguageTag>>,
     /// The origin, when one is given.
     origin: Option<Shape>,
 }
@@ -96,8 +96,7 @@ impl EntityOrderingBuilder {
     #[must_use]
     pub fn collation(self, tag: impl AsRef<str>) -> Self {
         let tag = tag.as_ref();
-        // `langtag`'s error only repeats the input, which the problem already holds.
-        let collation = Deferred::from_result(parse_language_tag(tag).map(Some).map_err(|source| Problem::InvalidCollation { source }));
+        let collation = Deferred::from_result(tag.parse().map(Some).map_err(|source| Problem::InvalidCollation { source }));
         Self { collation, ..self }
     }
 

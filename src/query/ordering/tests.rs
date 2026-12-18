@@ -1,8 +1,5 @@
 use crate::{
-    model::{
-        LanguageTagError,
-        geometry::{LineString, Position, Shape},
-    },
+    model::geometry::{LineString, Position, Shape},
     query::{
         Expected,
         ParseError,
@@ -12,6 +9,7 @@ use crate::{
         q,
     },
 };
+use endonym::tag::ParseErrorKind;
 use pretty_assertions::assert_eq;
 
 /// Parses `text`, checks it prints back unchanged, and returns the ordering terms.
@@ -173,10 +171,8 @@ fn or_14_parse_errors_name_what_was_expected() {
 #[test]
 fn or_13_a_collation_that_is_no_language_tag_is_refused_as_a_collation() {
     let error = ordering::by("speed").collation("de u").build().unwrap_err();
-    assert_eq!(
-        error.problems(),
-        [Problem::InvalidCollation {
-            source: LanguageTagError::InvalidCharacter { found: ' ', position: 2 }
-        }]
-    );
+    let [Problem::InvalidCollation { source }] = error.problems() else {
+        panic!("expected one invalid collation: {:?}", error.problems());
+    };
+    assert_eq!((source.kind(), source.offset()), (ParseErrorKind::InvalidCharacter(' '), 2));
 }

@@ -13,6 +13,7 @@ use crate::{
     fixtures::{attribute, attribute_name, context, entity, entity_text, notification, representation, response},
     query_vehicles,
 };
+use endonym::tag::LanguageTag;
 use indexmap::IndexMap;
 use iri_rs::iri;
 use ngsi_ld::{
@@ -72,7 +73,7 @@ pub(crate) fn simplified_text(entity: &SimplifiedEntity) -> String {
 }
 
 /// The language tag `text`.
-fn tag(text: &str) -> langtag::LangTagBuf {
+fn tag(text: &str) -> LanguageTag {
     text.parse().unwrap()
 }
 

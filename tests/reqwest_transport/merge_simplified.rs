@@ -1,9 +1,9 @@
 //! Merge Entity with a fragment in simplified representation, over the client (clause 6.5.3.4).
 
 use crate::fixtures::client;
+use endonym::tag::LanguageTag;
 use http::header;
 use iri_rs::iri;
-use langtag::LangTagBuf;
 use ngsi_ld::{
     client::ClientError,
     http::{BatchOutcome, RequestError, operation::ArgumentError},
@@ -59,7 +59,7 @@ async fn merge_simplified_takes_a_language_tag_parsed_beforehand() {
         .mount(&server)
         .await;
     let fragment = SimplifiedFragment::builder().value("street", "Grote Markt").build().unwrap();
-    let flemish: LangTagBuf = "nl-BE".parse().unwrap();
+    let flemish: LanguageTag = "nl-BE".parse().unwrap();
     let outcome = client(&server.uri())
         .entities()
         .merge_simplified(&vehicle_id(), &fragment)

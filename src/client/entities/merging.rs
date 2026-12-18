@@ -53,8 +53,8 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
     /// Merge Entity (clause 6.5.3.4) with a fragment in simplified representation (`format=simplified`): every
     /// attribute keeps the kind the entity gives it (clause 5.6.17.4). `lang` is the language of the strings the
     /// fragment holds: a string merged into a `LanguageProperty` replaces the text of that language only. It is
-    /// given either as text, such as `"fr"`, which the call parses, or as a [`LangTagBuf`](langtag::LangTagBuf)
-    /// already parsed.
+    /// given either as text, such as `"fr"`, which the call parses, or as a
+    /// [`LanguageTag`](endonym::tag::LanguageTag) already parsed.
     ///
     /// ```
     /// # use bytes::Bytes;
@@ -70,8 +70,8 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
     /// #         Ok(response)
     /// #     }
     /// # }
+    /// use endonym::tag::LanguageTag;
     /// use iri_rs::iri;
-    /// use langtag::LangTagBuf;
     /// use ngsi_ld::{
     ///     client::Client,
     ///     http::BatchOutcome,
@@ -100,7 +100,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
     /// assert_eq!(outcome, BatchOutcome::Done);
     ///
     /// // Or as a language tag parsed beforehand.
-    /// let french: LangTagBuf = "fr".parse()?;
+    /// let french: LanguageTag = "fr".parse()?;
     /// let outcome = client
     ///     .entities()
     ///     .merge_simplified(&id, &fragment)

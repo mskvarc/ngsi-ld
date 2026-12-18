@@ -2,7 +2,7 @@
 //! query builder could not produce a tree.
 
 use crate::{
-    model::{BuildError, LanguageTagError, NameError, Number, ScopeError, Term},
+    model::{BuildError, NameError, Number, ScopeError, Term},
     query::{
         geoquery::DistanceError,
         projection::EntityMember,
@@ -10,6 +10,7 @@ use crate::{
         type_selection::SelectableTypeError,
     },
 };
+use endonym::tag::ParseError;
 
 /// One invalid input given to a query-language builder.
 ///
@@ -106,7 +107,7 @@ pub enum Problem {
     InvalidLanguageTag {
         /// Why it is invalid.
         #[source]
-        source: LanguageTagError,
+        source: ParseError,
     },
     /// An entity ordering was given a path through a linked entity, which the ordering language of clause
     /// 4.23.3 cannot express.
@@ -158,7 +159,7 @@ pub enum Problem {
     InvalidCollation {
         /// Why it is invalid.
         #[source]
-        source: LanguageTagError,
+        source: ParseError,
     },
 }
 

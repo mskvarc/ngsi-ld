@@ -1,11 +1,11 @@
 use crate::model::{BaseDirection, TaggedString, Value, value::string_object::StringObject};
+use endonym::tag::LanguageTag;
 use indexmap::IndexMap;
 use jstrict::Value as Json;
-use langtag::LangTagBuf;
 use pretty_assertions::assert_eq;
 use std::collections::HashSet;
 
-fn tag(text: &str) -> LangTagBuf {
+fn tag(text: &str) -> LanguageTag {
     text.parse().unwrap()
 }
 
@@ -77,7 +77,7 @@ fn a_value_object_whose_language_is_no_well_formed_tag_is_no_tagged_string() {
 #[test]
 fn the_language_keeps_its_spelling_and_compares_case_insensitively() {
     let upper = TaggedString::new("x", tag("EN-us"));
-    assert_eq!(upper.language().map(LangTagBuf::as_str), Some("EN-us"));
+    assert_eq!(upper.language().map(LanguageTag::as_str), Some("EN-us"));
     assert_eq!(Value::from(upper.clone()).to_string(), r#"{"@value":"x","@language":"EN-us"}"#);
     let lower = TaggedString::new("x", tag("en-US"));
     assert_eq!(upper, lower);

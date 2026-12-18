@@ -23,8 +23,8 @@ yanked = "deny"
 # An unmaintained crate is reported wherever it sits in the graph, a transitive one too. cargo-deny 0.22 narrowed the
 # default to direct dependencies of the workspace.
 unmaintained = "all"
-# proc-macro-error is a build-time proc-macro reached only through langtag 1.1.0, by its str-newtype-derive and
-# static-automata-macros proc-macros; no released langtag avoids it. Unmaintained, not vulnerable.
+# proc-macro-error is a build-time dependency of the static-regular-grammar proc-macro, which xsd-rs 0.11.0, the newest
+# release, uses; the optional `linked-data` feature reaches xsd-rs through jsonld. Unmaintained, not vulnerable.
 # chrono is unmaintained, not vulnerable. The temporal types are built on jiff; chrono stays supported through the
 # optional `chrono` feature, off by default, because so many crates use it. The optional `linked-data` feature also
 # reaches it through jsonld's xsd-rs.
@@ -37,7 +37,7 @@ unmaintained = "all"
 # must stay at 0.103.16 or later, the first release fixing all five. Remove these five once rumqttc requires
 # rustls-webpki 0.103.
 ignore = [
-    { id = "RUSTSEC-2024-0370", reason = "build-time only, via langtag's proc-macros; no maintained langtag release avoids it" },
+    { id = "RUSTSEC-2024-0370", reason = "build-time only, via the static-regular-grammar proc-macro of xsd-rs under jsonld; no xsd-rs release avoids it" },
     { id = "RUSTSEC-2026-0543", reason = "jiff is the default; chrono stays an optional interoperability feature, off by default, because it is so widely used" },
     { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile unmaintained, called by rumqttc only to read a caller's TlsConfiguration::Simple; no rumqttc release avoids it" },
     { id = "RUSTSEC-2026-0049", reason = "rustls-webpki 0.102 CRL distribution-point matching, unreachable: rumqttc links 0.102 only for an error type" },

@@ -32,9 +32,9 @@
 //!
 //! # Content negotiation
 //!
-//! [`Accept`], [`AcceptEncoding`], [`AcceptLanguage`], [`BasicLanguageRange`], [`BasicLanguageRangeError`],
-//! [`ContentType`], [`MediaRange`], [`MediaRangeError`], [`ContentCoding`], [`ContentCodingError`], [`CodingRange`],
-//! [`Prefer`], [`PreferError`], [`GeoJsonBody`], [`PreferenceApplied`].
+//! [`Accept`], [`AcceptEncoding`], [`AcceptLanguage`], [`ContentType`], [`MediaRange`], [`MediaRangeError`],
+//! [`ContentCoding`], [`ContentCodingError`], [`CodingRange`], [`Prefer`], [`PreferError`], [`GeoJsonBody`],
+//! [`PreferenceApplied`].
 //!
 //! # NGSI-LD fields
 //!
@@ -69,10 +69,7 @@
 pub use crate::http::headers::{
     accept::Accept,
     accept_encoding::AcceptEncoding,
-    accept_language::{
-        AcceptLanguage,
-        language_range::{BasicLanguageRange, BasicLanguageRangeError},
-    },
+    accept_language::AcceptLanguage,
     alt_svc::{
         AltSvc,
         alternative::{AltAuthority, AltAuthorityError, Alternative, AlternativeError, Persistence},

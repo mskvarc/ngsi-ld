@@ -24,8 +24,8 @@ use crate::{
     seal::Seal,
 };
 use bytes::Bytes;
+use endonym::tag::LanguageTag;
 use http::{Method, Request, Response};
-use langtag::LangTagBuf;
 
 /// Merges a fragment into an entity.
 ///
@@ -144,7 +144,7 @@ pub struct MergeSimplifiedEntity<'a> {
     pub observed_at: Option<&'a DateTime>,
     /// `lang`: the language of the strings the fragment holds. A string merged into a `LanguageProperty` replaces
     /// the text of this language only, keeping the rest of the language map (clause 5.6.17.4).
-    pub lang: Option<&'a LangTagBuf>,
+    pub lang: Option<&'a LanguageTag>,
 }
 
 impl Sealed for MergeSimplifiedEntity<'_> {}

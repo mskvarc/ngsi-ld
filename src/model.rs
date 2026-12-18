@@ -58,9 +58,9 @@
 //! [`Value`], [`ValueError`], [`Number`], [`NumberError`], [`NotFinite`], [`PositiveNumber`], [`NotPositive`],
 //! [`TypedValue`], [`TypedValueError`], [`Datatype`], [`CoreDatatype`], [`TaggedString`], [`BaseDirection`],
 //! [`ValuePatch`], [`ValueChange`],
-//! [`LanguageMap`], [`LanguageKey`], [`LanguageText`], [`LanguageTagInput`], [`LanguageTagError`],
-//! [`LanguageMapError`], [`DateTime`], [`Date`], [`Time`], [`TemporalError`], [`TemporalToken`], [`Duration`],
-//! [`DurationError`], [`KeyValuePair`], [`OneOrMany`], [`OneOrManyDraft`], [`EmptyList`], [`RawJson`], [`InvalidJson`].
+//! [`LanguageMap`], [`LanguageKey`], [`LanguageText`], [`LanguageTagInput`], [`LanguageMapError`],
+//! [`DateTime`], [`Date`], [`Time`], [`TemporalError`], [`TemporalToken`], [`Duration`], [`DurationError`],
+//! [`KeyValuePair`], [`OneOrMany`], [`OneOrManyDraft`], [`EmptyList`], [`RawJson`], [`InvalidJson`].
 //!
 //! # Names and identifiers
 //!
@@ -150,7 +150,7 @@ pub use crate::model::{
     fragment::{EntityFragment, PendingChanges, ScopeChange},
     identifier::{DatasetId, EntityId, InstanceId},
     key_value_pair::KeyValuePair,
-    language::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagError, LanguageTagInput, LanguageText},
+    language::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagInput, LanguageText},
     media_type::{APPLICATION_GEO_JSON, APPLICATION_JSON, APPLICATION_LD_JSON, NgsiLdMediaType, NgsiLdMediaTypeError},
     member_change::MemberChange,
     member_problem::MemberProblem,
