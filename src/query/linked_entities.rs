@@ -28,12 +28,3 @@ pub enum Join {
     #[strum(serialize = "@none")]
     None,
 }
-
-impl Join {
-    /// Whether the join returns linked entities, which is what gives a `joinLevel` meaning (Tables 6.4.3.2-1,
-    /// 6.5.3.1-1 and 5.2.14.1-1).
-    #[must_use]
-    pub const fn links(self) -> bool {
-        matches!(self, Self::Flat | Self::Inline)
-    }
-}
