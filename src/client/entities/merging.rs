@@ -3,12 +3,18 @@
 //! broker merges into the attributes the entity already has (clause 5.6.17.4).
 
 use crate::{
-    client::{Answering, ClientError, Entities, Transport, arguments::built},
+    client::{
+        Answering,
+        ClientError,
+        Entities,
+        Transport,
+        arguments::{built, language_tag},
+    },
     http::{
         BatchOutcome,
-        operation::{ArgumentError, MergeEntity, MergeSimplifiedEntity},
+        operation::{MergeEntity, MergeSimplifiedEntity},
     },
-    model::{Completeness, DateTime, EntityFragment, EntityId, LanguageTagInput, Lossless, SimplifiedFragment, Tenant},
+    model::{Completeness, DateTime, EntityFragment, EntityId, LanguageTagDraft, Lossless, SimplifiedFragment, Tenant},
     query::{
         Locality,
         type_selection::{TypeSelection, builders::TypeSelectionBuilder},
@@ -104,7 +110,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
     /// let outcome = client
     ///     .entities()
     ///     .merge_simplified(&id, &fragment)
-    ///     .lang(&french)
+    ///     .lang(french)
     ///     .send()
     ///     .await?;
     /// assert_eq!(outcome, BatchOutcome::Done);
@@ -123,15 +129,12 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
         #[builder(start_fn)] fragment: &SimplifiedFragment,
         #[builder(into)] entity_type: Option<TypeSelectionBuilder>,
         observed_at: Option<&DateTime>,
-        #[builder(into)] lang: Option<LanguageTagInput<'_>>,
+        #[builder(into)] lang: Option<LanguageTagDraft>,
         #[builder(default)] locality: Locality,
         tenant: Option<&Tenant>,
     ) -> Result<M::Answer<BatchOutcome>, ClientError<T::Error>> {
         let entity_type: Option<TypeSelection> = built(entity_type)?;
-        let lang = lang
-            .map(LanguageTagInput::resolve)
-            .transpose()
-            .map_err(|source| ClientError::Request(ArgumentError::LanguageTag { source }.into()))?;
+        let lang = language_tag(lang)?;
         self.route
             .send_with_locality(
                 locality,
@@ -140,7 +143,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
                     .fragment(fragment)
                     .maybe_entity_type(entity_type.as_ref())
                     .maybe_observed_at(observed_at)
-                    .maybe_lang(lang.as_deref())
+                    .maybe_lang(lang.as_ref())
                     .build(),
                 tenant,
             )

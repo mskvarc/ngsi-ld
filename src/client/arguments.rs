@@ -6,6 +6,7 @@ use crate::{
     http::{QueryParameter, operation::ArgumentError},
     model::{
         BuildError,
+        LanguageTagDraft,
         NameError,
         draft::{Draft, resolve_drafts},
     },
@@ -23,6 +24,7 @@ use crate::{
     },
     seal::Seal,
 };
+use endonym::tag::LanguageTag;
 use std::num::NonZeroU32;
 
 /// Builds a query-language argument, reporting its problems as a refused request.
@@ -51,6 +53,14 @@ pub(super) fn names<D: Draft<Error = NameError>, E>(parameter: QueryParameter, d
                 .map_err(|source| ClientError::Request(ArgumentError::InvalidAttributeName { parameter, index, source }.into()))
         })
         .collect()
+}
+
+/// Resolves the language tag given, reporting text that is not one as a refused request.
+pub(super) fn language_tag<E>(draft: Option<LanguageTagDraft>) -> Result<Option<LanguageTag>, ClientError<E>> {
+    draft
+        .map(|draft| draft.into_result(Seal::new()))
+        .transpose()
+        .map_err(|source| ClientError::Request(ArgumentError::LanguageTag { source }.into()))
 }
 
 /// `joinLevel` as the client takes it: a level of 0 is refused, since it is a positive integer.

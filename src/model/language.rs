@@ -5,53 +5,27 @@ use endonym::tag::{LanguageTag, ParseError};
 use indexmap::IndexMap;
 use jstrict::{Object, Print, Value as Json, object::Entry};
 use std::{
-    borrow::Cow,
     fmt::{self, Display},
     str::FromStr,
 };
 
-/// A language tag as a caller gives it: parsed, or as text.
-///
-/// It is either already a [`LanguageTag`], or text the call parses as a BCP 47 tag (IETF RFC 5646) and refuses with
-/// a [`ParseError`] when it is not one. Both convert with `From`, so a setter taking `impl Into<LanguageTagInput>`
-/// accepts `&LanguageTag` and `&str` alike.
-///
-/// The enum is exhaustive: a tag is given parsed or as text.
-///
-/// ```
-/// use endonym::tag::LanguageTag;
-/// use ngsi_ld::model::LanguageTagInput;
-///
-/// let french: LanguageTag = "fr".parse()?;
-/// assert_eq!(
-///     LanguageTagInput::from(&french),
-///     LanguageTagInput::Tag(&french)
-/// );
-/// assert_eq!(LanguageTagInput::from("fr"), LanguageTagInput::Text("fr"));
-/// assert_eq!(*LanguageTagInput::from("fr").resolve()?, french);
-/// # Ok::<(), anyhow::Error>(())
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::From)]
-pub enum LanguageTagInput<'a> {
-    /// A parsed tag.
-    Tag(&'a LanguageTag),
-    /// Text, parsed when the call is made.
-    Text(&'a str),
-}
-
-impl<'a> LanguageTagInput<'a> {
-    /// The tag: borrowed when given parsed, parsed from the text otherwise.
+draft!(
+    /// A language tag given to a builder.
     ///
-    /// # Errors
+    /// It is a [`LanguageTag`], or text parsed as a BCP 47 tag (IETF RFC 5646) when the call is made, which refuses
+    /// it with a [`ParseError`] when it is not one.
     ///
-    /// Returns the [`ParseError`] naming the first defect of the text when it is not a language tag.
-    pub fn resolve(self) -> Result<Cow<'a, LanguageTag>, ParseError> {
-        match self {
-            LanguageTagInput::Tag(tag) => Ok(Cow::Borrowed(tag)),
-            LanguageTagInput::Text(text) => text.parse().map(Cow::Owned),
-        }
-    }
-}
+    /// ```
+    /// use endonym::tag::LanguageTag;
+    /// use ngsi_ld::model::LanguageTagDraft;
+    ///
+    /// let french: LanguageTag = "fr".parse()?;
+    /// let tags: [LanguageTagDraft; 2] = [french.into(), "nl-BE".into()];
+    /// # let _ = tags;
+    /// # Ok::<(), anyhow::Error>(())
+    /// ```
+    LanguageTagDraft(LanguageTag, ParseError)
+);
 
 /// Why data is not a valid language map.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]

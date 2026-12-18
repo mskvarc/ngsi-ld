@@ -1,8 +1,10 @@
-use crate::model::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagInput, LanguageText};
+use crate::{
+    model::{LanguageKey, LanguageMap, LanguageMapError, LanguageTagDraft, LanguageText, draft::Draft},
+    seal::Seal,
+};
 use endonym::tag::{LanguageTag, ParseErrorKind};
 use jstrict::Value as Json;
 use pretty_assertions::assert_eq;
-use std::borrow::Cow;
 
 fn parse(json: &str) -> Result<LanguageMap, LanguageMapError> {
     LanguageMap::from_json(json.parse::<Json>().unwrap())
@@ -50,12 +52,12 @@ fn the_ngsi_ld_null_language_map_is_the_null_under_none() {
 }
 
 #[test]
-fn a_language_tag_input_borrows_a_parsed_tag_and_parses_text() {
+fn a_language_tag_draft_holds_a_parsed_tag_or_the_reason_text_is_not_one() {
     let french: LanguageTag = "fr".parse().unwrap();
-    assert!(matches!(LanguageTagInput::from(&french).resolve(), Ok(Cow::Borrowed(tag)) if tag == &french));
-    assert!(matches!(LanguageTagInput::from("fr").resolve(), Ok(Cow::Owned(tag)) if tag == french));
+    assert!(matches!(LanguageTagDraft::from(french.clone()).into_result(Seal::new()), Ok(tag) if tag == french));
+    assert!(matches!(LanguageTagDraft::from("fr").into_result(Seal::new()), Ok(tag) if tag == french));
     assert!(matches!(
-        LanguageTagInput::from("not a tag").resolve(),
+        LanguageTagDraft::from("not a tag").into_result(Seal::new()),
         Err(error) if error.kind() == ParseErrorKind::InvalidCharacter(' ') && error.offset() == 3
     ));
 }

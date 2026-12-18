@@ -63,7 +63,7 @@ async fn merge_simplified_takes_a_language_tag_parsed_beforehand() {
     let outcome = client(&server.uri())
         .entities()
         .merge_simplified(&vehicle_id(), &fragment)
-        .lang(&flemish)
+        .lang(flemish)
         .send()
         .await
         .unwrap();
