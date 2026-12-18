@@ -24,6 +24,7 @@ use ngsi_ld::{
 use pretty_assertions::assert_eq;
 use std::{
     net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener},
+    num::NonZeroUsize,
     time::{Duration, Instant},
 };
 use tokio::{
@@ -317,8 +318,22 @@ async fn serving_completes_once_the_notifications_are_dropped() {
     timeout(PATIENCE, serving).await.unwrap().unwrap().unwrap();
 }
 
-/// How many notifications wait to be taken before the listener holds back its answer to the next one.
+/// How many notifications wait to be taken before the listener given that capacity holds back its answer to the next
+/// one.
 const WAITING: usize = 16;
+
+#[tokio::test]
+async fn a_listener_without_a_capacity_answers_every_notification_at_once_while_none_is_taken() {
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
+    let client = reqwest::Client::new();
+    for _ in 0..4 * WAITING {
+        let sent = client.post(url.as_str()).header(CONTENT_TYPE, "application/json").body(NORMALIZED).send();
+        assert_eq!(timeout(PATIENCE, sent).await.unwrap().unwrap().status(), StatusCode::NO_CONTENT);
+    }
+    for _ in 0..4 * WAITING {
+        timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    }
+}
 
 /// The notifications of a subscription to entities in the normalized representation.
 type EntityNotifications = Notifications<Notification<Vec<Entity<Output>>>>;
@@ -326,10 +341,11 @@ type EntityNotifications = Notifications<Notification<Vec<Entity<Output>>>>;
 /// The task sending a notification over HTTP/2.
 type Sending = JoinHandle<reqwest::Result<reqwest::Response>>;
 
-/// Fills the queue of a listener over HTTP/2 and holds back one more notification: the serving task, the
-/// notifications, and the task sending the notification held back.
+/// Fills the queue of a listener of capacity [`WAITING`] over HTTP/2 and holds back one more notification: the serving
+/// task, the notifications, and the task sending the notification held back.
 async fn hold_back_a_notification() -> (JoinHandle<Result<(), ListenerError>>, EntityNotifications, Sending) {
-    let (url, serving, notifications) = listen(|listener| listener.entities(Lossless::Normalized));
+    let listener = Listener::bind(LOOPBACK).unwrap().capacity(NonZeroUsize::new(WAITING).unwrap());
+    let (url, serving, notifications) = serve_on(listener, |listener| listener.entities(Lossless::Normalized));
     let client = reqwest::Client::builder().http2_prior_knowledge().build().unwrap();
     let post = || client.post(url.as_str()).header(CONTENT_TYPE, "application/json").body(NORMALIZED).send();
     for _ in 0..WAITING {

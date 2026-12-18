@@ -11,6 +11,7 @@ use crate::{
 };
 use std::{
     net::{SocketAddr, TcpListener},
+    num::NonZeroUsize,
     sync::Arc,
 };
 use url::Url;
@@ -40,8 +41,8 @@ type ProjectedNotification = Notification<Vec<Entity<Output, Projected>>>;
 /// The listener answers every path, over HTTP/1.1 and, to a client that starts with it, HTTP/2, as the HTTP binding of
 /// notifications says (clause 6.3.8):
 ///
-/// - a `POST` it reads is answered once the notification is queued, with 204 No Content at once, or with the replies
-///   [`Listener::replies`] gives it;
+/// - a `POST` it reads is answered once the notification is queued, which waits for room only under a
+///   [`capacity`](Listener::capacity), with 204 No Content at once, or with the replies [`Listener::replies`] gives it;
 /// - a `POST` it cannot read, because it is not a notification request or its body is not a notification of the kind
 ///   it reads, is answered with 400 and a `BadRequestData` problem (Table 6.3.2-1), and its [`ReceiveError`] is
 ///   queued;
@@ -74,6 +75,8 @@ pub struct Listener {
     url: Url,
     /// The replies to the notifications it reads, in turn.
     replies: Replies,
+    /// How many notifications wait to be taken before it holds back its answers; none holds them back.
+    capacity: Option<NonZeroUsize>,
 }
 
 impl Listener {
@@ -100,6 +103,7 @@ impl Listener {
             socket,
             url,
             replies: Replies::default(),
+            capacity: None,
         })
     }
 
@@ -123,6 +127,15 @@ impl Listener {
     #[must_use]
     pub fn replies(mut self, replies: impl IntoIterator<Item = Reply>) -> Listener {
         self.replies = Replies::new(replies);
+        self
+    }
+
+    /// Holds back the answer to a notification once `capacity` notifications wait to be taken, until one is taken, so a
+    /// broker that waits for each answer slows down to the pace of the receiver. Without a capacity every notification
+    /// waits in memory until it is taken, and is answered at once.
+    #[must_use]
+    pub const fn capacity(mut self, capacity: NonZeroUsize) -> Listener {
+        self.capacity = Some(capacity);
         self
     }
 
@@ -187,8 +200,8 @@ impl Listener {
         N: Send + 'static,
         F: Fn(&str) -> Result<N, ReceiveError> + Send + Sync + 'static,
     {
-        let Listener { socket, replies, .. } = self;
-        let (sender, notifications) = queue();
+        let Listener { socket, replies, capacity, .. } = self;
+        let (sender, notifications) = queue(capacity);
         let courier = Arc::new(Courier::new(sender, parse, replies));
         let watched = Arc::clone(&courier);
         let serving = Serving::new(async move {
