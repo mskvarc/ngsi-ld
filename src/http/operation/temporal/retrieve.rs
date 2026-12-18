@@ -71,23 +71,21 @@ use http::{Method, Request, Response};
 ///         },
 ///     },
 ///     model::EntityId,
-///     query::temporal_query::TemporalProperty,
+///     query::temporal_query::{self, TemporalProperty},
 /// };
-/// use std::num::NonZeroU64;
 /// use url::Url;
 ///
 /// let endpoint = Endpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
+/// let range = temporal_query::default_range()
+///     .time_property(TemporalProperty::ModifiedAt)
+///     .last_n(10)
+///     .build()?;
 /// let last_ten = RetrieveTemporalEvolution::builder()
 ///     .id(&id)
-///     .selection(TemporalSelection::Unbounded {
-///         time_property: Some(TemporalProperty::ModifiedAt),
-///         last_n: NonZeroU64::new(10),
-///         aggregation_methods: None,
-///         aggregation_period: None,
-///     })
+///     .selection(TemporalSelection::Default(&range))
 ///     .format(NormalizedTemporal)
 ///     .build();
 /// let request = last_ten.to_request(&endpoint)?;

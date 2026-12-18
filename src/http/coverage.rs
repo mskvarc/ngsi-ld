@@ -110,8 +110,8 @@ impl Coverage {
         let boundary = *self.content_range()?.end();
         let rest = match selection {
             TemporalSelection::Query(query) => following_bounded(query, boundary)?,
-            TemporalSelection::Unbounded { last_n: Some(_), .. } => TemporalQuery::before(boundary),
-            TemporalSelection::Unbounded { last_n: None, .. } => TemporalQuery::after(boundary),
+            TemporalSelection::Default(range) if range.last_n().is_some() => TemporalQuery::before(boundary),
+            TemporalSelection::Default(_) => TemporalQuery::after(boundary),
         };
         Some(with_options(
             rest,

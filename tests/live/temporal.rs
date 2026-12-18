@@ -62,7 +62,7 @@ async fn stored(client: &Client<ReqwestTransport>, id: &EntityId) -> TemporalEnt
     client
         .temporal()
         .retrieve(id)
-        .temporal_q(whole_day())
+        .selection(whole_day())
         .send()
         .await
         .map(Retrieved::into_body)
@@ -91,7 +91,7 @@ async fn create_or_update_creates_an_evolution_then_adds_to_it() {
     let id = entity_id("temporalUpsert");
     let created = client.temporal().create_or_update(&recorded(&id, "Vehicle", &[3, 5, 7])).send().await;
     let updated = client.temporal().create_or_update(&recorded(&id, "Vehicle", &[9])).send().await;
-    let entity = client.temporal().retrieve(&id).temporal_q(whole_day()).send().await;
+    let entity = client.temporal().retrieve(&id).selection(whole_day()).send().await;
     forget(&client, &id).await;
     assert!(matches!(created.unwrap(), TemporalUpsertOutcome::Created { .. }));
     assert_eq!(updated.unwrap(), TemporalUpsertOutcome::Updated);
@@ -104,7 +104,12 @@ async fn retrieve_without_a_temporal_query_reads_the_last_instances() {
     let client = client();
     let id = entity_id("temporalLastN");
     record(&client, &recorded(&id, "Vehicle", &[3, 5, 7])).await;
-    let last_two = client.temporal().retrieve(&id).last_n(2).send().await;
+    let last_two = client
+        .temporal()
+        .retrieve(&id)
+        .selection(temporal_query::default_range().last_n(2))
+        .send()
+        .await;
     forget(&client, &id).await;
     assert_eq!(instances(last_two.unwrap().body(), "speed"), 2);
 }
@@ -115,7 +120,7 @@ async fn retrieve_reads_the_simplified_temporal_representation() {
     let client = client();
     let id = entity_id("temporalValues");
     record(&client, &recorded(&id, "Vehicle", &[3, 5, 7])).await;
-    let values = client.temporal().retrieve_values(&id).temporal_q(whole_day()).send().await;
+    let values = client.temporal().retrieve_values(&id).selection(whole_day()).send().await;
     forget(&client, &id).await;
     // Known deviation: Table 6.3.12-1 asks for this representation with `format=temporalValues`; the broker answers
     // it with a 500 `InternalError`, and serves it only for the `options=temporalValues` the table deprecates.
@@ -133,7 +138,7 @@ async fn retrieve_reads_the_aggregated_temporal_representation() {
     let aggregated = client
         .temporal()
         .retrieve_aggregated(&id)
-        .temporal_q(whole_day().with_aggregation_methods(max))
+        .selection(whole_day().with_aggregation_methods(max))
         .send()
         .await;
     forget(&client, &id).await;
@@ -243,6 +248,6 @@ async fn a_deleted_evolution_is_unknown() {
     let id = entity_id("temporalDelete");
     record(&client, &recorded(&id, "Vehicle", &[3])).await;
     client.temporal().delete(&id).send().await.unwrap();
-    let error = client.temporal().retrieve(&id).temporal_q(whole_day()).send().await.unwrap_err();
+    let error = client.temporal().retrieve(&id).selection(whole_day()).send().await.unwrap_err();
     assert_eq!(error.error_type(), Some(&ErrorType::ResourceNotFound), "{error:?}");
 }

@@ -80,7 +80,7 @@ async fn a_local_retrieve_of_a_temporal_evolution_reads_it() {
         .unwrap();
     client.temporal().create_or_update(&evolution).send().await.unwrap();
     let window = temporal_query::between(at(0), at(59));
-    let local = client.temporal().retrieve(&id).temporal_q(window).locality(Locality::Local).send().await;
+    let local = client.temporal().retrieve(&id).selection(window).locality(Locality::Local).send().await;
     client.temporal().delete(&id).send().await.unwrap();
     let local = local.map(Retrieved::into_body).unwrap();
     assert_eq!(local.attribute(&name("speed")).map(Evolution::len), Some(2));

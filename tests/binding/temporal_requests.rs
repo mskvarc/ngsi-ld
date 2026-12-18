@@ -63,7 +63,7 @@ use ngsi_ld::{
         ordering,
         projection::{self, EntityMember, Projection},
         q,
-        temporal_query::{AggregationMethods, TemporalProperty, TemporalQuery},
+        temporal_query::{AggregationMethods, DefaultRange, TemporalProperty, TemporalQuery},
     },
 };
 use pretty_assertions::assert_eq;
@@ -81,16 +81,6 @@ fn retrieve_projected<'a, F>(id: &'a EntityId, selection: TemporalSelection<'a>,
         .selection(selection)
         .format(format)
         .build()
-}
-
-/// A selection without a temporal query.
-const fn unbounded(last_n: Option<NonZeroU64>, aggregation_methods: Option<&AggregationMethods>) -> TemporalSelection<'_> {
-    TemporalSelection::Unbounded {
-        time_property: None,
-        last_n,
-        aggregation_methods,
-        aggregation_period: None,
-    }
 }
 
 /// A GET query with `temporal_q`, of the types `entity_type`, and no other parameter, of complete entities.
@@ -339,7 +329,8 @@ fn retrieve_writes_the_temporal_query_and_asks_for_json() {
 #[test]
 fn retrieve_without_a_temporal_query_sends_last_n_alone() {
     let id = b();
-    let mut operation = retrieve(&id, unbounded(NonZeroU64::new(2), None), NormalizedTemporal);
+    let last_two = DefaultRange::default().with_last_n(NonZeroU64::new(2).unwrap());
+    let mut operation = retrieve(&id, TemporalSelection::Default(&last_two), NormalizedTemporal);
     operation.system_attributes = SystemAttributes::Include;
     assert_eq!(query_string(&operation).as_deref(), Some("lastN=2&options=sysAttrs"));
 }
@@ -371,13 +362,14 @@ fn an_aggregated_retrieve_needs_aggregation_methods() {
         query_string(&retrieve(&id, TemporalSelection::Query(&aggregated), Aggregated)),
         Some(format!("{WINDOW}&aggrMethods=max,avg&aggrPeriodDuration=PT1M&format=aggregatedValues"))
     );
-    let total: AggregationMethods = "totalCount".parse().unwrap();
+    let total = DefaultRange::default().with_aggregation_methods("totalCount".parse().unwrap());
     assert_eq!(
-        query_string(&retrieve(&id, unbounded(None, Some(&total)), Aggregated)).as_deref(),
+        query_string(&retrieve(&id, TemporalSelection::Default(&total), Aggregated)).as_deref(),
         Some("aggrMethods=totalCount&format=aggregatedValues")
     );
+    let whole = DefaultRange::default();
     assert!(matches!(
-        refusal(&retrieve(&id, unbounded(None, None), Aggregated)),
+        refusal(&retrieve(&id, TemporalSelection::Default(&whole), Aggregated)),
         RequestError::Argument(ArgumentError::AggregationWithoutMethods)
     ));
 }
@@ -386,13 +378,14 @@ fn an_aggregated_retrieve_needs_aggregation_methods() {
 fn a_projection_removing_the_id_needs_a_projected_retrieve() {
     let id = b();
     let pick: Projection = projection::attributes(["speed"]).build().unwrap();
-    let mut complete = retrieve(&id, unbounded(None, None), NormalizedTemporal);
+    let whole = DefaultRange::default();
+    let mut complete = retrieve(&id, TemporalSelection::Default(&whole), NormalizedTemporal);
     complete.pick = Some(&pick);
     assert!(matches!(
         refusal(&complete),
         RequestError::Argument(ArgumentError::ProjectionRemovesMember { member: EntityMember::Id })
     ));
-    let mut projected = retrieve_projected(&id, unbounded(None, None), NormalizedTemporal);
+    let mut projected = retrieve_projected(&id, TemporalSelection::Default(&whole), NormalizedTemporal);
     projected.pick = Some(&pick);
     assert_eq!(query_string(&projected).as_deref(), Some("pick=speed"));
 }

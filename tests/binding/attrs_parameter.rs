@@ -9,7 +9,7 @@ use crate::{
 use ngsi_ld::{
     http::operation::{NormalizedTemporal, Operation, QueryMethod, QueryTemporalEvolution, RetrieveTemporalEvolution, TemporalSelection},
     model::{AttributeName, Lossless, NameError, ReservedMember, evolution::TemporalAttributeName},
-    query::temporal_query::TemporalQuery,
+    query::temporal_query::{DefaultRange, TemporalQuery},
 };
 use pretty_assertions::assert_eq;
 use std::num::NonZeroU64;
@@ -66,14 +66,10 @@ fn retrieve_entity_sends_attrs_after_the_type() {
 fn retrieve_temporal_evolution_sends_attrs_before_the_projection() {
     let id = b();
     let attrs = temporal_speed_and_brand();
+    let last_three = DefaultRange::default().with_last_n(NonZeroU64::new(3).unwrap());
     let retrieve = RetrieveTemporalEvolution::builder()
         .id(&id)
-        .selection(TemporalSelection::Unbounded {
-            time_property: None,
-            last_n: NonZeroU64::new(3),
-            aggregation_methods: None,
-            aggregation_period: None,
-        })
+        .selection(TemporalSelection::Default(&last_three))
         .attrs(&attrs)
         .format(NormalizedTemporal)
         .build();
@@ -111,14 +107,10 @@ fn a_temporal_query_asks_for_the_evolution_of_the_scope_in_attrs_as_annex_c_5_16
 fn retrieve_temporal_evolution_sends_scope_in_attrs() {
     let id = b();
     let attrs = [TemporalAttributeName::Scope];
+    let whole = DefaultRange::default();
     let retrieve = RetrieveTemporalEvolution::builder()
         .id(&id)
-        .selection(TemporalSelection::Unbounded {
-            time_property: None,
-            last_n: None,
-            aggregation_methods: None,
-            aggregation_period: None,
-        })
+        .selection(TemporalSelection::Default(&whole))
         .attrs(&attrs)
         .format(NormalizedTemporal)
         .build();

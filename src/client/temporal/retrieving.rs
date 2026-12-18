@@ -5,9 +5,11 @@ use crate::{
         Answering,
         ClientError,
         Temporal,
+        TemporalRange,
         Transport,
         arguments::{built, names},
-        temporal::{SelectionArguments, instance_paging},
+        temporal::instance_paging,
+        temporal_range::BuiltRange,
     },
     http::{
         QueryParameter,
@@ -20,12 +22,12 @@ use crate::{
             RetrieveTemporalEvolution,
             SimplifiedTemporal,
             SystemAttributes,
+            TemporalSelection,
         },
     },
     model::{
         Complete,
         DatasetId,
-        Duration,
         EntityId,
         Output,
         Projected,
@@ -36,7 +38,7 @@ use crate::{
         Locality,
         language_filter::{LanguageFilter, builders::LanguageFilterBuilder},
         projection::{Projection, builders::ProjectionBuilder},
-        temporal_query::{AggregationMethods, TemporalProperty, builders::TemporalQueryBuilder},
+        temporal_query::DefaultRange,
     },
 };
 use bon::bon;
@@ -64,13 +66,9 @@ macro_rules! retrieve_method {
             pub async fn $name(
                 &self,
                 #[builder(start_fn)] id: &EntityId,
-                #[builder(into)] temporal_q: Option<TemporalQueryBuilder>,
-                time_property: Option<TemporalProperty>,
-                last_n: Option<u64>,
+                #[builder(into)] selection: Option<TemporalRange>,
                 first_n: Option<u64>,
                 offset_n: Option<u64>,
-                aggregation_methods: Option<AggregationMethods>,
-                aggregation_period: Option<Duration>,
                 #[builder(default, with = |names: impl IntoIterator<Item = impl Into<TemporalAttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<TemporalAttributeNameDraft>,
                 #[builder(into)] pick: Option<ProjectionBuilder>,
                 #[builder(into)] omit: Option<ProjectionBuilder>,
@@ -83,7 +81,9 @@ macro_rules! retrieve_method {
                 #[builder(default)] locality: Locality,
                 tenant: Option<&Tenant>,
             ) -> Result<M::Answer<Retrieved<$item>>, ClientError<T::Error>> {
-                let arguments = SelectionArguments::new(temporal_q, time_property, last_n, aggregation_methods, aggregation_period)?;
+                let range = selection.map(TemporalRange::build).transpose()?;
+                let default_range = DefaultRange::default();
+                let selection = range.as_ref().map_or(TemporalSelection::Default(&default_range), BuiltRange::selection);
                 let attrs = names(QueryParameter::Attrs, attrs)?;
                 let pick: Option<Projection> = built(pick)?;
                 let omit: Option<Projection> = built(omit)?;
@@ -91,7 +91,7 @@ macro_rules! retrieve_method {
                 let $format = $format_value;
                 let retrieve = RetrieveTemporalEvolution {
                     id,
-                    selection: arguments.selection()?,
+                    selection,
                     instance_paging: instance_paging(first_n, offset_n)?,
                     attrs: &attrs,
                     pick: pick.as_ref(),
@@ -113,11 +113,10 @@ macro_rules! retrieve_method {
 retrieve_method!(
     /// Retrieve Temporal Evolution of an Entity (clause 6.19.3.1), in normalized representation.
     ///
-    /// The instances are those of `temporal_q`, or, without one, the broker's default range, of which `last_n`
-    /// keeps the last ones by `time_property` (`observedAt` by default, clause 5.7.3.4); `time_property`, `last_n`
-    /// and the aggregation beside a temporal query are refused before sending, as the temporal query carries them.
-    /// `first_n` and `offset_n` page the instances (ETSI TS 104 176 clause 6.4.7.3); a `first_n` of 0, or one beside
-    /// a `last_n`, is refused before sending.
+    /// The instances are those of the `selection`: a temporal query, or the broker's default range, of which its
+    /// `lastN` keeps the last ones by its `timeproperty` (`observedAt` by default, clause 5.7.3.4); without a
+    /// `selection`, the whole default range. `first_n` and `offset_n` page the instances (ETSI TS 104 176 clause
+    /// 6.4.7.3); a `first_n` of 0, or one beside a `lastN`, is refused before sending.
     /// A `pick` or `omit` must keep `id` and `type` ([`retrieve_projected`] reads an answer without them).
     ///
     /// [`retrieve_projected`]: Temporal::retrieve_projected
@@ -142,8 +141,8 @@ retrieve_method!(
     /// Retrieve Temporal Evolution of an Entity (clause 6.19.3.1), in aggregated temporal representation
     /// (`format=aggregatedValues`, clause 4.5.19).
     ///
-    /// The aggregation methods are those of `temporal_q`, or `aggregation_methods` without one; a request with
-    /// neither is refused before sending ([`ArgumentError::AggregationWithoutMethods`]).
+    /// The aggregation methods are those of the `selection`; a request without any is refused before sending
+    /// ([`ArgumentError::AggregationWithoutMethods`]).
     ///
     /// [`ArgumentError::AggregationWithoutMethods`]: crate::http::operation::ArgumentError::AggregationWithoutMethods
     retrieve_aggregated, AggregatedTemporalEntity,

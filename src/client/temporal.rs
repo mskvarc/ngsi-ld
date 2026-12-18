@@ -2,7 +2,7 @@
 //! `send()`.
 
 use crate::{
-    client::{Answering, ClientError, OutcomeOnly, Transport, arguments::built, route::Route},
+    client::{Answering, ClientError, OutcomeOnly, Transport, route::Route},
     http::{
         TemporalUpsertOutcome,
         operation::{
@@ -16,13 +16,11 @@ use crate::{
             InstancePaging,
             InstanceSelection,
             ModifyAttributeInstance,
-            TemporalSelection,
         },
     },
     model::{
         Attribute,
         AttributeName,
-        Duration,
         EntityId,
         Input,
         InstanceId,
@@ -30,10 +28,7 @@ use crate::{
         Tenant,
         evolution::{SimplifiedTemporalInput, TemporalAttributes, TemporalEntity},
     },
-    query::{
-        Locality,
-        temporal_query::{AggregationMethods, TemporalProperty, TemporalQuery, builders::TemporalQueryBuilder},
-    },
+    query::Locality,
 };
 use bon::bon;
 use std::num::NonZeroU64;
@@ -99,60 +94,6 @@ impl<'c, T, M> Temporal<'c, T, M> {
     /// The handle sending its calls through `route`.
     pub(crate) const fn new(route: Route<'c, T, M>) -> Self {
         Self { route }
-    }
-}
-
-/// The arguments of Retrieve Temporal Evolution that select instances, before they are resolved into a
-/// [`TemporalSelection`].
-struct SelectionArguments {
-    /// The temporal query, built.
-    temporal_q: Option<TemporalQuery>,
-    /// `timeproperty` without a temporal query.
-    time_property: Option<TemporalProperty>,
-    /// `lastN` without a temporal query.
-    last_n: Option<u64>,
-    /// `aggrMethods` without a temporal query.
-    aggregation_methods: Option<AggregationMethods>,
-    /// `aggrPeriodDuration` without a temporal query.
-    aggregation_period: Option<Duration>,
-}
-
-impl SelectionArguments {
-    /// Gathers the arguments, building the temporal query.
-    fn new<E>(
-        temporal_q: Option<TemporalQueryBuilder>,
-        time_property: Option<TemporalProperty>,
-        last_n: Option<u64>,
-        aggregation_methods: Option<AggregationMethods>,
-        aggregation_period: Option<Duration>,
-    ) -> Result<Self, ClientError<E>> {
-        Ok(Self {
-            temporal_q: built(temporal_q)?,
-            time_property,
-            last_n,
-            aggregation_methods,
-            aggregation_period,
-        })
-    }
-
-    /// The selection: the temporal query, or `timeproperty`, `lastN` and the aggregation standing alone. Both
-    /// together are refused, since the temporal query carries them itself (Table 5.2.21-1), and so is a `lastN` of 0.
-    fn selection<E>(&self) -> Result<TemporalSelection<'_>, ClientError<E>> {
-        let last_n = self
-            .last_n
-            .map(|count| NonZeroU64::new(count).ok_or(ClientError::Request(ArgumentError::ZeroLastN.into())))
-            .transpose()?;
-        let standing_alone = self.time_property.is_some() || last_n.is_some() || self.aggregation_methods.is_some() || self.aggregation_period.is_some();
-        match &self.temporal_q {
-            Some(_) if standing_alone => Err(ClientError::Request(ArgumentError::InstanceOptionsBesideTemporalQuery.into())),
-            Some(query) => Ok(TemporalSelection::Query(query)),
-            None => Ok(TemporalSelection::Unbounded {
-                time_property: self.time_property,
-                last_n,
-                aggregation_methods: self.aggregation_methods.as_ref(),
-                aggregation_period: self.aggregation_period.as_ref(),
-            }),
-        }
     }
 }
 

@@ -32,9 +32,13 @@
 //!
 //! [`TemporalQuery`], [`TemporalProperty`], [`AggregationMethods`], [`AggregationMethodsError`].
 //!
+//! # Default range
+//!
+//! [`DefaultRange`]: the instances a Retrieve Temporal Evolution without a temporal query asks for.
+//!
 //! # Start functions
 //!
-//! [`before`], [`after`], [`between`].
+//! [`before`], [`after`], [`between`], [`default_range`].
 //!
 //! # JSON form
 //!
@@ -44,7 +48,10 @@
 //!
 //! The builders of these types are in [`builders`].
 
-pub use crate::query::temporal_query::json::{TemporalQueryError, TemporalQueryMember};
+pub use crate::query::temporal_query::{
+    default_range::{DefaultRange, default_range},
+    json::{TemporalQueryError, TemporalQueryMember},
+};
 use crate::{
     model::{DateTime, Duration, evolution::AggregationMethod},
     query::temporal_query::builders::TemporalQueryBuilder,
@@ -52,6 +59,7 @@ use crate::{
 use std::{fmt, num::NonZeroU64, str::FromStr};
 
 pub mod builders;
+mod default_range;
 pub(crate) mod json;
 
 /// The temporal relationship a temporal query tests.

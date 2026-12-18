@@ -14,6 +14,10 @@
 //! [`Entities`], [`Subscriptions`], [`Registrations`], [`Temporal`], [`AvailableEntityTypes`], [`AvailableAttributes`],
 //! [`StoredContexts`], [`EntityMaps`], [`Snapshots`], [`SnapshotView`], [`Pages`].
 //!
+//! # Arguments
+//!
+//! [`TemporalRange`].
+//!
 //! # Contexts
 #![cfg_attr(feature = "linked-data", doc = "[`ContextLoader`], [`ContextSource`], [`MediaTypeCheck`], [`ContextLoadError`],")]
 //! [`ContextFileClientError`].
@@ -42,6 +46,7 @@ pub use crate::client::{
     snapshots::Snapshots,
     subscriptions::Subscriptions,
     temporal::Temporal,
+    temporal_range::TemporalRange,
     transport::Transport,
 };
 
@@ -69,4 +74,5 @@ mod snapshots;
 mod source_identity;
 mod subscriptions;
 mod temporal;
+mod temporal_range;
 mod transport;

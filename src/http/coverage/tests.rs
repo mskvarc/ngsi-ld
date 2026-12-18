@@ -4,8 +4,8 @@ use crate::{
         headers::{ContentRange, OptionalHeader},
         operation::TemporalSelection,
     },
-    model::DateTime,
-    query::temporal_query::{AggregationMethods, TemporalProperty, TemporalQuery},
+    model::{DateTime, Duration},
+    query::temporal_query::{AggregationMethods, DefaultRange, TemporalProperty, TemporalQuery},
 };
 use headers::Header;
 use http::HeaderValue;
@@ -80,29 +80,17 @@ fn a_backwards_query_continues_before_the_least_recent_instance_and_keeps_its_op
 #[test]
 fn an_unbounded_selection_continues_after_or_before_the_boundary_with_its_aggregation() {
     let methods: AggregationMethods = "max,avg".parse().unwrap();
-    let period = "PT1M".parse().unwrap();
-    let forwards = TemporalSelection::Unbounded {
-        time_property: None,
-        last_n: None,
-        aggregation_methods: Some(&methods),
-        aggregation_period: Some(&period),
-    };
+    let period: Duration = "PT1M".parse().unwrap();
+    let forwards = DefaultRange::default()
+        .with_aggregation_methods(methods.clone())
+        .with_aggregation_period(period);
     assert_eq!(
-        partial("DateTime 2018-08-01T12:00:00Z-2018-08-01T12:05:00Z/*").following_query(forwards),
-        Some(
-            TemporalQuery::after(time(T5))
-                .with_aggregation_methods(methods.clone())
-                .with_aggregation_period(period)
-        )
+        partial("DateTime 2018-08-01T12:00:00Z-2018-08-01T12:05:00Z/*").following_query(TemporalSelection::Default(&forwards)),
+        Some(TemporalQuery::after(time(T5)).with_aggregation_methods(methods).with_aggregation_period(period))
     );
-    let backwards = TemporalSelection::Unbounded {
-        time_property: None,
-        last_n: Some(three()),
-        aggregation_methods: None,
-        aggregation_period: None,
-    };
+    let backwards = DefaultRange::default().with_last_n(three());
     assert_eq!(
-        partial("DateTime 2018-08-01T13:00:00Z-2018-08-01T12:05:00Z/3").following_query(backwards),
+        partial("DateTime 2018-08-01T13:00:00Z-2018-08-01T12:05:00Z/3").following_query(TemporalSelection::Default(&backwards)),
         Some(TemporalQuery::before(time(T5)).with_last_n(three()))
     );
 }

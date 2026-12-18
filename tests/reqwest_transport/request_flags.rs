@@ -80,8 +80,7 @@ async fn retrieve_temporal_evolution_sends_the_time_property_the_entity_map_and_
     let retrieved = client(&server.uri())
         .temporal()
         .retrieve_values(&b())
-        .time_property(TemporalProperty::ModifiedAt)
-        .last_n(2)
+        .selection(temporal_query::default_range().time_property(TemporalProperty::ModifiedAt).last_n(2))
         .entity_map(&request)
         .system_attributes(SystemAttributes::Include)
         .spelling(RepresentationSpelling::default().in_options())
@@ -89,26 +88,6 @@ async fn retrieve_temporal_evolution_sends_the_time_property_the_entity_map_and_
         .await
         .unwrap();
     assert!(retrieved.body().render().to_string().contains("urn:ngsi-ld:Vehicle:B9211"));
-}
-
-#[tokio::test]
-async fn a_time_property_beside_a_temporal_query_is_refused_before_sending() {
-    let server = MockServer::start().await;
-    let error = client(&server.uri())
-        .temporal()
-        .retrieve(&b())
-        .temporal_q(temporal_query::after("2018-08-01T12:00:00Z".parse().unwrap()))
-        .time_property(TemporalProperty::CreatedAt)
-        .send()
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(
-            error,
-            ClientError::Request(RequestError::Argument(ArgumentError::InstanceOptionsBesideTemporalQuery))
-        ),
-        "{error:?}"
-    );
 }
 
 #[tokio::test]

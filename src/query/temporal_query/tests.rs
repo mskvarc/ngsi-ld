@@ -6,6 +6,7 @@ use crate::{
             self,
             AggregationMethods,
             AggregationMethodsError,
+            DefaultRange,
             TemporalProperty,
             TemporalQuery,
             TemporalQueryError,
@@ -132,6 +133,26 @@ fn the_builder_reports_every_problem_together() {
         .build()
         .unwrap_err();
     assert_eq!(error.problems(), [Problem::ZeroLastN, Problem::EmptyAggregationMethods]);
+}
+
+#[test]
+fn the_default_range_builder_reports_every_problem_together_and_builds_what_the_typed_setters_build() {
+    let error = temporal_query::default_range().last_n(0).aggregation_methods([]).build().unwrap_err();
+    assert_eq!(error.problems(), [Problem::ZeroLastN, Problem::EmptyAggregationMethods]);
+    let built = temporal_query::default_range()
+        .time_property(TemporalProperty::ModifiedAt)
+        .last_n(3)
+        .aggregation_methods([AggregationMethod::Max])
+        .aggregation_period("PT1H".parse().unwrap())
+        .build()
+        .unwrap();
+    let typed = DefaultRange::default()
+        .with_time_property(TemporalProperty::ModifiedAt)
+        .with_last_n(NonZeroU64::new(3).unwrap())
+        .with_aggregation_methods(AggregationMethods::new([AggregationMethod::Max]).unwrap())
+        .with_aggregation_period("PT1H".parse().unwrap());
+    assert_eq!(built, typed);
+    assert_eq!(temporal_query::default_range().build().unwrap(), DefaultRange::default());
 }
 
 #[test]

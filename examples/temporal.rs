@@ -61,20 +61,14 @@ async fn main() -> anyhow::Result<()> {
 
     let speed: AttributeName = "speed".parse()?;
     let day = temporal_query::between("2018-08-01T00:00:00Z".parse()?, "2018-08-02T00:00:00Z".parse()?).build()?;
-    let normalized = client.temporal().retrieve(&id).temporal_q(day.clone()).send().await?.into_body();
+    let normalized = client.temporal().retrieve(&id).selection(day.clone()).send().await?.into_body();
     println!("{id} has {} speed readings", normalized.attribute(&speed).map_or(0, Evolution::len));
-    let values = client.temporal().retrieve_values(&id).temporal_q(day.clone()).send().await?.into_body();
+    let values = client.temporal().retrieve_values(&id).selection(day.clone()).send().await?.into_body();
     println!("as temporal values: {}", values.render());
     let per_five_minutes = TemporalQueryBuilder::from(day)
         .aggregation_methods([AggregationMethod::Max])
         .aggregation_period("PT5M".parse()?);
-    let maximum = client
-        .temporal()
-        .retrieve_aggregated(&id)
-        .temporal_q(per_five_minutes)
-        .send()
-        .await?
-        .into_body();
+    let maximum = client.temporal().retrieve_aggregated(&id).selection(per_five_minutes).send().await?.into_body();
     println!("the maximum per five minutes: {}", maximum.render());
 
     let page = client

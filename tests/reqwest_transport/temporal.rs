@@ -31,8 +31,9 @@ use ngsi_ld::{
     },
     query::{
         EntitySelector,
+        Problem,
         projection::{self, EntityMember},
-        temporal_query::{self, TemporalQuery},
+        temporal_query::{self, DefaultRange, TemporalQuery},
     },
 };
 use pretty_assertions::assert_eq;
@@ -316,16 +317,18 @@ async fn a_partial_retrieve_reads_its_content_range() {
         .expect(1)
         .mount(&server)
         .await;
-    let retrieved = client(&server.uri()).temporal().retrieve_values(&b()).last_n(2).send().await.unwrap();
+    let retrieved = client(&server.uri())
+        .temporal()
+        .retrieve_values(&b())
+        .selection(temporal_query::default_range().last_n(2))
+        .send()
+        .await
+        .unwrap();
     assert!(matches!(retrieved.coverage(), Coverage::Partial(_)));
     assert_eq!(retrieved.coverage().content_range().map(ContentRange::end), Some(&time("2018-08-01T12:05:00Z")));
+    let last_two = DefaultRange::default().with_last_n(NonZeroU64::new(2).unwrap());
     assert_eq!(
-        retrieved.coverage().following_query(TemporalSelection::Unbounded {
-            time_property: None,
-            last_n: NonZeroU64::new(2),
-            aggregation_methods: None,
-            aggregation_period: None,
-        }),
+        retrieved.coverage().following_query(TemporalSelection::Default(&last_two)),
         Some(TemporalQuery::before(time("2018-08-01T12:05:00Z")).with_last_n(NonZeroU64::new(2).unwrap()))
     );
 }
@@ -336,19 +339,9 @@ async fn retrieve_refuses_without_a_request() {
     Mock::given(any()).respond_with(ResponseTemplate::new(500)).expect(0).mount(&server).await;
     let client = client(&server.uri());
     let temporal = client.temporal();
-    let beside = temporal
-        .retrieve(&b())
-        .temporal_q(temporal_query::after(time("2018-08-01T12:03:00Z")))
-        .last_n(2)
-        .send()
-        .await;
     assert!(matches!(
-        refusal(beside),
-        RequestError::Argument(ArgumentError::InstanceOptionsBesideTemporalQuery)
-    ));
-    assert!(matches!(
-        refusal(temporal.retrieve(&b()).last_n(0).send().await),
-        RequestError::Argument(ArgumentError::ZeroLastN)
+        refusal(temporal.retrieve(&b()).selection(temporal_query::default_range().last_n(0)).send().await),
+        RequestError::Argument(ArgumentError::InvalidArgument { source }) if source.problems() == [Problem::ZeroLastN]
     ));
     assert!(matches!(
         refusal(temporal.retrieve_aggregated(&b()).send().await),
@@ -451,7 +444,7 @@ async fn a_whole_range_retrieve_asks_for_the_rest_and_joins_the_answers() {
     let whole = client(&server.uri())
         .temporal()
         .retrieve_whole_range(&b())
-        .temporal_q(window)
+        .selection(window)
         .send()
         .await
         .unwrap();
@@ -506,7 +499,13 @@ async fn a_whole_range_retrieve_with_last_n_keeps_the_last_n_instances_of_each_a
         .expect(1)
         .mount(&server)
         .await;
-    let whole = client(&server.uri()).temporal().retrieve_whole_range(&b()).last_n(2).send().await.unwrap();
+    let whole = client(&server.uri())
+        .temporal()
+        .retrieve_whole_range(&b())
+        .selection(temporal_query::default_range().last_n(2))
+        .send()
+        .await
+        .unwrap();
     assert!(whole.coverage().is_whole());
     let observed = |name: &str| -> Vec<String> {
         whole
@@ -554,7 +553,7 @@ async fn a_whole_range_retrieve_stops_when_the_broker_cycles_back_to_a_rest_alre
     let whole = client(&server.uri())
         .temporal()
         .retrieve_whole_range(&b())
-        .temporal_q(window)
+        .selection(window)
         .send()
         .await
         .unwrap();
@@ -617,7 +616,7 @@ async fn a_whole_range_retrieve_follows_interval_after_links_and_keeps_every_ins
     let whole = client(&server.uri())
         .temporal()
         .retrieve_whole_range(&b())
-        .temporal_q(temporal_query::after(time("2018-08-01T12:00:00Z")))
+        .selection(temporal_query::after(time("2018-08-01T12:00:00Z")))
         .first_n(2)
         .send()
         .await
@@ -668,7 +667,13 @@ async fn a_whole_range_retrieve_with_last_n_follows_interval_before_links_only()
         .expect(0)
         .mount(&server)
         .await;
-    let whole = client(&server.uri()).temporal().retrieve_whole_range(&b()).last_n(2).send().await.unwrap();
+    let whole = client(&server.uri())
+        .temporal()
+        .retrieve_whole_range(&b())
+        .selection(temporal_query::default_range().last_n(2))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(
         observed_speeds(whole.body()),
         ["2018-08-01T12:09:00Z", "2018-08-01T12:08:00Z", "2018-08-01T12:07:00Z"]
@@ -705,7 +710,7 @@ async fn a_whole_range_retrieve_stops_at_an_interval_link_already_requested() {
     let whole = client(&server.uri())
         .temporal()
         .retrieve_whole_range(&b())
-        .temporal_q(temporal_query::after(time("2018-08-01T12:00:00Z")))
+        .selection(temporal_query::after(time("2018-08-01T12:00:00Z")))
         .first_n(1)
         .send()
         .await
@@ -724,7 +729,14 @@ async fn first_n_of_zero_or_beside_last_n_is_refused_without_a_request() {
         RequestError::Argument(ArgumentError::ZeroFirstN)
     ));
     assert!(matches!(
-        refusal(temporal.retrieve(&b()).first_n(2).last_n(2).send().await),
+        refusal(
+            temporal
+                .retrieve(&b())
+                .first_n(2)
+                .selection(temporal_query::default_range().last_n(2))
+                .send()
+                .await
+        ),
         RequestError::Argument(ArgumentError::FirstNBesideLastN)
     ));
     let last_two = temporal_query::after(time("2018-08-01T12:00:00Z")).last_n(2);

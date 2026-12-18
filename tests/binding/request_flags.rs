@@ -47,7 +47,7 @@ use ngsi_ld::{
         EntityMapReturn,
         Locality,
         SelectorType,
-        temporal_query::{AggregationMethods, TemporalProperty, TemporalQuery},
+        temporal_query::{self, AggregationMethods, DefaultRange, TemporalProperty, TemporalQuery},
     },
 };
 use pretty_assertions::assert_eq;
@@ -76,16 +76,6 @@ fn b() -> EntityId {
 /// A retrieve of `id` with `selection`, no other parameter, in `format`.
 fn retrieve<'a, F>(id: &'a EntityId, selection: TemporalSelection<'a>, format: F) -> RetrieveTemporalEvolution<'a, F> {
     RetrieveTemporalEvolution::builder().id(id).selection(selection).format(format).build()
-}
-
-/// A selection without a temporal query or any option.
-const fn unbounded() -> TemporalSelection<'static> {
-    TemporalSelection::Unbounded {
-        time_property: None,
-        last_n: None,
-        aggregation_methods: None,
-        aggregation_period: None,
-    }
 }
 
 /// A query of the types `entity_type` with `temporal_q`, no other parameter, in `format`.
@@ -162,24 +152,18 @@ fn purge_entities_names_its_entity_map_in_the_header_only() {
 #[test]
 fn retrieve_temporal_evolution_ranks_the_last_instances_by_a_time_property_without_a_window() {
     let id = b();
-    let selection = TemporalSelection::Unbounded {
-        time_property: Some(TemporalProperty::ModifiedAt),
-        last_n: NonZeroU64::new(2),
-        aggregation_methods: None,
-        aggregation_period: None,
-    };
+    let last_two = temporal_query::default_range()
+        .time_property(TemporalProperty::ModifiedAt)
+        .last_n(2)
+        .build()
+        .unwrap();
     assert_eq!(
-        query_string(&retrieve(&id, selection, NormalizedTemporal)).as_deref(),
+        query_string(&retrieve(&id, TemporalSelection::Default(&last_two), NormalizedTemporal)).as_deref(),
         Some("timeproperty=modifiedAt&lastN=2")
     );
-    let deleted = TemporalSelection::Unbounded {
-        time_property: Some(TemporalProperty::DeletedAt),
-        last_n: None,
-        aggregation_methods: None,
-        aggregation_period: None,
-    };
+    let deleted = DefaultRange::default().with_time_property(TemporalProperty::DeletedAt);
     assert_eq!(
-        query_string(&retrieve(&id, deleted, SimplifiedTemporal)).as_deref(),
+        query_string(&retrieve(&id, TemporalSelection::Default(&deleted), SimplifiedTemporal)).as_deref(),
         Some("timeproperty=deletedAt&format=temporalValues")
     );
 }
@@ -188,7 +172,8 @@ fn retrieve_temporal_evolution_ranks_the_last_instances_by_a_time_property_witho
 fn retrieve_temporal_evolution_carries_the_entity_map_inputs_of_clause_5_7_3_3() {
     let id = b();
     let request = EntityMapRequest::returned_for("PT1H".parse().unwrap()).reusing(entity_map());
-    let mut operation = retrieve(&id, unbounded(), NormalizedTemporal);
+    let whole = DefaultRange::default();
+    let mut operation = retrieve(&id, TemporalSelection::Default(&whole), NormalizedTemporal);
     operation.entity_map = Some(&request);
     let sent = built(&operation);
     assert_eq!(sent.uri().query(), Some("entityMap=true&entityMapLifetime=PT1H"));
@@ -232,21 +217,18 @@ fn query_temporal_evolution_sends_the_flag_and_the_header_together_in_both_bindi
 #[test]
 fn the_temporal_representation_is_named_in_format_options_or_both() {
     let id = b();
-    let mut options = retrieve(&id, unbounded(), SimplifiedTemporal);
+    let whole = DefaultRange::default();
+    let mut options = retrieve(&id, TemporalSelection::Default(&whole), SimplifiedTemporal);
     options.spelling = RepresentationSpelling::default().in_options();
     options.system_attributes = SystemAttributes::Include;
     assert_eq!(query_string(&options).as_deref(), Some("options=temporalValues,sysAttrs"));
     let methods: AggregationMethods = "totalCount".parse().unwrap();
-    let aggregated = TemporalSelection::Unbounded {
-        time_property: None,
-        last_n: None,
-        aggregation_methods: Some(&methods),
-        aggregation_period: None,
-    };
+    let total = DefaultRange::default().with_aggregation_methods(methods);
+    let aggregated = TemporalSelection::Default(&total);
     let mut deprecated = retrieve(&id, aggregated, Aggregated);
     deprecated.spelling = RepresentationSpelling::default().in_options();
     assert_eq!(query_string(&deprecated).as_deref(), Some("aggrMethods=totalCount&options=aggregatedValues"));
-    let mut both = retrieve(&id, unbounded(), SimplifiedTemporal);
+    let mut both = retrieve(&id, TemporalSelection::Default(&whole), SimplifiedTemporal);
     both.spelling = RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues);
     assert!(matches!(
         both.to_request(&endpoint()),
@@ -282,14 +264,13 @@ fn the_rest_of_an_unbounded_range_keeps_its_time_property() {
     let value = HeaderValue::from_static("DateTime 2018-08-01T13:00:00Z-2018-08-01T12:05:00Z/2");
     let range = ContentRange::decode(&mut [&value].into_iter()).unwrap();
     let partial = Coverage::Partial(OptionalHeader::Valid(range));
-    let selection = TemporalSelection::Unbounded {
-        time_property: Some(TemporalProperty::ModifiedAt),
-        last_n: NonZeroU64::new(2),
-        aggregation_methods: None,
-        aggregation_period: None,
-    };
+    let last_two = temporal_query::default_range()
+        .time_property(TemporalProperty::ModifiedAt)
+        .last_n(2)
+        .build()
+        .unwrap();
     assert_eq!(
-        partial.following_query(selection),
+        partial.following_query(TemporalSelection::Default(&last_two)),
         Some(
             TemporalQuery::before("2018-08-01T12:05:00Z".parse().unwrap())
                 .with_time_property(TemporalProperty::ModifiedAt)
