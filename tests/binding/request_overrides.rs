@@ -20,7 +20,7 @@ use ngsi_ld::{
         RequestError,
         ResponseContext,
         ResponseError,
-        headers::{Accept, Link, NgsiLdTenant},
+        headers::{Link, NgsiLdTenant},
         operation::{BatchDelete, CreateEntity, DeleteEntity, Operation, Simplified},
     },
     model::{CORE_CONTEXT, Context, ContextEntry, InlineContext, Lossless, NgsiLdMediaType},
@@ -126,7 +126,7 @@ fn a_single_relative_context_reference_is_refused_in_an_ld_json_body() {
 
 #[test]
 fn an_endpoint_accept_replaces_the_operation_accept_and_reaches_requests_that_read_no_body() {
-    let endpoint = endpoint().with_accept(Some(Accept::new(NgsiLdMediaType::JsonLd)));
+    let endpoint = endpoint().with_accept(NgsiLdMediaType::JsonLd);
     let id = vehicle_id();
     let retrieve = retrieve_entity(&id, Lossless::Normalized).to_request(&endpoint).unwrap();
     assert_eq!(header_value(&retrieve, &header::ACCEPT), Some("application/ld+json"));

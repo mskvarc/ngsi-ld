@@ -254,23 +254,36 @@ impl Endpoint {
         self
     }
 
-    /// The same endpoint stating `prefer` on every request, or no preference when it is `None`.
+    /// The same endpoint stating `prefer` on every request.
     #[must_use]
-    pub fn with_prefer(mut self, prefer: Option<Prefer>) -> Endpoint {
-        self.prefer = prefer;
+    pub fn with_prefer(mut self, prefer: Prefer) -> Endpoint {
+        self.prefer = Some(prefer);
         self
     }
 
-    /// The same endpoint accepting `accept` on every request, or the representation each operation asks for when
-    /// it is `None`.
+    /// The same endpoint stating no preference.
+    #[must_use]
+    pub fn without_prefer(mut self) -> Endpoint {
+        self.prefer = None;
+        self
+    }
+
+    /// The same endpoint accepting `accept` on every request instead of the representation each operation asks for.
     ///
     /// The override reaches every operation, the `GeoJSON` ones and the requests for following pages included; an
     /// operation still reads its answer as the representation it defines, so an answer in another media type than
     /// the operation's own (for instance `application/json` to a `GeoJSON` query) fails to decode, as a negative test
     /// expects.
     #[must_use]
-    pub fn with_accept(mut self, accept: Option<Accept>) -> Endpoint {
-        self.accept = accept;
+    pub fn with_accept(mut self, accept: impl Into<Accept>) -> Endpoint {
+        self.accept = Some(accept.into());
+        self
+    }
+
+    /// The same endpoint accepting the representation each operation asks for.
+    #[must_use]
+    pub fn without_accept(mut self) -> Endpoint {
+        self.accept = None;
         self
     }
 
@@ -625,8 +638,8 @@ mod tests {
 
     #[test]
     fn an_accept_override_is_kept_and_can_be_cleared() {
-        let endpoint = endpoint().with_accept(Some(Accept::new(NgsiLdMediaType::JsonLd)));
+        let endpoint = endpoint().with_accept(NgsiLdMediaType::JsonLd);
         assert_eq!(endpoint.accept(), Some(&Accept::new(NgsiLdMediaType::JsonLd)));
-        assert_eq!(endpoint.with_accept(None).accept(), None);
+        assert_eq!(endpoint.without_accept().accept(), None);
     }
 }

@@ -179,8 +179,11 @@ fn a_feature_collection_whose_request_context_no_link_can_name_carries_it_as_its
     for context in unlinkable_contexts() {
         for prefer in [None, Some(GeoJsonBody::LdJson), Some(GeoJsonBody::Json)] {
             // The endpoint owns its context, and the comparison keeps the context sent.
-            let endpoint = json_ld_body_endpoint(NgsiLdMediaType::GeoJson, context.clone())
-                .with_prefer(prefer.map(|body| Prefer::builder().geo_json_body(body).build().unwrap()));
+            let unpreferring = json_ld_body_endpoint(NgsiLdMediaType::GeoJson, context.clone());
+            let endpoint = match prefer {
+                Some(body) => unpreferring.with_prefer(Prefer::builder().geo_json_body(body).build().unwrap()),
+                None => unpreferring,
+            };
             let page = Page::builder().items([vehicle_feature(A, 80)]).build();
             let (request, response) = exchanged_on(endpoint, &query, Answer::outcome(page));
             assert_eq!(content_type(&response), Some(ContentType::NgsiLd(NgsiLdMediaType::GeoJson)));

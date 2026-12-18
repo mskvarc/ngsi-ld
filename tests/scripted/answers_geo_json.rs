@@ -218,7 +218,7 @@ fn a_geo_json_body_is_placed_by_the_prefer_of_the_request_whatever_its_accept() 
     let retrieve = RetrieveEntity::builder().id(&id).format(NORMALIZED).build();
     for accept in [NgsiLdMediaType::Json, NgsiLdMediaType::JsonLd] {
         let answered = |prefer| {
-            let accepting = endpoint(Some(CONTEXT), prefer).with_accept(Some(Accept::new(accept)));
+            let accepting = endpoint(Some(CONTEXT), prefer).with_accept(Accept::new(accept));
             let answer = Answer::outcome(Retrieved::builder().body(vehicle_feature(id.as_str(), 80)).build());
             exchanged_on(accepting, &retrieve, answer).1
         };

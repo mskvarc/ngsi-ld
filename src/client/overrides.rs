@@ -148,13 +148,13 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     /// (clause 6.3.4): for instance `application/ld+json`, which returns the `@context` in the body.
     #[must_use]
     pub fn with_accept(&self, accept: impl Into<Accept>) -> Client<T, M> {
-        self.derive(|endpoint| endpoint.with_accept(Some(accept.into())))
+        self.derive(|endpoint| endpoint.with_accept(accept))
     }
 
     /// A client stating `prefer` on every request instead of this client's preferences (clause 6.3.6).
     #[must_use]
     pub fn with_prefer(&self, prefer: Prefer) -> Client<T, M> {
-        self.derive(|endpoint| endpoint.with_prefer(Some(prefer)))
+        self.derive(|endpoint| endpoint.with_prefer(prefer))
     }
 
     /// A client sending `header` on every request, such as `Via` (clause 6.3.18) or a header a context source
@@ -202,13 +202,13 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     /// A client accepting the representation each operation asks for, instead of this client's `Accept`.
     #[must_use]
     pub fn without_accept(&self) -> Client<T, M> {
-        self.derive(|endpoint| endpoint.with_accept(None))
+        self.derive(Endpoint::without_accept)
     }
 
     /// A client stating no preferences (clause 6.3.6).
     #[must_use]
     pub fn without_prefer(&self) -> Client<T, M> {
-        self.derive(|endpoint| endpoint.with_prefer(None))
+        self.derive(Endpoint::without_prefer)
     }
 
     /// A client sending `link` on every request beside the `Link` naming the context, such as the profile link of
