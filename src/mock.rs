@@ -36,8 +36,8 @@
 //! request no expectation matched unless the script tolerates them ([`Unmatched`]); [`Script::received`] lists every
 //! request the script answered, as it received it.
 //!
-//! With the `mock-server` feature, a `Server` runs a script on a socket, as a mock broker that a client reaches over
-//! HTTP or as a static context source that a broker forwards requests to.
+//! With the `mock-server` feature, a `Server` runs scripts on a socket, as a mock broker that a client reaches over
+//! HTTP or as static context sources, each under a path of its own, that a broker forwards requests to.
 //!
 //! ```
 //! use http::StatusCode;

@@ -160,6 +160,12 @@ impl Script {
         &self.endpoint
     }
 
+    /// The root of the endpoint, below which the script compares paths.
+    #[cfg(feature = "mock-server")]
+    pub(in crate::mock) const fn root(&self) -> &Root {
+        &self.root
+    }
+
     /// Answers `request`.
     ///
     /// The answer is the one of the first expectation, in declaration order, that matches the request and has a call

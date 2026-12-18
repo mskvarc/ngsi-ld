@@ -89,7 +89,7 @@ async fn main() -> anyhow::Result<()> {
     // The endpoint is the source's apiRoot, which the broker puts before `/ngsi-ld/v1/` (clause 6.2), so it is written
     // without a trailing `/`.
     let endpoint = format!("http://{host}:{}", server.local_addr().port());
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)])?);
     let source = CSourceRegistration::builder(UrlDraft::verbatim(&endpoint))
         .registration_name("depot trucks")
         .information([RegistrationInfo::builder().entities(["Truck"]).build()?])

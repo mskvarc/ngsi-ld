@@ -1,27 +1,31 @@
-//! A script on a socket: a mock broker or a static context source that a client or a broker reaches over HTTP.
+//! Scripts on a socket: a mock broker or static context sources that a client or a broker reaches over HTTP.
 
 use crate::{
     http::Endpoint,
-    listener::{Responder, Socket},
-    mock::{Script, ServerError},
+    listener::Socket,
+    mock::{Script, ServerError, server::scripts::Scripts},
 };
-use bytes::Bytes;
-use http::{Request, Response};
 use std::{future, net::SocketAddr, sync::Arc};
 
 pub(super) mod error;
+mod scripts;
 
 /// The path of the API root below the server's address, `/ngsi-ld/v1/`, which the resource paths of NGSI-LD clause 6.2
 /// are relative to.
 const API_ROOT: &str = "/ngsi-ld/v1/";
 
-/// A [`Script`] on a socket: a mock broker for a client under test, or a mock or static context source that a broker
+/// [`Script`]s on a socket: a mock broker for a client under test, or mock or static context sources that a broker
 /// forwards requests to (NGSI-LD clause 4.3.6).
 ///
 /// [`Server::bind`] binds the socket, [`Server::endpoint`] names the API root under it, `http://{address}/ngsi-ld/v1/`,
-/// for the script to answer as, and [`Server::serve`] answers every request with [`Script::respond`]. The server speaks
+/// for a script to answer as, and [`Server::serve`] answers every request with [`Script::respond`]. The server speaks
 /// HTTP/1.1 and, to a client that starts with it, HTTP/2, and each response has the HTTP version of the request it
 /// answers. It collects each request body whole, up to 16 MiB, and answers a larger body with 413 Payload Too Large.
+///
+/// A server serves one script or several, each answering as an endpoint whose root is a path of its own on the
+/// server, as context sources registered under several paths of one address: a request goes to the script whose root
+/// is the longest one its path is below, and a request below no root is answered with 404 Not Found. A script whose
+/// root is `/` answers every request no other script does.
 ///
 /// Serving is a future that runs until it is dropped: every connection is a task it owns, so dropping or aborting it
 /// closes the socket and every connection, and no code of the script runs on a later poll. A request another worker
@@ -53,7 +57,7 @@ const API_ROOT: &str = "/ngsi-ld/v1/";
 ///         .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done)))
 ///         .build()?,
 /// );
-/// let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+/// let serving = tokio::spawn(server.serve([Arc::clone(&script)])?);
 ///
 /// let client = Client::builder()
 ///     .base_url(endpoint.base_url().clone())
@@ -94,8 +98,8 @@ impl Server {
         self.socket.local_addr()
     }
 
-    /// The endpoint whose API root is `/ngsi-ld/v1/` under the server's address, on the default tenant: the endpoint
-    /// for the script to answer as, and the one a client sends to or a registration names (clause 6.2).
+    /// The endpoint whose API root is `/ngsi-ld/v1/` under the server's address, on the default tenant: an endpoint
+    /// for a script to answer as, and the one a client sends to or a registration names (clause 6.2).
     ///
     /// # Errors
     ///
@@ -109,7 +113,9 @@ impl Server {
         Endpoint::builder().base_url(base_url).build().map_err(ServerError::Endpoint)
     }
 
-    /// Serves every request with `script` until the future is dropped.
+    /// Serves every request with `scripts` until the future is dropped: each request with the script whose root is the
+    /// longest one its path is below, and a request below no root with 404 Not Found. The path of the root of a
+    /// script is the one of the base URL of its endpoint; its host and port are not compared.
     ///
     /// The future owns the socket and every connection: dropping it, or aborting the task that runs it, closes them
     /// all, and no code of the script runs on a later poll. A request another worker thread is handling at that moment
@@ -131,16 +137,11 @@ impl Server {
     ///
     /// # Errors
     ///
-    /// Returns [`ServerError::Accept`] with the error of an accept that ends serving, and with the error of an accept
-    /// that is tried again once a connection has ended while no connection is open.
-    pub async fn serve(self, script: Arc<Script>) -> Result<(), ServerError> {
-        self.socket.serve(script, future::pending()).await.map_err(ServerError::Accept)
-    }
-}
-
-impl Responder for Script {
-    // A script answers at once, so its future is ready when made.
-    fn answer(&self, request: Request<Bytes>) -> impl Future<Output = Response<Bytes>> + Send {
-        future::ready(self.respond(&request))
+    /// Returns [`ServerError::SharedRoot`] at once when two of `scripts` answer below the same root. The future
+    /// completes with [`ServerError::Accept`] with the error of an accept that ends serving, and with the error of an
+    /// accept that is tried again once a connection has ended while no connection is open.
+    pub fn serve(self, scripts: impl IntoIterator<Item = Arc<Script>>) -> Result<impl Future<Output = Result<(), ServerError>> + Send, ServerError> {
+        let scripts = Arc::new(Scripts::new(scripts)?);
+        Ok(async move { self.socket.serve(scripts, future::pending()).await.map_err(ServerError::Accept) })
     }
 }

@@ -4,7 +4,7 @@ use crate::http::Endpoint;
 use percent_encoding::percent_decode_str;
 
 /// The percent-decoded segments of the path of the root of an endpoint.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::mock) struct Root(Vec<Vec<u8>>);
 
 impl Root {
@@ -17,9 +17,15 @@ impl Root {
         Root(segments)
     }
 
+    /// How many segments the root has: a root below another has more.
+    #[cfg(feature = "mock-server")]
+    pub(in crate::mock) const fn depth(&self) -> usize {
+        self.0.len()
+    }
+
     /// The segments of `path` below the root, whatever host and port the request named; `None` when `path` is not
     /// below the root.
-    pub(super) fn below(&self, path: &str) -> Option<Vec<Vec<u8>>> {
+    pub(in crate::mock) fn below(&self, path: &str) -> Option<Vec<Vec<u8>>> {
         let mut segments = segments(path);
         segments.starts_with(&self.0).then(|| segments.split_off(self.0.len()))
     }

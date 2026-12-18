@@ -1,6 +1,7 @@
-//! A script served on a socket by `mock::Server`: a client reaches it over HTTP/1.1 and HTTP/2, the script keeps each
-//! request as the client sent it, the server refuses a body over its limit and goes on serving, answers in the HTTP
-//! version of each request, answers concurrent requests, and closes its socket once its task ends.
+//! Scripts served on a socket by `mock::Server`: a client reaches a script over HTTP/1.1 and HTTP/2, the script keeps
+//! each request as the client sent it, the server routes each request to the script below whose root it is, refuses
+//! a body over its limit and goes on serving, answers in the HTTP version of each request, answers concurrent requests,
+//! and closes its socket once its task ends.
 
 use bytes::Bytes;
 use headers::{ETag, HeaderMapExt};
@@ -16,7 +17,7 @@ use ngsi_ld::{
         headers::OptionalHeader,
         operation::{CreateEntity, Head, Operation, QueryEntities, RetrieveEntity},
     },
-    mock::{Answer, Calls, Expectation, Script, Server},
+    mock::{Answer, Calls, Expectation, Script, Server, ServerError},
     model::{Entity, EntityId, Lossless, Output},
     query::SelectorType,
 };
@@ -33,6 +34,7 @@ use tokio::{
     task::{self, JoinSet},
     time::sleep,
 };
+use url::Url;
 
 /// The address the servers bind: the loopback interface, on a port the system chooses.
 const LOOPBACK: SocketAddr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0));
@@ -87,7 +89,7 @@ async fn a_client_over_reqwest_queries_the_entities_a_served_script_answers() {
     let endpoint = server.endpoint().unwrap();
     assert_eq!(endpoint.base_url().as_str(), format!("http://{}/ngsi-ld/v1/", server.local_addr()));
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     let page = client(&endpoint).entities().query().entity_type("Vehicle").send().await.unwrap();
     assert_fast_vehicles(&page);
     script.verify().unwrap();
@@ -99,7 +101,7 @@ async fn a_client_speaking_http2_from_the_start_is_answered_over_http2() {
     let server = Server::bind(LOOPBACK).await.unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     let transport = ReqwestTransport::new(reqwest::Client::builder().http2_prior_knowledge().build().unwrap());
     let vehicles = vehicles();
     let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
@@ -128,7 +130,7 @@ async fn a_served_script_keeps_each_request_as_the_client_sent_it() {
     };
     let expectation = Expectation::of(&create).answer(Answer::outcome(created));
     let script = Arc::new(Script::builder().endpoint(endpoint.clone()).expectation(expectation).build().unwrap());
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     client(&endpoint).entities().create(&vehicle).send().await.unwrap();
     let [received] = <[_; 1]>::try_from(script.received()).unwrap();
     assert_eq!(received.method(), Method::POST);
@@ -136,6 +138,92 @@ async fn a_served_script_keeps_each_request_as_the_client_sent_it() {
     assert_eq!(received.body(), create.to_request(&endpoint).unwrap().body());
     script.verify().unwrap();
     serving.abort();
+}
+
+/// The endpoint whose API root is `/{prefix}/ngsi-ld/v1/` under the address of `server`.
+fn endpoint_under(server: &Server, prefix: &str) -> Endpoint {
+    let base_url = Url::parse(&format!("http://{}/{prefix}/ngsi-ld/v1/", server.local_addr())).unwrap();
+    Endpoint::builder().base_url(base_url).build().unwrap()
+}
+
+/// A script answering as `endpoint` the query of the vehicles with the page of the one vehicle `id`.
+fn one_vehicle_script(endpoint: Endpoint, id: &str) -> Arc<Script> {
+    let vehicles = vehicles();
+    let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
+    let page = Page::builder().items([returned_vehicle(id.parse().unwrap(), 80)]).total(1).build();
+    let expectation = Expectation::of(&query).answer(Answer::outcome(page));
+    Arc::new(Script::builder().endpoint(endpoint).expectation(expectation).build().unwrap())
+}
+
+/// The ids of the vehicles a query sent to `endpoint` returns.
+async fn queried_ids(endpoint: &Endpoint) -> Vec<String> {
+    let page = client(endpoint).entities().query().entity_type("Vehicle").send().await.unwrap();
+    page.items().iter().map(|vehicle| vehicle.id.to_string()).collect()
+}
+
+#[tokio::test]
+async fn each_request_goes_to_the_script_below_whose_root_it_is() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let (east, west) = (endpoint_under(&server, "east"), endpoint_under(&server, "west"));
+    let east_script = one_vehicle_script(east.clone(), "urn:ngsi-ld:Vehicle:E1");
+    let west_script = one_vehicle_script(west.clone(), "urn:ngsi-ld:Vehicle:W1");
+    let serving = tokio::spawn(server.serve([Arc::clone(&east_script), Arc::clone(&west_script)]).unwrap());
+    assert_eq!(queried_ids(&east).await, ["urn:ngsi-ld:Vehicle:E1"]);
+    assert_eq!(queried_ids(&west).await, ["urn:ngsi-ld:Vehicle:W1"]);
+    east_script.verify().unwrap();
+    west_script.verify().unwrap();
+    serving.abort();
+}
+
+#[tokio::test]
+async fn a_request_below_no_root_is_answered_with_404_and_reaches_no_script() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let address = server.local_addr();
+    let east_script = one_vehicle_script(endpoint_under(&server, "east"), "urn:ngsi-ld:Vehicle:E1");
+    let serving = tokio::spawn(server.serve([Arc::clone(&east_script)]).unwrap());
+    let response = reqwest::get(format!("http://{address}/west/ngsi-ld/v1/entities?type=Vehicle")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert!(east_script.received().is_empty());
+    serving.abort();
+}
+
+#[tokio::test]
+async fn the_script_whose_root_is_the_longest_a_path_is_below_answers_it() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let address = server.local_addr();
+    let everywhere = Endpoint::builder()
+        .base_url(Url::parse(&format!("http://{address}/")).unwrap())
+        .build()
+        .unwrap();
+    let catch_all = Arc::new(Script::builder().endpoint(everywhere).build().unwrap());
+    let east = endpoint_under(&server, "east");
+    let east_script = one_vehicle_script(east.clone(), "urn:ngsi-ld:Vehicle:E1");
+    let serving = tokio::spawn(server.serve([Arc::clone(&catch_all), Arc::clone(&east_script)]).unwrap());
+    assert_eq!(queried_ids(&east).await, ["urn:ngsi-ld:Vehicle:E1"]);
+    let response = reqwest::get(format!("http://{address}/west/ngsi-ld/v1/entities?type=Vehicle")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    east_script.verify().unwrap();
+    let [stray] = catch_all.verify().unwrap_err().requests().to_vec().try_into().unwrap();
+    assert_eq!(stray.uri(), "/west/ngsi-ld/v1/entities?type=Vehicle");
+    serving.abort();
+}
+
+#[tokio::test]
+async fn two_scripts_answering_below_the_same_root_are_refused() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let first = one_vehicle_script(endpoint_under(&server, "east"), "urn:ngsi-ld:Vehicle:E1");
+    let elsewhere = Endpoint::builder()
+        .base_url(Url::parse("http://source.test/east/ngsi-ld/v1/").unwrap())
+        .build()
+        .unwrap();
+    let second = one_vehicle_script(elsewhere, "urn:ngsi-ld:Vehicle:E2");
+    let Err(error) = server.serve([first, second]) else {
+        panic!("two scripts below one root were served")
+    };
+    assert!(
+        matches!(&error, ServerError::SharedRoot { endpoint } if endpoint.as_str() == "http://source.test/east/ngsi-ld/v1/"),
+        "{error:?}"
+    );
 }
 
 /// The size of a body just over the 16 MiB a server collects.
@@ -168,7 +256,7 @@ async fn a_body_over_16_mib_is_answered_with_413_and_the_server_goes_on_serving(
     let address = server.local_addr();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     let status_line = task::spawn_blocking(move || post_oversized(address)).await.unwrap();
     assert!(status_line.starts_with("HTTP/1.1 413 "), "{status_line}");
     let page = client(&endpoint).entities().query().entity_type("Vehicle").send().await.unwrap();
@@ -186,7 +274,7 @@ async fn concurrent_requests_are_all_answered() {
     let server = Server::bind(LOOPBACK).await.unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(CONCURRENT));
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     let client = Arc::new(client(&endpoint));
     let mut requests = JoinSet::new();
     for _ in 0..CONCURRENT {
@@ -218,7 +306,7 @@ async fn a_head_scripted_in_another_http_version_is_answered_in_the_version_of_t
     assert_eq!(scripted.version(), Version::HTTP_3);
     let expectation = Expectation::of(&head).answer(Answer::outcome(scripted)).calls(Calls::Exactly(2));
     let script = Arc::new(Script::builder().endpoint(endpoint.clone()).expectation(expectation).build().unwrap());
-    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
     let transport = ReqwestTransport::try_default().unwrap();
     for _ in 0..2 {
         let request = head.to_request(&endpoint).unwrap();
@@ -247,7 +335,7 @@ async fn once_the_serving_task_is_aborted_a_new_connection_is_refused() {
     let server = Server::bind(LOOPBACK).await.unwrap();
     let address = server.local_addr();
     let script = query_script(server.endpoint().unwrap(), Calls::Any);
-    let serving = tokio::spawn(server.serve(script));
+    let serving = tokio::spawn(server.serve([script]).unwrap());
     AsyncTcpStream::connect(address).await.unwrap();
     serving.abort();
     assert!(serving.await.unwrap_err().is_cancelled());
