@@ -33,7 +33,8 @@
 //! A problem is answered with the status Table 6.3.2-1 gives its type (clause 6.3.3), and an [`UncheckedAnswer`] is an
 //! answer outside the specification.
 //! [`Script::verify`] reports the expectations that were not called as often as they asked, and every
-//! request no expectation matched; [`Script::received`] lists every request the script answered, as it received it.
+//! request no expectation matched unless the script tolerates them ([`Unmatched`]); [`Script::received`] lists every
+//! request the script answered, as it received it.
 //!
 //! With the `mock-server` feature, a `Server` runs a script on a socket, as a mock broker that a client reaches over
 //! HTTP or as a static context source that a broker forwards requests to.
@@ -86,7 +87,7 @@
 //!
 //! # Scripts
 //!
-//! [`Script`], [`Expectation`], [`Calls`], [`Strictness`], [`Answerable`].
+//! [`Script`], [`Expectation`], [`Calls`], [`Strictness`], [`Unmatched`], [`Answerable`].
 //!
 //! # Answers
 //!
@@ -112,6 +113,7 @@ pub use crate::mock::{
     expectation::Expectation,
     script::{Script, error::ScriptError},
     strictness::Strictness,
+    unmatched::Unmatched,
     unmet::{UnmatchedRequest, Unmet, UnmetExpectation},
 };
 
@@ -127,4 +129,5 @@ mod script;
 mod server;
 mod strictness;
 mod transport;
+mod unmatched;
 mod unmet;

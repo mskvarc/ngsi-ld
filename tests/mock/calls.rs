@@ -7,7 +7,7 @@ use ngsi_ld::{
         ResponseContext,
         operation::{DeleteEntity, Operation},
     },
-    mock::{Answer, Calls, Expectation, Script},
+    mock::{Answer, Calls, Expectation, Script, Unmatched},
 };
 use pretty_assertions::assert_eq;
 use std::{sync::Barrier, thread};
@@ -138,6 +138,40 @@ fn an_unmatched_request_is_reported_with_its_method_and_uri() {
     };
     assert_eq!(unmatched.method(), Method::GET);
     assert_eq!(unmatched.uri(), "http://broker.test/ngsi-ld/v1/types");
+}
+
+#[test]
+fn a_script_tolerating_unmatched_requests_answers_and_keeps_them_without_reporting_them() {
+    let id = vehicle_id();
+    let delete = DeleteEntity::builder().id(&id).build();
+    let script = Script::builder()
+        .endpoint(endpoint())
+        .unmatched(Unmatched::Tolerated)
+        .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done)))
+        .build()
+        .unwrap();
+    let other = Request::get("http://broker.test/ngsi-ld/v1/types").body(Bytes::new()).unwrap();
+    assert_eq!(script.respond(&other).status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(delete_answered(&script, &delete), BatchOutcome::Done);
+    assert_eq!(script.received().len(), 2);
+    script.verify().unwrap();
+}
+
+#[test]
+fn a_script_tolerating_unmatched_requests_still_reports_an_unmet_expectation() {
+    let id = vehicle_id();
+    let delete = DeleteEntity::builder().id(&id).build();
+    let script = Script::builder()
+        .endpoint(endpoint())
+        .unmatched(Unmatched::Tolerated)
+        .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done)))
+        .build()
+        .unwrap();
+    let other = Request::get("http://broker.test/ngsi-ld/v1/types").body(Bytes::new()).unwrap();
+    assert_eq!(script.respond(&other).status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let unmet = script.verify().unwrap_err();
+    assert_eq!(unmet.expectations().len(), 1);
+    assert_eq!(unmet.requests().len(), 0);
 }
 
 #[test]

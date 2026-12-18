@@ -7,7 +7,8 @@ use http::{Method, Uri};
 /// Why a script was not used as scripted.
 ///
 /// It lists every expectation that was not called as often as its [`Calls`] asks, and every request no expectation
-/// matched, in the order they were received.
+/// matched, in the order they were received, unless the script tolerates them
+/// ([`Unmatched::Tolerated`](crate::mock::Unmatched::Tolerated)).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("{} unmet expectations and {} unmatched requests", .expectations.len(), .requests.len())]
 pub struct Unmet {

@@ -6,6 +6,7 @@ use crate::{
         Answerable,
         Expectation,
         ScriptError,
+        Unmatched,
         Unmet,
         answer::problem,
         canonical::{CanonicalRequest, path::Root},
@@ -32,8 +33,9 @@ pub(super) mod rule;
 /// through the request pipeline and whose answers it writes, refusing what cannot be answered. [`Script::respond`]
 /// answers a request with the first expectation, in declaration order, whose request it matches and that has a call
 /// left; a request no expectation matches is answered with an `OperationNotSupported` problem (NGSI-LD Table
-/// 6.3.2-1). [`Script::verify`] reports the expectations not called as often as they ask and every request no
-/// expectation matched, and [`Script::received`] lists every request the script answered, as it received it.
+/// 6.3.2-1). [`Script::verify`] reports the expectations not called as often as they ask and, unless the script
+/// tolerates them as [`Unmatched`] says, every request no expectation matched; [`Script::received`] lists every request
+/// the script answered, as it received it.
 ///
 /// The path of a request is compared below the root of the endpoint, whatever host and port it names, and the tenant
 /// of the endpoint is required of every request. [`Strictness`](crate::mock::Strictness) says which parts of a request
@@ -103,6 +105,8 @@ pub struct Script {
     root: Root,
     /// The expectations, in declaration order.
     rules: Vec<Rule>,
+    /// What the script does with a request no expectation matches.
+    unmatched: Unmatched,
     /// The requests the script answered, in the order received.
     journal: Journal,
 }
@@ -110,7 +114,8 @@ pub struct Script {
 #[bon]
 impl Script {
     /// Starts the builder of a script answering as `endpoint`; `expectation` adds an expectation, tried after those
-    /// added before it.
+    /// added before it, and `unmatched` says what the script does with a request no expectation matches,
+    /// [`Unmatched::Reported`] by default.
     ///
     /// # Errors
     ///
@@ -119,7 +124,11 @@ impl Script {
     /// whose page holds a `GeoJSON` Feature carrying its own `@context`, whose answer holds a header value no header
     /// field carries, or whose problem has no status.
     #[builder]
-    pub fn new<'o>(#[builder(field)] expectations: Vec<Box<dyn Compile + 'o>>, endpoint: Endpoint) -> Result<Script, ScriptError> {
+    pub fn new<'o>(
+        #[builder(field)] expectations: Vec<Box<dyn Compile + 'o>>,
+        endpoint: Endpoint,
+        #[builder(default)] unmatched: Unmatched,
+    ) -> Result<Script, ScriptError> {
         let root = Root::of(&endpoint);
         let rules = expectations
             .into_iter()
@@ -130,6 +139,7 @@ impl Script {
             endpoint,
             root,
             rules,
+            unmatched,
             journal: Journal::default(),
         })
     }
@@ -154,7 +164,8 @@ impl Script {
     ///
     /// The answer is the one of the first expectation, in declaration order, that matches the request and has a call
     /// left, which it takes. A request no expectation matches is answered with an `OperationNotSupported` problem, and
-    /// [`verify`](Self::verify) reports it. The request is kept for [`received`](Self::received) before it is answered.
+    /// [`verify`](Self::verify) reports it unless the script tolerates it ([`Unmatched`]). The request is kept for
+    /// [`received`](Self::received) before it is answered.
     /// The answer to a HEAD request has no body (RFC 9110 section 9.3.2).
     ///
     /// An answer whose body holds NGSI-LD terms carries the `@context` of the request (clause 6.3.5): the `@context`
@@ -201,15 +212,19 @@ impl Script {
         self.journal.requests()
     }
 
-    /// Checks that every expectation was called as often as it asks and that every request was matched.
+    /// Checks that every expectation was called as often as it asks and, unless the script tolerates them
+    /// ([`Unmatched::Tolerated`]), that every request was matched.
     ///
     /// # Errors
     ///
     /// Returns [`Unmet`] listing the expectations that were not called as often as they ask and the requests no
-    /// expectation matched.
+    /// expectation matched, unless the script tolerates them.
     pub fn verify(&self) -> Result<(), Unmet> {
         let expectations: Vec<_> = self.rules.iter().filter_map(Rule::unmet).collect();
-        let requests = self.journal.unmatched();
+        let requests = match self.unmatched {
+            Unmatched::Reported => self.journal.unmatched(),
+            Unmatched::Tolerated => Vec::new(),
+        };
         if expectations.is_empty() && requests.is_empty() {
             Ok(())
         } else {
