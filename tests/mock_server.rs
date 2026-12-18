@@ -1,18 +1,20 @@
-//! A script served on a socket by `mock::Server`: a client reaches it over HTTP/1.1 and HTTP/2, the server refuses a
-//! body over its limit and goes on serving, answers in the HTTP version of each request, answers concurrent requests,
-//! and closes its socket once its task ends.
+//! A script served on a socket by `mock::Server`: a client reaches it over HTTP/1.1 and HTTP/2, the script keeps each
+//! request as the client sent it, the server refuses a body over its limit and goes on serving, answers in the HTTP
+//! version of each request, answers concurrent requests, and closes its socket once its task ends.
 
 use bytes::Bytes;
 use headers::{ETag, HeaderMapExt};
-use http::{Response, StatusCode, Version};
-use iri_rs::iri;
+use http::{Method, Response, StatusCode, Version};
+use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
     client::{Client, ReqwestTransport, Transport},
     http::{
+        CreateOutcome,
         Endpoint,
         Page,
         ResponseContext,
-        operation::{Head, Operation, QueryEntities, RetrieveEntity},
+        headers::OptionalHeader,
+        operation::{CreateEntity, Head, Operation, QueryEntities, RetrieveEntity},
     },
     mock::{Answer, Calls, Expectation, Script, Server},
     model::{Entity, EntityId, Lossless, Output},
@@ -106,6 +108,32 @@ async fn a_client_speaking_http2_from_the_start_is_answered_over_http2() {
     let response = transport.send(request).await.unwrap();
     assert_eq!(response.version(), Version::HTTP_2);
     assert_fast_vehicles(&query.decode(&context, response).unwrap());
+    script.verify().unwrap();
+    serving.abort();
+}
+
+#[tokio::test]
+async fn a_served_script_keeps_each_request_as_the_client_sent_it() {
+    let server = Server::bind(LOOPBACK).await.unwrap();
+    let endpoint = server.endpoint().unwrap();
+    let vehicle = Entity::builder()
+        .id(iri!("urn:ngsi-ld:Vehicle:A4567"))
+        .entity_type("Vehicle")
+        .property("speed", 80)
+        .build()
+        .unwrap();
+    let create = CreateEntity::builder().entity(&vehicle).build();
+    let created = CreateOutcome::Created {
+        location: OptionalHeader::Valid(IriRefBuf::new("/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A4567".to_owned()).unwrap()),
+    };
+    let expectation = Expectation::of(&create).answer(Answer::outcome(created));
+    let script = Arc::new(Script::builder().endpoint(endpoint.clone()).expectation(expectation).build().unwrap());
+    let serving = tokio::spawn(server.serve(Arc::clone(&script)));
+    client(&endpoint).entities().create(&vehicle).send().await.unwrap();
+    let [received] = <[_; 1]>::try_from(script.received()).unwrap();
+    assert_eq!(received.method(), Method::POST);
+    assert_eq!(received.uri().path(), "/ngsi-ld/v1/entities");
+    assert_eq!(received.body(), create.to_request(&endpoint).unwrap().body());
     script.verify().unwrap();
     serving.abort();
 }

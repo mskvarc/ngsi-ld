@@ -33,7 +33,7 @@
 //! A problem is answered with the status Table 6.3.2-1 gives its type (clause 6.3.3), and an [`UncheckedAnswer`] is an
 //! answer outside the specification.
 //! [`Script::verify`] reports the expectations that were not called as often as they asked, and every
-//! request no expectation matched.
+//! request no expectation matched; [`Script::received`] lists every request the script answered, as it received it.
 //!
 //! With the `mock-server` feature, a `Server` runs a script on a socket, as a mock broker that a client reaches over
 //! HTTP or as a static context source that a broker forwards requests to.

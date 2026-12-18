@@ -267,6 +267,10 @@ mod matching;
 #[path = "mock/calls.rs"]
 mod calls;
 
+/// The requests a script keeps, as it received them.
+#[path = "mock/received.rs"]
+mod received;
+
 /// A client sending through a script.
 #[path = "mock/transport.rs"]
 mod transport;

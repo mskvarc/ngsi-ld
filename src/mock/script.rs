@@ -6,21 +6,23 @@ use crate::{
         Answerable,
         Expectation,
         ScriptError,
-        UnmatchedRequest,
         Unmet,
         answer::problem,
         canonical::{CanonicalRequest, path::Root},
         expectation::Compile,
-        script::rule::Rule,
+        script::{
+            journal::{Journal, Matching},
+            rule::Rule,
+        },
     },
     shareable::shareable,
 };
 use bon::bon;
 use bytes::Bytes;
 use http::{Request, Response};
-use std::sync::{Mutex, PoisonError};
 
 pub(super) mod error;
+mod journal;
 pub(super) mod rule;
 
 /// The canned answers of an endpoint: a mock broker for testing a client, or a mock or static context source for
@@ -30,8 +32,8 @@ pub(super) mod rule;
 /// through the request pipeline and whose answers it writes, refusing what cannot be answered. [`Script::respond`]
 /// answers a request with the first expectation, in declaration order, whose request it matches and that has a call
 /// left; a request no expectation matches is answered with an `OperationNotSupported` problem (NGSI-LD Table
-/// 6.3.2-1) and recorded. [`Script::verify`] reports the expectations not called as often as they ask and every request
-/// recorded.
+/// 6.3.2-1). [`Script::verify`] reports the expectations not called as often as they ask and every request no
+/// expectation matched, and [`Script::received`] lists every request the script answered, as it received it.
 ///
 /// The path of a request is compared below the root of the endpoint, whatever host and port it names, and the tenant
 /// of the endpoint is required of every request. [`Strictness`](crate::mock::Strictness) says which parts of a request
@@ -86,6 +88,10 @@ pub(super) mod rule;
 ///     BatchOutcome::Done
 /// );
 /// script.verify()?;
+/// assert_eq!(
+///     script.received()[0].uri().path(),
+///     "/ngsi-ld/v1/entities/urn:ngsi-ld:Vehicle:A4567"
+/// );
 /// # Ok(())
 /// # }
 /// ```
@@ -97,8 +103,8 @@ pub struct Script {
     root: Root,
     /// The expectations, in declaration order.
     rules: Vec<Rule>,
-    /// The requests no expectation matched, in the order received.
-    unmatched: Mutex<Vec<UnmatchedRequest>>,
+    /// The requests the script answered, in the order received.
+    journal: Journal,
 }
 
 #[bon]
@@ -124,7 +130,7 @@ impl Script {
             endpoint,
             root,
             rules,
-            unmatched: Mutex::default(),
+            journal: Journal::default(),
         })
     }
 }
@@ -147,8 +153,9 @@ impl Script {
     /// Answers `request`.
     ///
     /// The answer is the one of the first expectation, in declaration order, that matches the request and has a call
-    /// left, which it takes. A request no expectation matches is answered with an `OperationNotSupported` problem and
-    /// recorded for [`verify`](Self::verify). The answer to a HEAD request has no body (RFC 9110 section 9.3.2).
+    /// left, which it takes. A request no expectation matches is answered with an `OperationNotSupported` problem, and
+    /// [`verify`](Self::verify) reports it. The request is kept for [`received`](Self::received) before it is answered.
+    /// The answer to a HEAD request has no body (RFC 9110 section 9.3.2).
     ///
     /// An answer whose body holds NGSI-LD terms carries the `@context` of the request (clause 6.3.5): the `@context`
     /// member of its body when it is a POST, PATCH or PUT sent as `application/ld+json`, else the one the JSON-LD
@@ -177,12 +184,21 @@ impl Script {
     pub fn respond(&self, request: &Request<Bytes>) -> Response<Bytes> {
         let received = CanonicalRequest::of(request, &self.root);
         if let Some(answer) = self.rules.iter().find_map(|rule| rule.take(&received)) {
+            self.journal.record(request, Matching::Matched);
             return answer.respond_to(request);
         }
-        // The record outlives the request; it keeps the method and URI it reports.
-        let unmatched = UnmatchedRequest::new(request.method().clone(), request.uri().clone());
-        self.unmatched.lock().unwrap_or_else(PoisonError::into_inner).push(unmatched);
+        self.journal.record(request, Matching::Unmatched);
         problem::not_supported(request).respond_to(request)
+    }
+
+    /// Every request the script answered, matched or not, in the order received, each as it was received: its method,
+    /// URI, version, headers and body.
+    ///
+    /// The script keeps every request it answers for as long as it lives. A request is listed before its answer is
+    /// returned, so a client that has read an answer finds its request listed.
+    #[must_use]
+    pub fn received(&self) -> Vec<Request<Bytes>> {
+        self.journal.requests()
     }
 
     /// Checks that every expectation was called as often as it asks and that every request was matched.
@@ -193,8 +209,7 @@ impl Script {
     /// expectation matched.
     pub fn verify(&self) -> Result<(), Unmet> {
         let expectations: Vec<_> = self.rules.iter().filter_map(Rule::unmet).collect();
-        // The report outlives the script it is read from; it keeps its own copy of the record.
-        let requests = self.unmatched.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let requests = self.journal.unmatched();
         if expectations.is_empty() && requests.is_empty() {
             Ok(())
         } else {

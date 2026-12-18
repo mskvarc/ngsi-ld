@@ -176,5 +176,6 @@ fn concurrent_requests_each_take_a_call_of_an_exact_count() {
         threads.into_iter().map(|thread| thread.join().unwrap()).collect()
     });
     assert_eq!(statuses, [StatusCode::NO_CONTENT; 64]);
+    assert_eq!(script.received().len(), 64);
     script.verify().unwrap();
 }
