@@ -15,7 +15,7 @@ use ngsi_ld::{
         headers::{ContentType, Link, Location},
         operation::{DeleteEntity, Operation, RetrieveEntity},
     },
-    model::{Entity, EntityId, ErrorType, Lossless, NgsiLdMediaType, ProblemDetails, RawJson, Representation},
+    model::{Entity, EntityId, ErrorType, Lossless, NgsiLdMediaType, ProblemDetails, RawJson},
     query::projection::Projection,
 };
 use std::{
@@ -132,7 +132,7 @@ async fn main() -> anyhow::Result<()> {
 
     let stand_in = StandIn {
         location: Location::try_new(IriRefBuf::new(VEHICLE.to_owned())?)?,
-        vehicle: vehicle.render(Representation::Normalized),
+        vehicle: vehicle.render(Lossless::Normalized),
         link: Link::core_context(),
         received: Mutex::default(),
     };
@@ -140,7 +140,7 @@ async fn main() -> anyhow::Result<()> {
     let created = client.entities().create(&vehicle).send().await?;
     println!("created through the client: {created:?}");
     let retrieved = client.entities().retrieve(&vehicle.id).send().await?.into_body();
-    println!("retrieved through the client: {}", retrieved.render(Representation::Concise));
+    println!("retrieved through the client: {}", retrieved.render(Lossless::Concise));
     // Any operation can go through the client, not only those its methods build.
     let deleted = client.send(&DeleteEntity::builder().id(&vehicle.id).build()).await?;
     println!("deleted through the client: {deleted:?}");
@@ -156,7 +156,7 @@ async fn main() -> anyhow::Result<()> {
     println!("built {} {}", request.method(), request.uri());
     let response = exchange(&request, &held, &link);
     let retrieved = retrieve.decode(&ResponseContext::new(&request), response)?.into_body();
-    println!("read {}", retrieved.render(Representation::Concise));
+    println!("read {}", retrieved.render(Lossless::Concise));
 
     let missing = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
     let mut retrieve_missing = retrieve;
@@ -164,7 +164,7 @@ async fn main() -> anyhow::Result<()> {
     let request = retrieve_missing.to_request(&endpoint)?;
     let response = exchange(&request, &held, &link);
     match retrieve_missing.decode(&ResponseContext::new(&request), response) {
-        Ok(found) => println!("read {}", found.into_body().render(Representation::Concise)),
+        Ok(found) => println!("read {}", found.into_body().render(Lossless::Concise)),
         Err(error) => println!("read the answer for {missing} as: {error}"),
     }
     Ok(())

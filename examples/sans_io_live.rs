@@ -15,7 +15,7 @@ use ngsi_ld::{
         ResponseError,
         operation::{BatchDelete, CreateEntity, Operation, QueryEntities, ResultsCount, RetrieveEntity},
     },
-    model::{Entity, EntityId, Lossless, Representation},
+    model::{Entity, EntityId, Lossless},
     query::{SelectorType, q::Query},
 };
 use std::env;
@@ -69,7 +69,7 @@ fn main() -> anyhow::Result<()> {
 
     let retrieve = RetrieveEntity::builder().id(&ids[0]).format(Lossless::Concise).build();
     let retrieved = perform(&agent, &endpoint, &retrieve)?.into_body();
-    println!("  {}", retrieved.render(Representation::Concise));
+    println!("  {}", retrieved.render(Lossless::Concise));
 
     let vehicles: SelectorType = "Vehicle".parse()?;
     let fast: Query = "speed>50".parse()?;
@@ -82,14 +82,14 @@ fn main() -> anyhow::Result<()> {
     let page = perform(&agent, &endpoint, &query)?;
     println!("  {} of {:?} vehicles match", page.items().len(), page.total());
     for vehicle in page.items() {
-        println!("  {}", vehicle.render(Representation::Concise));
+        println!("  {}", vehicle.render(Lossless::Concise));
     }
 
     let missing = EntityId::from(iri!("urn:ngsi-ld:Vehicle:Y9999"));
     let mut retrieve_missing = retrieve;
     retrieve_missing.id = &missing;
     match perform(&agent, &endpoint, &retrieve_missing) {
-        Ok(found) => println!("  {}", found.into_body().render(Representation::Concise)),
+        Ok(found) => println!("  {}", found.into_body().render(Lossless::Concise)),
         Err(error) => {
             let Some(ResponseError::Problem { status, details, .. }) = error.downcast_ref() else {
                 return Err(error);

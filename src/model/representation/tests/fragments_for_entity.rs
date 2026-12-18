@@ -1,7 +1,7 @@
 //! Fragments that name their entity, the elements of Batch Entity Update and Merge (clauses 5.6.9.3 and
 //! 5.6.20.3): built with `id` and `type`, written with them first.
 
-use crate::model::{Complete, Entity, EntityFragment, Lossless, ProblemKind, Representation};
+use crate::model::{Complete, Entity, EntityFragment, Lossless, ProblemKind};
 use iri_rs::iri;
 use pretty_assertions::assert_eq;
 
@@ -40,7 +40,7 @@ fn an_entity_turned_into_a_fragment_names_the_entity_and_writes_as_the_entity() 
         .property("speed", 80)
         .build()
         .unwrap();
-    let text = entity.render(Representation::Normalized).to_string();
+    let text = entity.render(Lossless::Normalized).to_string();
     let fragment: EntityFragment<Complete> = entity.into_fragment();
     assert_eq!(fragment.id.as_str(), "urn:ngsi-ld:Vehicle:A4567");
     assert_eq!(fragment.render(Lossless::Normalized).to_string(), text);

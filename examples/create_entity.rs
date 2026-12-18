@@ -8,7 +8,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::CreateOutcome,
-    model::{DateTime, Entity, EntityId, ListProperty, ListRelationship, Relationship, Representation, Value, VocabTerm},
+    model::{DateTime, Entity, EntityId, ListProperty, ListRelationship, Lossless, Relationship, Value, VocabTerm},
 };
 use std::{env, slice};
 use url::Url;
@@ -53,7 +53,7 @@ async fn main() -> anyhow::Result<()> {
     // Removes what an earlier run left behind; an id the broker does not hold is reported, not an error.
     client.entities().batch_delete(slice::from_ref(&vehicle.id)).send().await?;
 
-    println!("sending:\n{}", vehicle.render(Representation::Normalized));
+    println!("sending:\n{}", vehicle.render(Lossless::Normalized));
     match client.entities().create(&vehicle).send().await? {
         CreateOutcome::Created { location } => println!("created {} at {location:?}", vehicle.id),
         CreateOutcome::PartiallyCreated { location, result } => {
@@ -62,7 +62,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let stored = client.entities().retrieve(&vehicle.id).send().await?.into_body();
-    println!("read back:\n{}", stored.render(Representation::Normalized));
+    println!("read back:\n{}", stored.render(Lossless::Normalized));
 
     client.entities().delete(&vehicle.id).send().await?;
     println!("deleted {}", vehicle.id);

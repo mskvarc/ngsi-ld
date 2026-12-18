@@ -8,7 +8,7 @@ use cefact_units::UnitCode;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{DateTime, Entity, EntityId, Lossless, Property, Relationship, Representation},
+    model::{DateTime, Entity, EntityId, Lossless, Property, Relationship},
 };
 use std::{env, slice};
 use url::Url;
@@ -39,9 +39,9 @@ async fn main() -> anyhow::Result<()> {
     println!("created {}", vehicle.id);
 
     let normalized = client.entities().retrieve(&vehicle.id).send().await?.into_body();
-    println!("normalized:\n{}", normalized.render(Representation::Normalized));
+    println!("normalized:\n{}", normalized.render(Lossless::Normalized));
     let concise = client.entities().retrieve(&vehicle.id).form(Lossless::Concise).send().await?.into_body();
-    println!("concise:\n{}", concise.render(Representation::Concise));
+    println!("concise:\n{}", concise.render(Lossless::Concise));
     let simplified = client.entities().retrieve_simplified(&vehicle.id).send().await?.into_body();
     println!("simplified:\n{}", simplified.render());
 

@@ -7,7 +7,7 @@ use anyhow::Context;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{AttributeKind, Entity, EntityFragment, Lossless, Representation},
+    model::{AttributeKind, Entity, EntityFragment, Lossless},
 };
 use std::{env, slice};
 use url::Url;
@@ -29,7 +29,7 @@ async fn main() -> anyhow::Result<()> {
     client.entities().batch_delete(slice::from_ref(&vehicle.id)).send().await?;
 
     client.entities().create(&vehicle).send().await?;
-    println!("created:\n{}", vehicle.render(Representation::Normalized));
+    println!("created:\n{}", vehicle.render(Lossless::Normalized));
 
     let fragment = EntityFragment::builder()
         .property("speed", 50)
@@ -38,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
     println!("merging:\n{}", fragment.render(Lossless::Normalized));
     client.entities().merge(&vehicle.id, &fragment).send().await?;
     let merged = client.entities().retrieve(&vehicle.id).send().await?.into_body();
-    println!("after the merge:\n{}", merged.render(Representation::Normalized));
+    println!("after the merge:\n{}", merged.render(Lossless::Normalized));
 
     client.entities().delete(&vehicle.id).send().await?;
     println!("deleted {}", vehicle.id);

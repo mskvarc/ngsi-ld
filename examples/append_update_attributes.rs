@@ -9,7 +9,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::{UpdateOutcome, operation::Overwrite},
-    model::{Attribute, AttributeName, DateTime, Entity, EntityFragment, EntityId, Input, Property, Representation},
+    model::{Attribute, AttributeName, DateTime, Entity, EntityFragment, EntityId, Input, Lossless, Property},
 };
 use std::{env, slice};
 use url::Url;
@@ -21,7 +21,7 @@ async fn print_step(client: &Client<ReqwestTransport>, step: &str, outcome: Upda
         UpdateOutcome::Partial(result) => println!("{step}: not updated {:?}", result.not_updated),
     }
     let stored = client.entities().retrieve(id).send().await?.into_body();
-    println!("{}", stored.render(Representation::Concise));
+    println!("{}", stored.render(Lossless::Concise));
     Ok(())
 }
 
@@ -42,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
     let id = &vehicle.id;
     entities.batch_delete(slice::from_ref(id)).send().await?;
     entities.create(&vehicle).send().await?;
-    println!("created:\n{}", vehicle.render(Representation::Concise));
+    println!("created:\n{}", vehicle.render(Lossless::Concise));
 
     let appended = EntityFragment::builder()
         .property("color", "white")

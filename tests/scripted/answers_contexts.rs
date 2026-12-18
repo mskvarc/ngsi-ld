@@ -17,7 +17,7 @@ use ngsi_ld::{
         headers::{Accept, ContentType, GeoJsonBody, Link, LinkValue, Prefer, RelationType},
         operation::{GeoJson, Operation, QueryEntities, QueryMethod, RetrieveEntity},
     },
-    model::{CORE_CONTEXT, Context, ContextEntry, Entity, FeatureCollection, InlineContext, Lossless, NgsiLdMediaType, Output, RawJson, Representation},
+    model::{CORE_CONTEXT, Context, ContextEntry, Entity, FeatureCollection, InlineContext, Lossless, NgsiLdMediaType, Output, RawJson},
     scripted::{Answer, Expectation, Script},
 };
 use pretty_assertions::assert_eq;
@@ -73,7 +73,7 @@ fn vehicles_with_context(context: Option<&Context>) -> [Entity<Output>; 2] {
 
 /// The JSON array of `vehicles` in normalized representation.
 fn rendered(vehicles: &[Entity<Output>]) -> String {
-    RawJson::array(vehicles.iter().map(|vehicle| vehicle.render(Representation::Normalized))).to_string()
+    RawJson::array(vehicles.iter().map(|vehicle| vehicle.render(Lossless::Normalized))).to_string()
 }
 
 /// The `Content-Type` of `response`.
@@ -263,12 +263,12 @@ fn a_malformed_context_link_is_answered_as_no_link_in_either_placement() {
     let linked = answered(NgsiLdMediaType::Json);
     assert_eq!(content_type(&linked), Some(ContentType::NgsiLd(NgsiLdMediaType::Json)));
     assert_eq!(linked.headers().typed_get::<Link>(), Some(context_link(CORE_CONTEXT.as_str())));
-    assert_eq!(body(&linked), returned_vehicle(id.as_str(), 80).render(Representation::Normalized).to_string());
+    assert_eq!(body(&linked), returned_vehicle(id.as_str(), 80).render(Lossless::Normalized).to_string());
 
     let embedded = answered(NgsiLdMediaType::JsonLd);
     assert_eq!(content_type(&embedded), Some(ContentType::NgsiLd(NgsiLdMediaType::JsonLd)));
     assert!(!embedded.headers().contains_key(LINK));
     let mut expected = returned_vehicle(id.as_str(), 80);
     expected.context = Some(reference(CORE_CONTEXT.as_str()));
-    assert_eq!(body(&embedded), expected.render(Representation::Normalized).to_string());
+    assert_eq!(body(&embedded), expected.render(Lossless::Normalized).to_string());
 }

@@ -8,7 +8,7 @@ use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
     client::{Client, ContextSource, ReqwestTransport},
     linked_data::ContextProcessor,
-    model::{Context, ContextEntry, ContextId, Entity, Representation},
+    model::{Context, ContextEntry, ContextId, Entity, Lossless},
     query::q::{self, Query},
 };
 use std::{env, slice};
@@ -61,10 +61,10 @@ async fn main() -> anyhow::Result<()> {
         .build()?;
     fleet.entities().batch_delete(slice::from_ref(&vehicle.id)).send().await?;
     fleet.entities().create(&vehicle).send().await?;
-    println!("the fleet writes {}", vehicle.render(Representation::Concise));
+    println!("the fleet writes {}", vehicle.render(Lossless::Concise));
 
     let read = garage.entities().retrieve(&vehicle.id).send().await?.into_body();
-    println!("the garage reads {}", read.render(Representation::Concise));
+    println!("the garage reads {}", read.render(Lossless::Concise));
     let page = garage.entities().query().entity_type("Car").q(q::attr("velocity").gt(50)).send().await?;
     println!("the garage's query for cars with velocity>50 finds {} vehicle(s)", page.items().len());
 

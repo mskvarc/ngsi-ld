@@ -8,7 +8,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::operation::ResultsCount,
-    model::{Entity, EntityId, Representation},
+    model::{Entity, EntityId, Lossless},
     query::{
         projection::{self, EntityMember},
         q,
@@ -70,7 +70,7 @@ async fn main() -> anyhow::Result<()> {
     while let Some(page) = pages.next().await {
         println!("page {number}:");
         for vehicle in page?.items() {
-            println!("  {}", vehicle.render(Representation::Concise));
+            println!("  {}", vehicle.render(Lossless::Concise));
         }
         number += 1;
     }

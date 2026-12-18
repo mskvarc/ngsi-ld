@@ -11,7 +11,7 @@ use ngsi_ld::{
         Page,
         operation::{QueryEntities, RetrieveSourceIdentity},
     },
-    model::{ContextSourceIdentity, DateTime, Entity, Lossless, Representation, UrlDraft},
+    model::{ContextSourceIdentity, DateTime, Entity, Lossless, UrlDraft},
     query::SelectorType,
     registration::{CSourceRegistration, RegistrationInfo},
     scripted::{Answer, Calls, Expectation, Script, Server},
@@ -31,7 +31,7 @@ const EVERY_INTERFACE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECI
 async fn list_trucks(client: &Client<ReqwestTransport>) -> anyhow::Result<()> {
     let page = client.entities().query().entity_type("Truck").send().await?;
     for truck in page.items() {
-        println!("  {}", truck.render(Representation::Concise));
+        println!("  {}", truck.render(Lossless::Concise));
     }
     Ok(())
 }

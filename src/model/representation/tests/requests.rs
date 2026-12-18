@@ -19,7 +19,6 @@ use crate::model::{
     Output,
     ProblemKind,
     RawJson,
-    Representation,
     Value,
     representation::{
         tests::read_request,
@@ -102,7 +101,7 @@ fn a_request_property_holding_the_null_as_a_member_value_inside_a_json_literal_i
         let attribute = format!(r#"{{"type":"Property","value":{}}}"#, literal(held));
         let read = request_with(&attribute, Lossless::Normalized).unwrap_or_else(|error| panic!("{held}: {error:?}"));
         assert_eq!(
-            read.render(Representation::Normalized).to_string(),
+            read.render(Lossless::Normalized).to_string(),
             format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{attribute}}}"#)
         );
     }
@@ -211,7 +210,7 @@ const WITH_CONTEXT: &str = r#"{"id":"urn:ngsi-ld:T:1","type":"T","speed":{"type"
 fn a_request_entity_keeps_its_context_and_render_writes_it_last() {
     let entity = read_request(WITH_CONTEXT, Lossless::Normalized).unwrap();
     assert_eq!(entity.context.as_ref().map(|context| context.references().count()), Some(2));
-    assert_eq!(entity.render(Representation::Normalized).to_string(), WITH_CONTEXT);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), WITH_CONTEXT);
 }
 
 #[test]
@@ -240,7 +239,7 @@ fn a_built_entity_carries_the_context_it_is_given() {
     let context = Context::from(IriRefBuf::new("https://example.org/context.jsonld").unwrap());
     let entity = Entity::builder().id(iri!("urn:ngsi-ld:T:1")).entity_type("T").context(context).build().unwrap();
     assert_eq!(
-        entity.render(Representation::Concise).to_string(),
+        entity.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:T:1","type":"T","@context":"https://example.org/context.jsonld"}"#
     );
 }
@@ -255,7 +254,7 @@ fn an_entity_is_written_in_canonical_member_order_whatever_order_it_was_read_in(
     let canonical: Json = r#"{"id":"urn:ngsi-ld:T:1","type":"T","scope":"/Madrid","b":{"type":"Property","value":2,"observedAt":"2020-01-01T00:00:00Z"},"a":{"type":"Relationship","objectType":"T","object":"urn:ngsi-ld:T:2"},"createdAt":"2020-01-01T00:00:00Z","modifiedAt":"2020-01-02T00:00:00Z","@context":"https://example.org/context.jsonld"}"#
         .parse()
         .unwrap();
-    assert_eq!(read.render(Representation::Normalized).to_string(), canonical.compact_print().to_string());
+    assert_eq!(read.render(Lossless::Normalized).to_string(), canonical.compact_print().to_string());
 }
 
 #[test]
@@ -277,7 +276,7 @@ fn into_input_drops_system_members() {
     )
     .unwrap();
     assert_eq!(
-        output.into_input().unwrap().render(Representation::Normalized).to_string(),
+        output.into_input().unwrap().render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:T:1","type":"T","speed":{"type":"Property","value":1}}"#
     );
 }
@@ -295,20 +294,16 @@ fn a_request_document_refuses_system_members() {
 #[test]
 fn a_request_holds_the_json_null_literal_as_a_property_value_in_both_forms() {
     let literal = r#"{"@type":"@json","@value":null}"#;
-    for (form, representation, attribute) in [
-        (
-            Lossless::Normalized,
-            Representation::Normalized,
-            format!(r#"{{"type":"Property","value":{literal}}}"#),
-        ),
-        (Lossless::Concise, Representation::Concise, literal.to_owned()),
+    for (form, attribute) in [
+        (Lossless::Normalized, format!(r#"{{"type":"Property","value":{literal}}}"#)),
+        (Lossless::Concise, literal.to_owned()),
     ] {
         let entity = request_with(&attribute, form).unwrap();
         let Some(Attribute::Property(x)) = entity.attribute(&"x".parse().unwrap()).map(Instances::first) else {
             panic!("x is not a Property");
         };
         assert!(x.value().is_json_null());
-        let text = entity.render(representation).to_string();
+        let text = entity.render(form).to_string();
         assert!(text.contains(literal), "{text}");
         assert_eq!(read_request(&text, form).unwrap(), entity);
     }
@@ -323,17 +318,17 @@ fn a_property_built_with_the_json_null_literal_writes_it_and_reads_it_back() {
         .build()
         .unwrap();
     let normalized = r#"{"id":"urn:ngsi-ld:T:1","type":"T","x":{"type":"Property","value":{"@type":"@json","@value":null}}}"#;
-    assert_eq!(entity.render(Representation::Normalized).to_string(), normalized);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), normalized);
     assert_eq!(read_request(normalized, Lossless::Normalized).unwrap(), entity);
 }
 
 #[test]
 fn a_response_entity_holds_the_json_null_literal_spelled_with_the_term_type() {
     let canonical = r#"{"@type":"@json","@value":null}"#;
-    for (form, representation) in [(Lossless::Normalized, Representation::Normalized), (Lossless::Concise, Representation::Concise)] {
+    for form in [Lossless::Normalized, Lossless::Concise] {
         let text = r#"{"id":"urn:ngsi-ld:T:1","type":"T","x":{"type":"Property","value":{"@value":null,"type":"@json"}}}"#;
         let entity = Entity::<Output>::parse(text, form).unwrap();
-        let written = entity.render(representation).to_string();
+        let written = entity.render(form).to_string();
         assert!(written.contains(canonical), "{written}");
     }
 }
@@ -341,13 +336,9 @@ fn a_response_entity_holds_the_json_null_literal_spelled_with_the_term_type() {
 #[test]
 fn a_property_value_holding_a_non_null_json_literal_reads_as_the_literal_in_both_forms() {
     let literal = r#"{"@type":"@json","@value":{"a":1,"b":[true,null]}}"#;
-    for (form, representation, attribute) in [
-        (
-            Lossless::Normalized,
-            Representation::Normalized,
-            format!(r#"{{"type":"Property","value":{literal}}}"#),
-        ),
-        (Lossless::Concise, Representation::Concise, literal.to_owned()),
+    for (form, attribute) in [
+        (Lossless::Normalized, format!(r#"{{"type":"Property","value":{literal}}}"#)),
+        (Lossless::Concise, literal.to_owned()),
     ] {
         let entity = request_with(&attribute, form).unwrap();
         let Some(Attribute::Property(x)) = entity.attribute(&"x".parse().unwrap()).map(Instances::first) else {
@@ -355,7 +346,7 @@ fn a_property_value_holding_a_non_null_json_literal_reads_as_the_literal_in_both
         };
         assert_eq!(x.value(), &Value::JsonLiteral(r#"{"a":1,"b":[true,null]}"#.parse().unwrap()));
         assert_eq!(x.value().to_string(), literal);
-        let text = entity.render(representation).to_string();
+        let text = entity.render(form).to_string();
         assert!(text.contains(literal), "{text}");
         assert_eq!(read_request(&text, form).unwrap(), entity);
     }
@@ -367,7 +358,7 @@ fn a_response_property_value_holding_a_non_null_json_literal_spelled_with_the_te
     let entity = |value: &str| format!(r#"{{"id":"urn:ngsi-ld:T:1","type":"T","x":{{"type":"Property","value":{value}}}}}"#);
     let read = Entity::<Output>::parse(&entity(r#"{"@value":{"a":null},"type":"@json"}"#), Lossless::Normalized).unwrap();
     assert_eq!(
-        read.render(Representation::Normalized).to_string(),
+        read.render(Lossless::Normalized).to_string(),
         entity(r#"{"@type":"@json","@value":{"a":null}}"#)
     );
 }
@@ -390,7 +381,7 @@ fn a_response_property_value_holding_a_json_literal_under_an_expanded_term_holds
             Some(&Value::JsonLiteral(r#"{"a":1,"b":[true,null]}"#.parse().unwrap())),
             "{literal}"
         );
-        assert_eq!(entity.render(Representation::Normalized).to_string(), document(canonical));
+        assert_eq!(entity.render(Lossless::Normalized).to_string(), document(canonical));
     }
 }
 
@@ -411,7 +402,7 @@ fn an_object_type_is_a_term_so_it_may_hold_a_hyphen() {
     ] {
         let attribute = format!(r#"{{"type":"Relationship","object":"urn:ngsi-ld:T:2","objectType":{object_type}}}"#);
         let entity = request_with(&attribute, Lossless::Normalized).unwrap();
-        let text = entity.render(Representation::Normalized).to_string();
+        let text = entity.render(Lossless::Normalized).to_string();
         assert!(text.contains(&format!(r#""objectType":{written}"#)), "{text}");
     }
     assert!(

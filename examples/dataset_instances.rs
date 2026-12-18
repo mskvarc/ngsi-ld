@@ -8,7 +8,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::operation::InstanceSelection,
-    model::{AttributeName, DatasetId, Entity, Instances, Property, Representation},
+    model::{AttributeName, DatasetId, Entity, Instances, Lossless, Property},
 };
 use std::{env, slice};
 use url::Url;
@@ -36,12 +36,12 @@ async fn main() -> anyhow::Result<()> {
     client.entities().batch_delete(slice::from_ref(&vehicle.id)).send().await?;
 
     client.entities().create(&vehicle).send().await?;
-    println!("created:\n{}", vehicle.render(Representation::Normalized));
+    println!("created:\n{}", vehicle.render(Lossless::Normalized));
 
     let speed: AttributeName = "speed".parse()?;
     let stored = client.entities().retrieve(&vehicle.id).send().await?.into_body();
     let count = stored.attribute(&speed).map_or(0, Instances::len);
-    println!("read back with {count} instances of speed:\n{}", stored.render(Representation::Normalized));
+    println!("read back with {count} instances of speed:\n{}", stored.render(Lossless::Normalized));
 
     let gps = DatasetId::from(iri!("urn:ngsi-ld:dataset:gps"));
     client
@@ -53,7 +53,7 @@ async fn main() -> anyhow::Result<()> {
     println!("deleted the instance {gps}");
     let remaining = client.entities().retrieve(&vehicle.id).send().await?.into_body();
     let count = remaining.attribute(&speed).map_or(0, Instances::len);
-    println!("{count} instances of speed remain:\n{}", remaining.render(Representation::Normalized));
+    println!("{count} instances of speed remain:\n{}", remaining.render(Lossless::Normalized));
 
     client.entities().delete(&vehicle.id).send().await?;
     println!("deleted {}", vehicle.id);

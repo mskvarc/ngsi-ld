@@ -7,7 +7,7 @@ use anyhow::Context;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{Entity, EntityId, Representation},
+    model::{Entity, EntityId, Lossless},
 };
 use std::env;
 use url::Url;
@@ -17,7 +17,7 @@ async fn print_remaining(client: &Client<ReqwestTransport>, ids: &[EntityId]) ->
     let page = client.entities().query().entity_type("Vehicle").ids(ids.to_vec()).send().await?;
     println!("{} entities left:", page.items().len());
     for entity in page.items() {
-        println!("  {}", entity.render(Representation::Concise));
+        println!("  {}", entity.render(Lossless::Concise));
     }
     Ok(())
 }

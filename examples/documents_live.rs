@@ -9,7 +9,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::operation::SystemAttributes,
-    model::{Attribute, AttributeKind, AttributeName, DateTime, Entity, EntityFragment, EntityId, Output, PatchMember, Property, Representation},
+    model::{Attribute, AttributeKind, AttributeName, DateTime, Entity, EntityFragment, EntityId, Lossless, Output, PatchMember, Property},
 };
 use std::{env, slice};
 use url::Url;
@@ -26,7 +26,7 @@ async fn show(client: &Client<ReqwestTransport>, id: &EntityId, step: &str) -> a
     let created = stored.output.created_at.as_ref().context("the broker sent no createdAt")?;
     let modified = stored.output.modified_at.as_ref().context("the broker sent no modifiedAt")?;
     println!("{step}: created at {created}, modified at {modified}");
-    println!("  {}", stored.clone().into_input()?.render(Representation::Concise));
+    println!("  {}", stored.clone().into_input()?.render(Lossless::Concise));
     Ok(stored)
 }
 

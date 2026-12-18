@@ -15,7 +15,7 @@ use crate::model::{
     MemberError,
     OneOrMany,
     Output,
-    Representation,
+    SimplifiedEntity,
     Value,
     VocabTerm,
     geometry::{Geometry, Position, Shape},
@@ -274,7 +274,7 @@ fn into_input_drops_the_output_only_members_of_every_kind() {
     )
     .unwrap();
     assert_eq!(
-        output.into_input().unwrap().render(Representation::Normalized).to_string(),
+        output.into_input().unwrap().render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:T:1","type":"T","street":{"type":"Property","value":"Grand Place"},"owner":{"type":"Relationship","object":"urn:ngsi-ld:Person:Bob"}}"#
     );
 }
@@ -287,7 +287,7 @@ fn the_simplified_form_drops_the_output_only_members() {
     )
     .unwrap();
     assert_eq!(
-        output.render(Representation::Simplified).to_string(),
+        SimplifiedEntity::from(&output).render().to_string(),
         r#"{"id":"urn:ngsi-ld:T:1","type":"T","speed":7,"owner":"urn:ngsi-ld:Person:Bob"}"#
     );
 }

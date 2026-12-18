@@ -13,7 +13,7 @@ use ngsi_ld::{
         headers::OptionalHeader,
         operation::{CreateEntity, QueryEntities, RetrieveEntity},
     },
-    model::{Entity, EntityId, ErrorType, Lossless, ProblemDetails, Representation},
+    model::{Entity, EntityId, ErrorType, Lossless, ProblemDetails},
     query::SelectorType,
     scripted::{Answer, Calls, Expectation, Script},
 };
@@ -63,10 +63,10 @@ async fn main() -> anyhow::Result<()> {
     println!("created: {outcome:?}");
     let found = client.entities().query().entity_type("Vehicle").send().await?;
     for vehicle in found.items() {
-        println!("found {}", vehicle.render(Representation::Concise));
+        println!("found {}", vehicle.render(Lossless::Concise));
     }
     match client.entities().retrieve(&missing).send().await {
-        Ok(retrieved) => println!("retrieved {}", retrieved.into_body().render(Representation::Concise)),
+        Ok(retrieved) => println!("retrieved {}", retrieved.into_body().render(Lossless::Concise)),
         Err(error) => match error.error_type() {
             Some(problem) => println!("retrieving {missing} failed with {problem}"),
             None => println!("retrieving {missing} failed: {error}"),

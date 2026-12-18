@@ -10,7 +10,7 @@
 
 use crate::{
     core_strings::{NULL, POINT, reads_as, vehicle},
-    fixtures::{attribute, attribute_name, context, entity, entity_text, notification, representation, response},
+    fixtures::{attribute, attribute_name, context, entity, entity_text, notification, response},
     query_vehicles,
 };
 use endonym::tag::LanguageTag;
@@ -28,7 +28,6 @@ use ngsi_ld::{
         MemberError,
         Output,
         RawJson,
-        Representation,
         SimplifiedEntity,
         SimplifiedValue,
         TaggedString,
@@ -320,7 +319,7 @@ fn a_tagged_string_holding_the_text_of_the_null_is_no_null() {
         .build()
         .unwrap();
     assert_eq!(
-        request.render(Representation::Normalized).to_string(),
+        request.render(Lossless::Normalized).to_string(),
         vehicle(&property(Lossless::Normalized, "name", tagged))
     );
     let concise = entity(Lossless::Concise)(&vehicle(&format!(r#""speed":{tagged}"#))).unwrap();
@@ -489,7 +488,7 @@ fn a_canonical_entity_with_plain_and_tagged_strings_round_trips_byte_for_byte_in
     for form in FORMS {
         let text = canonical(form);
         let read = entity(form)(&text).unwrap();
-        assert_eq!(read.render(representation(form)).to_string(), text);
+        assert_eq!(read.render(form).to_string(), text);
     }
 }
 
@@ -535,6 +534,6 @@ fn a_page_of_entities_with_values_written_as_value_objects_decodes_in_full() {
     let page = decode(&compacted(Lossless::Normalized));
     assert_eq!(page.items(), decode(&canonical(Lossless::Normalized)).items());
     let [read_first, read] = page.items() else { panic!("expected two entities") };
-    assert_eq!(read_first.render(Representation::Normalized).to_string(), first);
-    assert_eq!(read.render(Representation::Normalized).to_string(), canonical(Lossless::Normalized));
+    assert_eq!(read_first.render(Lossless::Normalized).to_string(), first);
+    assert_eq!(read.render(Lossless::Normalized).to_string(), canonical(Lossless::Normalized));
 }

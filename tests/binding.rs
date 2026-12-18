@@ -29,7 +29,7 @@ mod fixtures {
     use jstrict::Value as Json;
     use ngsi_ld::{
         http::{ContextDelivery, Endpoint, ResponseContext, headers::Link},
-        model::{Attribute, AttributeName, Context, DocumentError, Entity, EntityId, Input, Lossless, Output, Representation},
+        model::{Attribute, AttributeName, Context, DocumentError, Entity, EntityId, Input, Lossless, Output},
         query::EntitySelector,
         subscription::{Endpoint as NotificationEndpoint, NotificationParams, Subscription, SubscriptionId},
     };
@@ -103,7 +103,7 @@ mod fixtures {
 
     /// The vehicle as the body of a request, without its context.
     pub(crate) fn vehicle_body() -> Json {
-        let mut body = json(vehicle().render(Representation::Normalized).to_string().as_bytes());
+        let mut body = json(vehicle().render(Lossless::Normalized).to_string().as_bytes());
         // The document the fixture is read from names its context; a request body under `json-with-link` does not.
         body.as_object_mut().unwrap().remove("@context").for_each(drop);
         body
@@ -125,17 +125,9 @@ mod fixtures {
         move |text| Entity::<Output>::parse(text, form)
     }
 
-    /// The representation of `form`.
-    pub(crate) const fn representation(form: Lossless) -> Representation {
-        match form {
-            Lossless::Normalized => Representation::Normalized,
-            Lossless::Concise => Representation::Concise,
-        }
-    }
-
     /// Writes an entity in the representation of `form`.
     pub(crate) fn entity_text(form: Lossless) -> impl Fn(&Entity<Output>) -> String {
-        move |entity| entity.render(representation(form)).to_string()
+        move |entity| entity.render(form).to_string()
     }
 
     /// The attribute name `name`.

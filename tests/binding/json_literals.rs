@@ -11,7 +11,7 @@
 
 use crate::{
     core_strings::vehicle,
-    fixtures::{attribute, attribute_name, endpoint, entity, entity_text, notification, representation},
+    fixtures::{attribute, attribute_name, endpoint, entity, entity_text, notification},
     value_objects::{FORMS, assert_property_value_reads_as, object, property, property_value, raw, simplified_text, simplified_value},
 };
 use ngsi_ld::{
@@ -306,7 +306,7 @@ fn a_built_json_literal_is_written_with_its_value_object_or_bare_under_a_core_js
             .build()
             .unwrap();
         let text = vehicle(&property(Lossless::Normalized, "name", written));
-        assert_eq!(built.render(representation(Lossless::Normalized)).to_string(), text, "{written}");
+        assert_eq!(built.render(Lossless::Normalized).to_string(), text, "{written}");
     }
 }
 

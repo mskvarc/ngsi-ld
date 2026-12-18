@@ -1,6 +1,6 @@
 //! Entities a projection reduced (clauses 4.21 and 6.4.3.2).
 
-use crate::model::{Complete, DocumentErrorKind, Entity, EntityId, Lossless, MemberError, Output, Projected, Representation, SimplifiedEntity};
+use crate::model::{Complete, DocumentErrorKind, Entity, EntityId, Lossless, MemberError, Output, Projected, SimplifiedEntity};
 use pretty_assertions::assert_eq;
 
 #[test]
@@ -10,8 +10,8 @@ fn a_projected_entity_without_id_or_type_round_trips() {
     assert_eq!(entity.id, None);
     assert_eq!(entity.entity_type, None);
     assert_eq!(entity.attributes.len(), 1);
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
-    assert_eq!(entity.render(Representation::Concise).to_string(), r#"{"speed":80}"#);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), text);
+    assert_eq!(entity.render(Lossless::Concise).to_string(), r#"{"speed":80}"#);
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn a_projected_entity_keeps_the_identifying_members_it_has() {
     let entity = Entity::<Output, Projected>::parse(text, Lossless::Normalized).unwrap();
     assert_eq!(entity.id.as_ref().map(EntityId::as_str), Some("urn:ngsi-ld:Vehicle:A4567"));
     assert_eq!(entity.entity_type, None);
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), text);
 }
 
 #[test]

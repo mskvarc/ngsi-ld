@@ -2,7 +2,7 @@
 //! (clause 3.1) or `JsonProperty` json (clause 4.5.24) nests 300 000 levels deep: reading, cloning, comparing as written
 //! and up to spelling, debug-printing, writing and dropping them fit the stack of a test thread.
 
-use ngsi_ld::model::{Entity, Equivalent, Lossless, Output, Representation, SimplifiedEntity};
+use ngsi_ld::model::{Entity, Equivalent, Lossless, Output, SimplifiedEntity};
 
 /// How deep the chain of linked entities goes.
 const DEPTH: usize = 2000;
@@ -31,7 +31,7 @@ fn an_inline_join_2000_levels_deep_reads_clones_compares_writes_and_drops() {
     let copy = entity.clone();
     assert_eq!(copy, entity);
     assert!(copy.equivalent(&entity));
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), text);
     drop(copy);
     drop(entity);
 }
@@ -40,7 +40,7 @@ fn an_inline_join_2000_levels_deep_reads_clones_compares_writes_and_drops() {
 fn an_inline_join_2000_levels_deep_reads_and_writes_in_concise_form() {
     let text = chain(DEPTH);
     let entity = Entity::<Output>::parse(&text, Lossless::Concise).unwrap();
-    let concise = entity.render(Representation::Concise).to_string();
+    let concise = entity.render(Lossless::Concise).to_string();
     assert_eq!(Entity::<Output>::parse(&concise, Lossless::Concise).unwrap(), entity);
 }
 
@@ -60,15 +60,15 @@ fn walk_every_way(text: &str) {
     assert_eq!(copy, entity);
     assert!(copy.equivalent(&entity));
     assert!(format!("{copy:?}").starts_with("Entity"));
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
-    let concise = entity.render(Representation::Concise).to_string();
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), text);
+    let concise = entity.render(Lossless::Concise).to_string();
     assert_eq!(Entity::<Output>::parse(&concise, Lossless::Concise).unwrap(), entity);
-    let simplified = SimplifiedEntity::parse(&entity.render(Representation::Simplified).to_string()).unwrap();
+    let simplified = SimplifiedEntity::parse(&SimplifiedEntity::from(&entity).render().to_string()).unwrap();
     assert_eq!(simplified.clone(), simplified);
     assert!(simplified.clone().equivalent(&simplified));
     drop(copy);
     let request = entity.into_input().unwrap();
-    assert_eq!(request.render(Representation::Normalized).to_string(), text);
+    assert_eq!(request.render(Lossless::Normalized).to_string(), text);
 }
 
 #[test]

@@ -15,7 +15,6 @@ use crate::model::{
     ProblemKind,
     Proof,
     Property,
-    Representation,
     ReservedMember,
     Value,
     representation::tests::read_request,
@@ -48,9 +47,9 @@ fn address_proof<D: EntityDirection>(entity: &Entity<D>) -> &Proof<D> {
 #[test]
 fn the_annex_c11_store_round_trips_in_normalized_form_in_both_directions() {
     let request = read_request(STORE, Lossless::Normalized).unwrap();
-    assert_eq!(request.render(Representation::Normalized).to_string(), STORE);
+    assert_eq!(request.render(Lossless::Normalized).to_string(), STORE);
     let response = Entity::<Output>::parse(STORE, Lossless::Normalized).unwrap();
-    assert_eq!(response.render(Representation::Normalized).to_string(), STORE);
+    assert_eq!(response.render(Lossless::Normalized).to_string(), STORE);
     let proof = address_proof(&response);
     assert_eq!(proof.entity_id_sealed().as_str(), "urn:ngsi-ld:Store:002");
     assert_eq!(proof.entity_type_sealed().as_one().map(ToString::to_string).as_deref(), Some("Store"));
@@ -60,7 +59,7 @@ fn the_annex_c11_store_round_trips_in_normalized_form_in_both_directions() {
 #[test]
 fn a_proof_in_concise_form_keeps_its_sealed_members_and_reads_back_equal() {
     let request = read_request(STORE, Lossless::Normalized).unwrap();
-    let concise = request.render(Representation::Concise).to_string();
+    let concise = request.render(Lossless::Concise).to_string();
     assert!(
         concise.contains(r#""ngsildproof":{"entityIdSealed":"urn:ngsi-ld:Store:002","entityTypeSealed":"Store","value":{"type":"DataIntegrityProof""#),
         "{concise}"
@@ -148,7 +147,7 @@ fn into_input_keeps_the_proof_and_drops_its_output_only_members() {
     let text = r#"{"id":"urn:ngsi-ld:Store:002","type":"Store","address":{"type":"Property","value":"Tiger Street 4","ngsildproof":{"type":"Property","entityIdSealed":"urn:ngsi-ld:Store:002","entityTypeSealed":"Store","value":{"type":"DataIntegrityProof"},"createdAt":"2025-01-27T21:02:24Z"}}}"#;
     let input = Entity::<Output>::parse(text, Lossless::Normalized).unwrap().into_input().unwrap();
     assert_eq!(
-        input.render(Representation::Normalized).to_string(),
+        input.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Store:002","type":"Store","address":{"type":"Property","value":"Tiger Street 4","ngsildproof":{"type":"Property","entityIdSealed":"urn:ngsi-ld:Store:002","entityTypeSealed":"Store","value":{"type":"DataIntegrityProof"}}}}"#
     );
 }

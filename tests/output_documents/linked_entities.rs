@@ -16,7 +16,6 @@ use ngsi_ld::model::{
     Projected,
     Property,
     Relationship,
-    Representation,
 };
 
 /// A time.
@@ -26,8 +25,8 @@ fn at(text: &str) -> DateTime {
 
 /// Writes `entity` in both lossless forms and reads each back, expecting `entity` again.
 fn assert_projected_round_trip(entity: &Entity<Output, Projected>) {
-    for (representation, form) in [(Representation::Normalized, Lossless::Normalized), (Representation::Concise, Lossless::Concise)] {
-        let text = entity.render(representation).to_string();
+    for form in [Lossless::Normalized, Lossless::Concise] {
+        let text = entity.render(form).to_string();
         assert_eq!(&Entity::<Output, Projected>::parse(&text, form).unwrap(), entity, "{text}");
     }
 }
@@ -57,10 +56,10 @@ fn a_projected_entity_without_id_and_type_round_trips() {
 #[test]
 fn a_projected_entity_keeps_the_identifying_member_it_is_given() {
     let only_type = Entity::projected_output_builder().entity_type("Vehicle").property("speed", 80).build().unwrap();
-    assert_eq!(only_type.render(Representation::Concise).to_string(), r#"{"type":"Vehicle","speed":80}"#);
+    assert_eq!(only_type.render(Lossless::Concise).to_string(), r#"{"type":"Vehicle","speed":80}"#);
     assert_projected_round_trip(&only_type);
     let only_id = Entity::projected_output_builder().id(iri!("urn:ngsi-ld:Vehicle:A4567")).build().unwrap();
-    assert_eq!(only_id.render(Representation::Concise).to_string(), r#"{"id":"urn:ngsi-ld:Vehicle:A4567"}"#);
+    assert_eq!(only_id.render(Lossless::Concise).to_string(), r#"{"id":"urn:ngsi-ld:Vehicle:A4567"}"#);
     assert_projected_round_trip(&only_id);
 }
 
@@ -81,8 +80,8 @@ fn a_complete_entity_converts_into_a_projected_one_holding_its_id_and_type() {
         Some("urn:ngsi-ld:OffStreetParking:Downtown1")
     );
     assert_eq!(
-        projected.render(Representation::Normalized).to_string(),
-        parking().render(Representation::Normalized).to_string()
+        projected.render(Lossless::Normalized).to_string(),
+        parking().render(Lossless::Normalized).to_string()
     );
 }
 
@@ -97,13 +96,13 @@ fn a_relationship_with_its_linked_entity_round_trips() {
         )
         .build()
         .unwrap();
-    let text = vehicle.render(Representation::Normalized).to_string();
+    let text = vehicle.render(Lossless::Normalized).to_string();
     assert!(
         text.contains(r#""entity":{"id":"urn:ngsi-ld:OffStreetParking:Downtown1","type":"OffStreetParking","availableSpotNumber":"#),
         "{text}"
     );
-    for (representation, form) in [(Representation::Normalized, Lossless::Normalized), (Representation::Concise, Lossless::Concise)] {
-        let text = vehicle.render(representation).to_string();
+    for form in [Lossless::Normalized, Lossless::Concise] {
+        let text = vehicle.render(form).to_string();
         assert_eq!(Entity::<Output>::parse(&text, form).unwrap(), vehicle, "{text}");
     }
 }
@@ -138,8 +137,8 @@ fn a_list_relationship_with_its_linked_entities_round_trips() {
         )
         .build()
         .unwrap();
-    for (representation, form) in [(Representation::Normalized, Lossless::Normalized), (Representation::Concise, Lossless::Concise)] {
-        let text = vehicle.render(representation).to_string();
+    for form in [Lossless::Normalized, Lossless::Concise] {
+        let text = vehicle.render(form).to_string();
         assert_eq!(Entity::<Output>::parse(&text, form).unwrap(), vehicle, "{text}");
     }
 }
@@ -168,11 +167,11 @@ fn a_relationship_object_written_verbatim_keeps_its_scheme_and_host_case() {
         .build()
         .unwrap();
     assert_eq!(
-        entity.render(Representation::Normalized).to_string(),
+        entity.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","owner":{"type":"Relationship","object":"HTTP://Example.ORG/x"}}"#
     );
     assert_eq!(
-        entity.render(Representation::Concise).to_string(),
+        entity.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","owner":{"object":"HTTP://Example.ORG/x"}}"#
     );
 }

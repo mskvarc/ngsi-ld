@@ -15,7 +15,7 @@ use ngsi_ld::model::{
     DateTime,
     Entity,
     Instances,
-    Representation,
+    Lossless,
     Time,
     geometry::{Geometry, Position, Shape},
 };
@@ -79,7 +79,7 @@ fn main() -> anyhow::Result<()> {
         .entity_type("Building")
         .geo_property("location", Shape::try_from(outline)?)
         .build()?;
-    println!("the store: {}", store.render(Representation::Normalized));
+    println!("the store: {}", store.render(Lossless::Normalized));
     let location: AttributeName = "location".parse()?;
     let Some(Attribute::GeoProperty(property)) = store.attribute(&location).map(Instances::first) else {
         bail!("the store has no location");

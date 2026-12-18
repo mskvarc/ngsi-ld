@@ -16,7 +16,6 @@ use ngsi_ld::{
         Lossless,
         Output,
         Property,
-        Representation,
         geometry::{Position, Shape},
     },
     query::{
@@ -60,7 +59,7 @@ fn keeping(attribute: &str) -> ProjectionBuilder {
 fn print(label: &str, vehicles: &[Entity<Output>]) {
     println!("{label}:");
     for vehicle in vehicles {
-        println!("  {}", vehicle.render(Representation::Concise));
+        println!("  {}", vehicle.render(Lossless::Concise));
     }
 }
 

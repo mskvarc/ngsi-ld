@@ -32,7 +32,7 @@ impl Entity<Output> {
     ///
     /// ```
     /// use iri_rs::iri;
-    /// use ngsi_ld::model::{Entity, Property, Representation};
+    /// use ngsi_ld::model::{Entity, Lossless, Property};
     ///
     /// let created = "2024-05-01T10:00:00Z".parse()?;
     /// let vehicle = Entity::output_builder()
@@ -48,7 +48,7 @@ impl Entity<Output> {
     ///     .created_at(created)
     ///     .build()?;
     /// assert_eq!(
-    ///     vehicle.render(Representation::Concise).to_string(),
+    ///     vehicle.render(Lossless::Concise).to_string(),
     ///     concat!(
     ///         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","#,
     ///         r#""brandName":"Mercedes","speed":{"value":80,"#,
@@ -111,13 +111,13 @@ impl Entity<Output, Projected> {
     /// [`Entity::output_builder`](Entity::output_builder) takes, but `id` and `entity_type` are optional.
     ///
     /// ```
-    /// use ngsi_ld::model::{Entity, Lossless, Output, Projected, Representation};
+    /// use ngsi_ld::model::{Entity, Lossless, Output, Projected};
     ///
     /// let speed = Entity::projected_output_builder()
     ///     .property("speed", 80)
     ///     .build()?;
     /// assert_eq!(
-    ///     speed.render(Representation::Concise).to_string(),
+    ///     speed.render(Lossless::Concise).to_string(),
     ///     r#"{"speed":80}"#
     /// );
     /// assert_eq!(

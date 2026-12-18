@@ -9,12 +9,12 @@
 //! A document a broker returns is read in the representation it was asked for, and written in any other:
 //!
 //! ```
-//! use ngsi_ld::model::{Entity, Lossless, Output, Representation};
+//! use ngsi_ld::model::{Entity, Lossless, Output};
 //!
 //! let concise = r#"{"id": "urn:ngsi-ld:Vehicle:A4567", "type": "Vehicle", "speed": 80}"#;
 //! let vehicle = Entity::<Output>::parse(concise, Lossless::Concise)?;
 //! assert_eq!(
-//!     vehicle.render(Representation::Normalized).to_string(),
+//!     vehicle.render(Lossless::Normalized).to_string(),
 //!     concat!(
 //!         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","#,
 //!         r#""speed":{"type":"Property","value":80}}"#

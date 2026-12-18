@@ -32,20 +32,7 @@ use ngsi_ld::{
             UpdateAttributes,
         },
     },
-    model::{
-        Entity,
-        EntityFragment,
-        EntityId,
-        LanguageMap,
-        LanguageProperty,
-        LanguageText,
-        ListRelationship,
-        Lossless,
-        Output,
-        Representation,
-        SimplifiedFragment,
-        Tenant,
-    },
+    model::{Entity, EntityFragment, EntityId, LanguageMap, LanguageProperty, LanguageText, ListRelationship, Lossless, Output, SimplifiedFragment, Tenant},
     query::{Locality, SelectorType, projection::Projection, q},
 };
 use pretty_assertions::assert_eq;
@@ -103,7 +90,7 @@ fn a_concise_create_writes_an_object_list_of_uris_beside_a_language_entry_of_sev
     );
     assert_eq!(json(request.body()), json(body.as_bytes()));
     let read = Entity::<Output>::parse(body, Lossless::Concise).unwrap();
-    assert_eq!(read.render(Representation::Concise).to_string(), body);
+    assert_eq!(read.render(Lossless::Concise).to_string(), body);
 }
 
 #[test]

@@ -13,7 +13,6 @@ use ngsi_ld::{
         Lossless,
         MemberError,
         Output,
-        Representation,
         SimplifiedEntity,
         evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalEntity},
     },
@@ -54,13 +53,13 @@ mod fixtures {
 fn the_project_vehicle_in_normalized_form_reads_and_writes_back_unchanged() {
     let text = fixture("authored/vehicle-normalized.json");
     let vehicle = Entity::<Output>::parse(&text, Lossless::Normalized).unwrap();
-    assert_canonical(&vehicle.render(Representation::Normalized).to_string(), &text);
+    assert_canonical(&vehicle.render(Lossless::Normalized).to_string(), &text);
 }
 
 #[test]
 fn the_vehicle_written_concise_reads_back_as_the_same_entity() {
     let vehicle = Entity::<Output>::parse(&fixture("authored/vehicle-normalized.json"), Lossless::Normalized).unwrap();
-    let concise = vehicle.render(Representation::Concise).to_string();
+    let concise = vehicle.render(Lossless::Concise).to_string();
     assert_eq!(Entity::<Output>::parse(&concise, Lossless::Concise).unwrap(), vehicle);
 }
 
@@ -69,14 +68,14 @@ fn the_concise_vehicle_reads_as_the_normalized_one_and_is_what_the_writer_produc
     let normalized = Entity::<Output>::parse(&fixture("authored/vehicle-normalized.json"), Lossless::Normalized).unwrap();
     let text = fixture("authored/vehicle-concise.json");
     assert_eq!(Entity::<Output>::parse(&text, Lossless::Concise).unwrap(), normalized);
-    assert_canonical(&normalized.render(Representation::Concise).to_string(), &text);
+    assert_canonical(&normalized.render(Lossless::Concise).to_string(), &text);
 }
 
 #[test]
 fn the_vehicle_written_simplified_is_the_simplified_vehicle() {
     let vehicle = Entity::<Output>::parse(&fixture("authored/vehicle-normalized.json"), Lossless::Normalized).unwrap();
     assert_canonical(
-        &vehicle.render(Representation::Simplified).to_string(),
+        &SimplifiedEntity::from(&vehicle).render().to_string(),
         &fixture("authored/vehicle-simplified.json"),
     );
 }
@@ -92,14 +91,14 @@ fn the_simplified_vehicle_reads_and_writes_back_unchanged() {
 fn the_parking_entity_round_trips_in_each_form_the_annex_shows() {
     let normalized_text = fixture("etsi/OffStreetParking_normalized_C.2.3.json");
     let parking = Entity::<Output>::parse(&normalized_text, Lossless::Normalized).unwrap();
-    assert_canonical(&parking.render(Representation::Normalized).to_string(), &normalized_text);
+    assert_canonical(&parking.render(Lossless::Normalized).to_string(), &normalized_text);
 
     let concise_text = fixture("etsi/OffStreetParking_concise_C.2.3.json");
     assert_eq!(Entity::<Output>::parse(&concise_text, Lossless::Concise).unwrap(), parking);
-    assert_canonical(&parking.render(Representation::Concise).to_string(), &concise_text);
+    assert_canonical(&parking.render(Lossless::Concise).to_string(), &concise_text);
 
     let simplified_text = fixture("etsi/OffStreetParking_simplified_C.2.3.json");
-    assert_canonical(&parking.render(Representation::Simplified).to_string(), &simplified_text);
+    assert_canonical(&SimplifiedEntity::from(&parking).render().to_string(), &simplified_text);
 }
 
 #[test]
@@ -109,9 +108,9 @@ fn the_annex_multi_attribute_vehicle_round_trips_and_simplifies_into_a_dataset_o
     // Deliberately order-insensitive: the annex writes each instance's `datasetId` after its `source`
     // sub-attribute, while the canonical order puts the members every kind shares before the sub-attributes. The
     // order of the attributes and of the instances is still checked, by the comparison of the simplified form.
-    assert_eq!(Unordered(json(&vehicle.render(Representation::Normalized).to_string())), Unordered(json(&text)));
+    assert_eq!(Unordered(json(&vehicle.render(Lossless::Normalized).to_string())), Unordered(json(&text)));
     assert_canonical(
-        &vehicle.render(Representation::Simplified).to_string(),
+        &SimplifiedEntity::from(&vehicle).render().to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":{"dataset":{"urn:ngsi-ld:Property:speedometerA4567-speed":55,"urn:ngsi-ld:Property:gpsBxyz123-speed":54.5}},"@context":[{"Vehicle":"http://example.org/Vehicle","speed":"http://example.org/speed","source":"http://example.org/hasSource"},"https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.6.jsonld"]}"#,
     );
 }
@@ -120,7 +119,7 @@ fn the_annex_multi_attribute_vehicle_round_trips_and_simplifies_into_a_dataset_o
 fn the_annex_typed_date_time_value_round_trips() {
     let text = fixture("etsi/Vehicle_datetime_C.6.json");
     let vehicle = Entity::<Output>::parse(&text, Lossless::Normalized).unwrap();
-    assert_canonical(&vehicle.render(Representation::Normalized).to_string(), &text);
+    assert_canonical(&vehicle.render(Lossless::Normalized).to_string(), &text);
 }
 
 #[test]

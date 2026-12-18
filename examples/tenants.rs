@@ -7,7 +7,7 @@ use anyhow::Context;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{Entity, ErrorType, Representation, Tenant},
+    model::{Entity, ErrorType, Lossless, Tenant},
 };
 use std::{env, slice};
 use url::Url;
@@ -43,7 +43,7 @@ async fn main() -> anyhow::Result<()> {
         Err(error) => return Err(error.into()),
     }
     let stored = client.entities().retrieve(&vehicle.id).tenant(&tenant).send().await?.into_body();
-    println!("tenant {tenant} holds:\n{}", stored.render(Representation::Normalized));
+    println!("tenant {tenant} holds:\n{}", stored.render(Lossless::Normalized));
 
     client.entities().delete(&vehicle.id).tenant(&tenant).send().await?;
     println!("deleted {} from tenant {tenant}", vehicle.id);

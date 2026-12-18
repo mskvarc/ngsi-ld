@@ -12,7 +12,7 @@ use ngsi_ld::{
         Page,
         operation::{Operation, QueryRegistrations},
     },
-    model::{Attribute, Entity, Lossless, Output, Representation, Value},
+    model::{Attribute, Entity, Lossless, Output, Value},
     query::SelectorType,
     registration::{CSourceNotification, CSourceRegistration, ContextSourcePropertyName},
     subscription::Notification,
@@ -79,13 +79,10 @@ fn assert_registration_holds_the_value_objects(registration: &CSourceRegistratio
 
 #[test]
 fn an_entity_holds_each_ill_typed_value_object_as_a_property_value_in_both_lossless_forms() {
-    for (text, form, representation) in [
-        (normalized_vehicle(), Lossless::Normalized, Representation::Normalized),
-        (concise_vehicle(), Lossless::Concise, Representation::Concise),
-    ] {
+    for (text, form) in [(normalized_vehicle(), Lossless::Normalized), (concise_vehicle(), Lossless::Concise)] {
         let vehicle = Entity::<Output>::parse(&text, form).unwrap();
         assert_vehicle_holds_the_value_objects(&vehicle);
-        assert_eq!(vehicle.render(representation).to_string(), text);
+        assert_eq!(vehicle.render(form).to_string(), text);
     }
 }
 
@@ -133,7 +130,7 @@ fn a_page_of_entities_decodes_in_full_when_one_holds_ill_typed_value_objects() {
     let [read_first, vehicle] = page.items() else {
         panic!("expected two entities")
     };
-    assert_eq!(read_first.render(Representation::Normalized).to_string(), first);
+    assert_eq!(read_first.render(Lossless::Normalized).to_string(), first);
     assert_vehicle_holds_the_value_objects(vehicle);
 }
 

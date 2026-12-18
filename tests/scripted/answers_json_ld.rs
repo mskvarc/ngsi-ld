@@ -41,7 +41,6 @@ use ngsi_ld::{
         Output,
         ProblemDetails,
         RawJson,
-        Representation,
         discovery::EntityTypeDetails,
     },
     query::{Quality, Weighted},
@@ -129,7 +128,7 @@ fn a_retrieved_entity_asked_for_in_json_ld_carries_the_context_last_in_its_body(
         let (request, response) = exchanged_on(endpoint, &retrieve, answer);
         assert_eq!(request.headers().contains_key(LINK), url == CONTEXT);
         let expected = vehicle_with_context(id.as_str(), 80, url);
-        assert_eq!(json_ld_body(&response), expected.render(Representation::Normalized).to_string());
+        assert_eq!(json_ld_body(&response), expected.render(Lossless::Normalized).to_string());
         let read = retrieve.decode(&ResponseContext::new(&request), response).unwrap();
         assert_eq!(read.body(), &expected);
     }
@@ -146,7 +145,7 @@ fn a_page_of_entities_asked_for_in_json_ld_carries_the_context_in_each_entity() 
             vehicle_with_context("urn:ngsi-ld:Vehicle:A4567", 80, url),
             vehicle_with_context("urn:ngsi-ld:Vehicle:B9211", 95, url),
         ];
-        let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Representation::Normalized)));
+        let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Lossless::Normalized)));
         assert_eq!(json_ld_body(&response), rendered.to_string());
         let read = query.decode(&ResponseContext::new(&request), response).unwrap();
         assert_eq!(read.items(), expected.as_slice());
@@ -179,7 +178,7 @@ fn a_linked_page_asked_for_in_json_ld_keeps_its_pagination_links_beside_no_conte
             ]
         );
         let expected = [vehicle_with_context("urn:ngsi-ld:Vehicle:A4567", 80, url)];
-        let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Representation::Normalized)));
+        let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Lossless::Normalized)));
         assert_eq!(json_ld_body(&response), rendered.to_string());
         let read = query.decode(&ResponseContext::new(&request), response).unwrap();
         assert_eq!(read.items(), expected.as_slice());
@@ -281,7 +280,7 @@ fn an_entity_carrying_its_own_context_keeps_it_and_is_answered_in_json_ld_whatev
         let endpoint = endpoint_accepting(accept, Some(CONTEXT));
         // The answer owns its entity, and the comparison keeps the entity scripted.
         let (request, response) = exchanged_on(endpoint, &retrieve, Answer::outcome(Retrieved::builder().body(vehicle.clone()).build()));
-        assert_eq!(json_ld_body(&response), vehicle.render(Representation::Normalized).to_string());
+        assert_eq!(json_ld_body(&response), vehicle.render(Lossless::Normalized).to_string());
         let read = retrieve.decode(&ResponseContext::new(&request), response).unwrap();
         assert_eq!(read.body(), &vehicle);
     }
@@ -297,7 +296,7 @@ fn a_page_mixing_entities_with_and_without_a_context_gives_the_context_of_the_re
     let endpoint = endpoint_accepting(Accept::new(NgsiLdMediaType::Json), Some(CONTEXT));
     let (request, response) = exchanged_on(endpoint, &query, Answer::outcome(page));
     let expected = [own, vehicle_with_context("urn:ngsi-ld:Vehicle:B9211", 95, CONTEXT)];
-    let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Representation::Normalized)));
+    let rendered = RawJson::array(expected.iter().map(|vehicle| vehicle.render(Lossless::Normalized)));
     assert_eq!(json_ld_body(&response), rendered.to_string());
     let read = query.decode(&ResponseContext::new(&request), response).unwrap();
     assert_eq!(read.items(), expected.as_slice());
@@ -334,7 +333,7 @@ fn an_accept_weighing_json_ld_above_json_is_answered_with_the_context_in_the_bod
     let answer = Answer::outcome(Retrieved::builder().body(returned_vehicle(id.as_str(), 80)).build());
     let (_, response) = exchanged_on(endpoint_accepting(accept, None), &retrieve, answer);
     let expected = vehicle_with_context(id.as_str(), 80, CORE_CONTEXT.as_str());
-    assert_eq!(json_ld_body(&response), expected.render(Representation::Normalized).to_string());
+    assert_eq!(json_ld_body(&response), expected.render(Lossless::Normalized).to_string());
 }
 
 #[test]

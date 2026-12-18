@@ -14,7 +14,7 @@ use ngsi_ld::{
         RequestError,
         operation::{ArgumentError, GeoJson, InlineJoin, Operation, QueryMethod, RepresentationSpelling, Simplified, SystemAttributes},
     },
-    model::{Attribute, AttributeName, Entity, EntityId, Instances, Lossless, OneOrMany, Output, Projected, Representation},
+    model::{Attribute, AttributeName, Entity, EntityId, Instances, Lossless, OneOrMany, Output, Projected},
     query::{
         EntitySelector,
         IdPattern,
@@ -271,7 +271,7 @@ fn a_projected_inline_join_reads_linked_entities_keeping_only_their_id() {
     assert_eq!(parking.id.as_ref().map(EntityId::as_str), Some("urn:ngsi-ld:OffStreetParking:Downtown1"));
     assert_eq!(parking.entity_type, None);
     assert_eq!(
-        json(entity.render(Representation::Concise).to_string().as_bytes()),
+        json(entity.render(Lossless::Concise).to_string().as_bytes()),
         json(br#"{"id":"urn:ngsi-ld:Vehicle:A4567","isParked":{"object":"urn:ngsi-ld:OffStreetParking:Downtown1","entity":{"id":"urn:ngsi-ld:OffStreetParking:Downtown1","name":"Top Parking"}}}"#)
     );
 }
@@ -292,7 +292,7 @@ fn an_inline_retrieve_reads_linked_entities_of_a_list_relationship_without_id_an
     let cities = relationship.output().entity_list.as_ref().unwrap();
     assert_eq!(cities.len(), 2);
     assert!(cities.iter().all(|city| city.id.is_none() && city.entity_type.is_none()));
-    assert_eq!(json(entity.render(Representation::Normalized).to_string().as_bytes()), json(body.as_bytes()));
+    assert_eq!(json(entity.render(Lossless::Normalized).to_string().as_bytes()), json(body.as_bytes()));
 }
 
 #[test]

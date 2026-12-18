@@ -6,7 +6,7 @@ use anyhow::Context;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{Entity, Representation},
+    model::{Entity, Lossless},
 };
 use std::{env, slice};
 use url::Url;
@@ -27,7 +27,7 @@ async fn main() -> anyhow::Result<()> {
     client.entities().batch_delete(slice::from_ref(&original.id)).send().await?;
 
     client.entities().create(&original).send().await?;
-    println!("created:\n{}", original.render(Representation::Normalized));
+    println!("created:\n{}", original.render(Lossless::Normalized));
 
     let replacement = Entity::builder()
         .id(iri!("urn:ngsi-ld:Vehicle:R2001"))
@@ -35,10 +35,10 @@ async fn main() -> anyhow::Result<()> {
         .property("brandName", "Volvo")
         .property("color", "red")
         .build()?;
-    println!("replacing it with:\n{}", replacement.render(Representation::Normalized));
+    println!("replacing it with:\n{}", replacement.render(Lossless::Normalized));
     client.entities().replace(&replacement).send().await?;
     let stored = client.entities().retrieve(&original.id).send().await?.into_body();
-    println!("after the replacement:\n{}", stored.render(Representation::Normalized));
+    println!("after the replacement:\n{}", stored.render(Lossless::Normalized));
 
     client.entities().delete(&original.id).send().await?;
     println!("deleted {}", original.id);

@@ -6,7 +6,7 @@
 use anyhow::Context as _;
 use ngsi_ld::{
     linked_data::{ActiveContext, ContextProcessor},
-    model::{AttributeName, Entity, Lossless, Output, Representation},
+    model::{AttributeName, Entity, Lossless, Output},
     query::q::Query,
 };
 
@@ -64,7 +64,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let recontextualized = garage.recontextualize(fleet_vehicle, &fleet)?;
-    println!("re-contextualised for the garage: {}", recontextualized.render(Representation::Normalized));
+    println!("re-contextualised for the garage: {}", recontextualized.render(Lossless::Normalized));
 
     let fast: Query = "speed>50".parse()?;
     println!("the fleet's query speed>50 is {} for the garage", garage.recontextualize(fast, &fleet)?);

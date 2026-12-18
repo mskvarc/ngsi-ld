@@ -9,7 +9,6 @@ use crate::model::{
     Lossless,
     MemberError,
     Output,
-    Representation,
     SimplifiedEntity,
     evolution::read::read_temporal_entity,
     reader::parse_json,
@@ -34,7 +33,7 @@ fn a_request_may_write_the_keywords_instead_of_the_terms_in_both_forms() {
     for form in [Lossless::Normalized, Lossless::Concise] {
         let aliased = read_request(WITH_KEYWORDS, form).unwrap();
         assert_eq!(aliased, read_request(WITH_TERMS, form).unwrap(), "{form:?}");
-        assert_eq!(aliased.render(Representation::Normalized).to_string(), WITH_TERMS, "{form:?}");
+        assert_eq!(aliased.render(Lossless::Normalized).to_string(), WITH_TERMS, "{form:?}");
     }
 }
 
@@ -53,7 +52,7 @@ fn a_concise_attribute_with_several_instances_may_write_the_type_keyword() {
 fn a_value_object_keeps_the_type_keyword_of_its_datatype() {
     let text = r#"{"id":"urn:ngsi-ld:T:1","type":"T","at":{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}}"#;
     let entity = read_request(text, Lossless::Concise).unwrap();
-    let written = entity.render(Representation::Normalized).to_string();
+    let written = entity.render(Lossless::Normalized).to_string();
     assert!(written.contains(r#""value":{"@type":"DateTime","@value":"2018-12-04T12:00:00Z"}"#), "{written}");
 }
 
@@ -85,7 +84,7 @@ fn an_attribute_is_still_no_place_for_the_id_keyword() {
 fn a_reader_of_a_response_takes_the_keywords_too() {
     // Clause 4.4 has a response write the terms only; the keywords are a reader's leniency and a writer never uses them.
     let read = Entity::<Output>::parse(WITH_KEYWORDS, Lossless::Normalized).unwrap();
-    assert_eq!(read.render(Representation::Normalized).to_string(), WITH_TERMS);
+    assert_eq!(read.render(Lossless::Normalized).to_string(), WITH_TERMS);
 }
 
 #[test]

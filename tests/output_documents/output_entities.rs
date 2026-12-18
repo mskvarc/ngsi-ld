@@ -22,7 +22,6 @@ use ngsi_ld::model::{
     ProblemKind,
     Property,
     Relationship,
-    Representation,
     VocabProperty,
     VocabTerm,
     geometry::{Geometry, Position, Shape},
@@ -41,8 +40,8 @@ fn name(text: &str) -> AttributeName {
 
 /// Writes `entity` in both lossless forms and reads each back, expecting `entity` again.
 fn assert_round_trip(entity: &Entity<Output>) {
-    for (representation, form) in [(Representation::Normalized, Lossless::Normalized), (Representation::Concise, Lossless::Concise)] {
-        let text = entity.render(representation).to_string();
+    for form in [Lossless::Normalized, Lossless::Concise] {
+        let text = entity.render(form).to_string();
         assert_eq!(&Entity::<Output>::parse(&text, form).unwrap(), entity, "{text}");
     }
 }
@@ -110,7 +109,7 @@ fn an_output_entity_writes_its_system_members_after_the_attributes() {
         .build()
         .unwrap();
     assert_eq!(
-        entity.render(Representation::Normalized).to_string(),
+        entity.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":{"type":"Property","value":80},"createdAt":"2024-05-01T10:00:00Z","deletedAt":"2024-05-03T10:00:00Z"}"#
     );
 }
@@ -123,7 +122,7 @@ fn the_lang_of_the_language_filter_round_trips() {
         .output_attribute("street", Property::output_builder("Grand Place").lang("fr".parse::<LanguageKey>().unwrap()))
         .build()
         .unwrap();
-    assert!(entity.render(Representation::Normalized).to_string().contains(r#""lang":"fr""#));
+    assert!(entity.render(Lossless::Normalized).to_string().contains(r#""lang":"fr""#));
     assert_round_trip(&entity);
 }
 
@@ -155,12 +154,12 @@ fn a_deleted_attribute_of_every_kind_with_nothing_more_to_report_is_the_bare_nul
             .output_attribute("gone", Attribute::deleted(kind))
             .build()
             .unwrap();
-        for (representation, form) in [(Representation::Normalized, Lossless::Normalized), (Representation::Concise, Lossless::Concise)] {
-            let text = entity.render(representation).to_string();
+        for form in [Lossless::Normalized, Lossless::Concise] {
+            let text = entity.render(form).to_string();
             assert_eq!(text, r#"{"id":"urn:ngsi-ld:T:1","type":"T","gone":"urn:ngsi-ld:null"}"#, "{kind}");
             // The bare Null names no kind; it reads back as a deleted Property and writes the same text again.
             let read = Entity::<Output>::parse(&text, form).unwrap();
-            assert_eq!(read.render(representation).to_string(), text, "{kind}");
+            assert_eq!(read.render(form).to_string(), text, "{kind}");
         }
     }
 }

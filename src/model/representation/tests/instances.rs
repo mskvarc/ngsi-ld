@@ -21,7 +21,7 @@ use crate::model::{
     Patch,
     ProblemKind,
     Property,
-    Representation,
+    SimplifiedEntity,
     geometry::{Geometry, Position, Shape},
     representation::tests::read_request,
 };
@@ -37,8 +37,8 @@ fn point(longitude: f64, latitude: f64) -> Geometry {
 }
 
 /// Writes the entity in `form` and reads it back as a request entity.
-fn round_trip(entity: &Entity<Input>, representation: Representation, form: Lossless) -> Entity<Input> {
-    read_request(&entity.render(representation).to_string(), form).unwrap()
+fn round_trip(entity: &Entity<Input>, form: Lossless) -> Entity<Input> {
+    read_request(&entity.render(form).to_string(), form).unwrap()
 }
 
 #[test]
@@ -50,8 +50,8 @@ fn two_named_instances_read_back_from_both_forms() {
         .property("speed", Property::builder(79).dataset_id(iri!("urn:ngsi-ld:dataset:speedometer")))
         .build()
         .unwrap();
-    assert_eq!(round_trip(&vehicle, Representation::Normalized, Lossless::Normalized), vehicle);
-    assert_eq!(round_trip(&vehicle, Representation::Concise, Lossless::Concise), vehicle);
+    assert_eq!(round_trip(&vehicle, Lossless::Normalized), vehicle);
+    assert_eq!(round_trip(&vehicle, Lossless::Concise), vehicle);
 }
 
 #[test]
@@ -64,10 +64,10 @@ fn a_default_and_a_named_property_are_both_objects_in_concise_form_and_read_back
         .build()
         .unwrap();
     assert_eq!(
-        vehicle.render(Representation::Concise).to_string(),
+        vehicle.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":[{"value":80},{"value":79,"datasetId":"urn:ngsi-ld:dataset:gps"}]}"#
     );
-    assert_eq!(round_trip(&vehicle, Representation::Concise, Lossless::Concise), vehicle);
+    assert_eq!(round_trip(&vehicle, Lossless::Concise), vehicle);
 }
 
 #[test]
@@ -80,10 +80,10 @@ fn a_default_and_a_named_geo_property_are_both_objects_in_concise_form_and_read_
         .build()
         .unwrap();
     assert_eq!(
-        vehicle.render(Representation::Concise).to_string(),
+        vehicle.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","location":[{"value":{"type":"Point","coordinates":[8,40]}},{"value":{"type":"Point","coordinates":[8.5,40.5]},"datasetId":"urn:ngsi-ld:dataset:gps"}]}"#
     );
-    let read = round_trip(&vehicle, Representation::Concise, Lossless::Concise);
+    let read = round_trip(&vehicle, Lossless::Concise);
     assert_eq!(read, vehicle);
     let kinds: Vec<AttributeKind> = read.attribute(&"location".parse().unwrap()).unwrap().iter().map(Attribute::kind).collect();
     assert_eq!(kinds, [AttributeKind::GeoProperty, AttributeKind::GeoProperty]);
@@ -103,10 +103,10 @@ fn a_sub_attribute_with_two_instances_is_written_as_objects_in_concise_form() {
         .build()
         .unwrap();
     assert_eq!(
-        vehicle.render(Representation::Concise).to_string(),
+        vehicle.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":{"value":80,"accuracy":[{"value":1},{"value":2,"datasetId":"urn:ngsi-ld:dataset:gps"}]}}"#
     );
-    assert_eq!(round_trip(&vehicle, Representation::Concise, Lossless::Concise), vehicle);
+    assert_eq!(round_trip(&vehicle, Lossless::Concise), vehicle);
 }
 
 #[test]
@@ -194,11 +194,11 @@ fn two_instances_are_written_as_an_array_with_their_dataset_ids() {
     )
     .unwrap();
     assert_eq!(
-        vehicle.render(Representation::Normalized).to_string(),
+        vehicle.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":[{"type":"Property","value":80,"datasetId":"urn:ngsi-ld:dataset:gps"},{"type":"Property","value":79,"datasetId":"urn:ngsi-ld:dataset:speedometer"}]}"#
     );
     assert_eq!(
-        vehicle.render(Representation::Concise).to_string(),
+        vehicle.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":[{"value":80,"datasetId":"urn:ngsi-ld:dataset:gps"},{"value":79,"datasetId":"urn:ngsi-ld:dataset:speedometer"}]}"#
     );
 }
@@ -207,11 +207,11 @@ fn two_instances_are_written_as_an_array_with_their_dataset_ids() {
 fn the_default_instance_has_no_dataset_id() {
     let vehicle = vehicle_with_speeds(None, Some(iri!("urn:ngsi-ld:dataset:gps").into())).unwrap();
     assert_eq!(
-        vehicle.render(Representation::Normalized).to_string(),
+        vehicle.render(Lossless::Normalized).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":[{"type":"Property","value":80},{"type":"Property","value":79,"datasetId":"urn:ngsi-ld:dataset:gps"}]}"#
     );
     assert_eq!(
-        vehicle.render(Representation::Concise).to_string(),
+        vehicle.render(Lossless::Concise).to_string(),
         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","speed":[{"value":80},{"value":79,"datasetId":"urn:ngsi-ld:dataset:gps"}]}"#
     );
 }
@@ -253,7 +253,7 @@ fn simplified_multi_attribute_uses_the_default_keyword() {
     )
     .unwrap();
     assert_eq!(
-        entity.render(Representation::Simplified).to_string(),
+        SimplifiedEntity::from(&entity).render().to_string(),
         r#"{"id":"urn:ngsi-ld:T:1","type":"T","name":{"dataset":{"@none":"David","urn:ngsi-ld:datasetId:001":"Bowie"}}}"#
     );
 }

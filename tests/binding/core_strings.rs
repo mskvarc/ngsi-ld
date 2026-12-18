@@ -22,7 +22,6 @@ use ngsi_ld::{
         Lossless,
         MemberError,
         Output,
-        Representation,
         SimplifiedEntity,
         SimplifiedValue,
         Value,
@@ -160,7 +159,7 @@ fn a_geoproperty_value_written_as_a_value_object_reads_as_the_geometry_its_strin
     };
     assert!(location.value().as_geometry().is_some_and(|geometry| geometry.shape().is_point()));
     assert_eq!(
-        read.render(Representation::Normalized).to_string(),
+        read.render(Lossless::Normalized).to_string(),
         vehicle(r#""location":{"type":"GeoProperty","value":{"type":"Point","coordinates":[1,2]}}"#)
     );
     let concise = reads_as_bare(
@@ -325,6 +324,6 @@ fn a_page_of_entities_with_core_strings_as_value_objects_decodes_in_full() {
     let page = decode(&written);
     assert_eq!(page.items(), decode(&bare).items());
     let [read_first, read] = page.items() else { panic!("expected two entities") };
-    assert_eq!(read_first.render(Representation::Normalized).to_string(), first);
+    assert_eq!(read_first.render(Lossless::Normalized).to_string(), first);
     assert_eq!(read, &Entity::<Output>::parse(&bare, Lossless::Normalized).unwrap());
 }

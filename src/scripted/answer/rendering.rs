@@ -2,9 +2,8 @@
 //! writes can carry its `@context`.
 
 use crate::{
-    http::operation::{Aggregated, GeoJson, NormalizedTemporal, Simplified, SimplifiedTemporal, entity_format::EntityFormat},
+    http::operation::{Aggregated, GeoJson, NormalizedTemporal, Simplified, SimplifiedTemporal},
     model::{
-        Complete,
         Completeness,
         Context,
         Entity,
@@ -37,13 +36,13 @@ pub(super) trait Rendered<F: Copy>: Sized {
 
 impl Rendered<Lossless> for Entity<Output> {
     fn render_one(&self, format: Lossless) -> Compacted {
-        Compacted::Documents(self.render(EntityFormat::<Complete>::representation(format)))
+        Compacted::Documents(self.render(format))
     }
 }
 
 impl Rendered<Lossless> for Entity<Output, Projected> {
     fn render_one(&self, format: Lossless) -> Compacted {
-        Compacted::Documents(self.render(EntityFormat::<Projected>::representation(format)))
+        Compacted::Documents(self.render(format))
     }
 }
 

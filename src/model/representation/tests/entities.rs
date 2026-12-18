@@ -10,7 +10,6 @@ use crate::model::{
     Number,
     Output,
     ProblemKind,
-    Representation,
     SimplifiedEntity,
     SimplifiedValue,
     geometry::{Geometry, Position, Shape},
@@ -23,7 +22,7 @@ fn several_entity_types_round_trip_as_an_array() {
     let text = r#"{"id":"urn:ngsi-ld:B:1","type":["Building","House"]}"#;
     let entity = Entity::<Output>::parse(text, Lossless::Normalized).unwrap();
     assert!(entity.entity_type.is_many());
-    assert_eq!(entity.render(Representation::Normalized).to_string(), text);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), text);
 }
 
 #[test]
@@ -55,12 +54,12 @@ fn a_location_whose_ordinates_hold_more_digits_than_a_double_keeps_them_written_
         r#"{"id":"urn:ngsi-ld:Building:B1","type":"Building","#,
         r#""location":{"type":"GeoProperty","value":{"type":"Point","coordinates":[13.39860000000000000001,52.520]}}}"#
     );
-    assert_eq!(entity.render(Representation::Normalized).to_string(), normalized);
+    assert_eq!(entity.render(Lossless::Normalized).to_string(), normalized);
     let concise = r#"{"id":"urn:ngsi-ld:Building:B1","type":"Building","location":{"type":"Point","coordinates":[13.39860000000000000001,52.520]}}"#;
-    assert_eq!(entity.render(Representation::Concise).to_string(), concise);
+    assert_eq!(entity.render(Lossless::Concise).to_string(), concise);
     for (text, form) in [(normalized, Lossless::Normalized), (concise, Lossless::Concise)] {
         let read = Entity::<Output>::parse(text, form).unwrap();
-        assert_eq!(read.render(Representation::Normalized).to_string(), normalized);
+        assert_eq!(read.render(Lossless::Normalized).to_string(), normalized);
     }
 }
 
@@ -132,12 +131,16 @@ fn attribute_order_is_kept_in_every_representation() {
         .relationship("isParked", iri!("urn:ngsi-ld:OffStreetParking:Downtown1"))
         .build()
         .unwrap();
-    for representation in [Representation::Normalized, Representation::Concise, Representation::Simplified] {
-        let text = entity.render(representation).to_string();
+    let texts = [
+        entity.render(Lossless::Normalized).to_string(),
+        entity.render(Lossless::Concise).to_string(),
+        SimplifiedEntity::from(&entity).render().to_string(),
+    ];
+    for text in texts {
         let positions: Vec<usize> = ["brandName", "street", "isParked"].iter().map(|name| text.find(name).unwrap()).collect();
-        assert!(positions.is_sorted(), "{representation}: {text}");
+        assert!(positions.is_sorted(), "{text}");
     }
-    let parsed = Entity::<Output>::parse(&entity.render(Representation::Concise).to_string(), Lossless::Concise).unwrap();
+    let parsed = Entity::<Output>::parse(&entity.render(Lossless::Concise).to_string(), Lossless::Concise).unwrap();
     assert_eq!(
         parsed.attributes.names().map(ToString::to_string).collect::<Vec<_>>(),
         ["brandName", "street", "isParked"]
@@ -153,7 +156,7 @@ fn one_scope_is_a_string_and_several_an_array() {
         assert_eq!(
             Entity::<Output>::parse(text, Lossless::Normalized)
                 .unwrap()
-                .render(Representation::Normalized)
+                .render(Lossless::Normalized)
                 .to_string(),
             text
         );

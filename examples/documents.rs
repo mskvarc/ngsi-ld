@@ -19,7 +19,7 @@ use ngsi_ld::model::{
     Output,
     PatchMember,
     Property,
-    Representation,
+    SimplifiedEntity,
 };
 
 /// A received vehicle in concise representation, with the system members a broker adds.
@@ -44,16 +44,16 @@ fn main() -> anyhow::Result<()> {
         .relationship("isParked", EntityId::from(iri!("urn:ngsi-ld:OffStreetParking:Downtown1")))
         .language_property("street", [("fr", "Grand Place"), ("nl", "Grote Markt")])
         .build()?;
-    println!("normalized:\n{}", vehicle.render(Representation::Normalized));
-    println!("concise:\n{}", vehicle.render(Representation::Concise));
-    println!("simplified:\n{}", vehicle.render(Representation::Simplified));
+    println!("normalized:\n{}", vehicle.render(Lossless::Normalized));
+    println!("concise:\n{}", vehicle.render(Lossless::Concise));
+    println!("simplified:\n{}", SimplifiedEntity::from(&vehicle).render());
 
     let received = Entity::<Output>::parse(RECEIVED, Lossless::Concise)?;
     if let Some(modified_at) = &received.output.modified_at {
         println!("received {}, last modified at {modified_at}", received.id);
     }
     let sendable = received.into_input()?;
-    println!("without its system members:\n{}", sendable.render(Representation::Normalized));
+    println!("without its system members:\n{}", sendable.render(Lossless::Normalized));
 
     // The builder reports every problem at once: an invalid id and a location that is not a GeoProperty.
     let invalid = Entity::builder()

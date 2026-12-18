@@ -14,7 +14,6 @@ use crate::model::{
     Patch,
     Projected,
     RawJson,
-    SimplifiedEntity,
     reader::parse_json,
     representation::{
         read::{read_entity, read_lone_instance},
@@ -46,7 +45,7 @@ pub(crate) mod write;
 ///
 /// Normalized and concise are two lossless spellings of the same information; any [`Entity`] is written in
 /// either and read from either. Simplified (clause 4.5.4) is lossy and has its own model,
-/// [`SimplifiedEntity`].
+/// [`SimplifiedEntity`](crate::model::SimplifiedEntity).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, strum::Display, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "camelCase")]
 pub enum Representation {
@@ -117,25 +116,21 @@ pub(crate) fn entity_object<D: WriteEntityDirection, C: Completeness>(entity: &E
     object
 }
 
-/// Writes an entity in `representation`, in canonical member order, with its own `@context` last when it has one.
-fn render_entity<D: WriteEntityDirection, C: Completeness>(entity: &Entity<D, C>, representation: Representation) -> RawJson {
-    let lossless = |form| RawJson::from_json(Json::Object(entity_object(entity, form)));
-    match representation {
-        Representation::Normalized => lossless(Lossless::Normalized),
-        Representation::Concise => lossless(Lossless::Concise),
-        Representation::Simplified => SimplifiedEntity::from(entity).render(),
-    }
+/// Writes an entity in `form`, in canonical member order, with its own `@context` last when it has one.
+fn render_entity<D: WriteEntityDirection, C: Completeness>(entity: &Entity<D, C>, form: Lossless) -> RawJson {
+    RawJson::from_json(Json::Object(entity_object(entity, form)))
 }
 
 impl Entity<Input> {
-    /// Writes the entity in `representation`, with its members in the order `id`,
-    /// `type`, `scope`, `expiresAt`, the attributes in their order, and the entity's own `@context` last when it
-    /// has one. Simplified drops everything but the values (clause 4.5.4). A request body is written without the
-    /// entity's `@context`, because the request pipeline delivers the endpoint's (clause 6.3.5).
+    /// Writes the entity in `form`, with its members in the order `id`, `type`, `scope`, `expiresAt`, the
+    /// attributes in their order, and the entity's own `@context` last when it has one. A request body is written
+    /// without the entity's `@context`, because the request pipeline delivers the endpoint's (clause 6.3.5). The
+    /// simplified representation, which drops everything but the values (clause 4.5.4), is a [`SimplifiedEntity`](crate::model::SimplifiedEntity)
+    /// of its own.
     ///
     /// ```
     /// use iri_rs::iri;
-    /// use ngsi_ld::model::{Entity, Representation};
+    /// use ngsi_ld::model::{Entity, Lossless, SimplifiedEntity};
     ///
     /// let vehicle = Entity::builder()
     ///     .id(iri!("urn:ngsi-ld:Vehicle:A4567"))
@@ -143,23 +138,27 @@ impl Entity<Input> {
     ///     .property("brandName", "Mercedes")
     ///     .build()?;
     /// assert_eq!(
-    ///     vehicle.render(Representation::Concise).to_string(),
+    ///     vehicle.render(Lossless::Concise).to_string(),
+    ///     r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","brandName":"Mercedes"}"#
+    /// );
+    /// assert_eq!(
+    ///     SimplifiedEntity::from(&vehicle).render().to_string(),
     ///     r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","brandName":"Mercedes"}"#
     /// );
     /// # Ok::<(), anyhow::Error>(())
     /// ```
     #[must_use]
-    pub fn render(&self, representation: Representation) -> RawJson {
-        render_entity(self, representation)
+    pub fn render(&self, form: Lossless) -> RawJson {
+        render_entity(self, form)
     }
 }
 
 impl Entity<Output> {
-    /// Writes the entity in `representation`, with its output-only members after the attributes and its own
-    /// `@context` last when it has one.
+    /// Writes the entity in `form`, with its output-only members after the attributes and its own `@context` last
+    /// when it has one.
     #[must_use]
-    pub fn render(&self, representation: Representation) -> RawJson {
-        render_entity(self, representation)
+    pub fn render(&self, form: Lossless) -> RawJson {
+        render_entity(self, form)
     }
 
     /// Reads an entity a broker returned, in normalized or concise representation, keeping its `@context`.
@@ -173,10 +172,10 @@ impl Entity<Output> {
 }
 
 impl Entity<Output, Projected> {
-    /// Writes the entity in `representation`, writing `id` and `type` only when it holds them.
+    /// Writes the entity in `form`, writing `id` and `type` only when it holds them.
     #[must_use]
-    pub fn render(&self, representation: Representation) -> RawJson {
-        render_entity(self, representation)
+    pub fn render(&self, form: Lossless) -> RawJson {
+        render_entity(self, form)
     }
 
     /// Reads an entity a projection may have reduced (clause 4.21), in normalized or concise representation,
