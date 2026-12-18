@@ -1,6 +1,6 @@
 //! Notifications received by `receiver::Listener` over HTTP (clause 6.3.8): each kind of notification is read and
-//! yielded with the request that carried it, a request that is not a notification is refused, and the listener stops
-//! once its notifications are dropped or its serving task is aborted.
+//! yielded with the request that carried it, a listener takes over a socket already bound, a request that is not a
+//! notification is refused, and the listener stops once its notifications are dropped or its serving task is aborted.
 
 use headers::Header;
 use http::{
@@ -15,14 +15,14 @@ use http::{
 use ngsi_ld::{
     http::{DeliveryError, headers::NgsiLdTenant},
     model::{DocumentError, Entity, ErrorType, Lossless, MemberError, Output, ProblemDetails, SimplifiedEntity},
-    receiver::{Listener, ListenerError, Notifications, ReceiveError},
+    receiver::{Listener, ListenerError, Notifications, ReceiveError, Serving},
     registration::CSourceNotification,
     snapshot::SnapshotNotification,
     subscription::{Notification, ReadErrorKind},
 };
 use pretty_assertions::assert_eq;
 use std::{
-    net::{Ipv4Addr, SocketAddr, SocketAddrV4},
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener},
     time::Duration,
 };
 use tokio::{
@@ -56,10 +56,21 @@ const AUTH_TOKEN: HeaderName = HeaderName::from_static("x-auth-token");
 /// How long a test waits for what the listener yields or for it to stop.
 const PATIENCE: Duration = Duration::from_secs(5);
 
-/// Serves `listener` on a task of its own, and returns its notification endpoint URI with the task.
-fn serve(listener: Listener) -> (Url, JoinHandle<Result<(), ListenerError>>) {
+/// The task serving a listener.
+type ServingTask = JoinHandle<Result<(), ListenerError>>;
+
+/// Binds a listener on the loopback interface, reads its notifications with `read`, serves it on a task of its own,
+/// and returns its notification endpoint URI, the task and the notifications.
+fn listen<N>(read: impl FnOnce(Listener) -> (Serving, Notifications<N>)) -> (Url, ServingTask, Notifications<N>) {
+    serve_on(Listener::bind(LOOPBACK).unwrap(), read)
+}
+
+/// Reads the notifications of `listener` with `read`, serves it on a task of its own, and returns its notification
+/// endpoint URI, the task and the notifications.
+fn serve_on<N>(listener: Listener, read: impl FnOnce(Listener) -> (Serving, Notifications<N>)) -> (Url, ServingTask, Notifications<N>) {
     let url = listener.url().clone();
-    (url, tokio::spawn(listener.serve()))
+    let (serving, notifications) = read(listener);
+    (url, tokio::spawn(serving), notifications)
 }
 
 /// A request of `method` to `url` with `headers` and `body`.
@@ -99,8 +110,7 @@ fn assert_bad_request_data(response: &Response<Vec<u8>>) {
 
 #[tokio::test]
 async fn a_normalized_notification_is_yielded_with_its_tenant_and_context() {
-    let (listener, mut notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     let headers = [(&LINK, CONTEXT_LINK), (NgsiLdTenant::name(), "t1")];
     let response = send(notification(&url, &headers, NORMALIZED)).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
@@ -116,8 +126,7 @@ async fn a_normalized_notification_is_yielded_with_its_tenant_and_context() {
 
 #[tokio::test]
 async fn a_simplified_notification_is_yielded() {
-    let (listener, mut notifications) = Listener::simplified(LOOPBACK).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(Listener::simplified);
     assert_eq!(send(notification(&url, &[], SIMPLIFIED)).await.status(), StatusCode::NO_CONTENT);
     let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
     assert_eq!(delivered.notification(), &Notification::<Vec<SimplifiedEntity>>::parse(SIMPLIFIED).unwrap());
@@ -125,8 +134,7 @@ async fn a_simplified_notification_is_yielded() {
 
 #[tokio::test]
 async fn a_context_source_notification_is_yielded() {
-    let (listener, mut notifications) = Listener::registrations(LOOPBACK).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(Listener::registrations);
     assert_eq!(send(notification(&url, &[], REGISTRATIONS)).await.status(), StatusCode::NO_CONTENT);
     let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
     assert_eq!(delivered.notification(), &CSourceNotification::parse(REGISTRATIONS).unwrap());
@@ -134,17 +142,28 @@ async fn a_context_source_notification_is_yielded() {
 
 #[tokio::test]
 async fn a_snapshot_notification_is_yielded() {
-    let (listener, mut notifications) = Listener::snapshots(LOOPBACK).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(Listener::snapshots);
     assert_eq!(send(notification(&url, &[], SNAPSHOT)).await.status(), StatusCode::NO_CONTENT);
     let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
     assert_eq!(delivered.notification(), &SnapshotNotification::parse(SNAPSHOT).unwrap());
 }
 
 #[tokio::test]
+async fn a_listener_taking_over_a_bound_socket_keeps_its_port_and_yields_its_notifications() {
+    let socket = TcpListener::bind(LOOPBACK).unwrap();
+    let address = socket.local_addr().unwrap();
+    let listener = Listener::try_from(socket).unwrap();
+    assert_eq!(listener.local_addr(), address);
+    let (url, _serving, mut notifications) = serve_on(listener, |listener| listener.entities(Lossless::Normalized));
+    assert_eq!(url.port(), Some(address.port()));
+    assert_eq!(send(notification(&url, &[], NORMALIZED)).await.status(), StatusCode::NO_CONTENT);
+    let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+    assert_eq!(delivered.notification().id().as_str(), "urn:ngsi-ld:Notification:1");
+}
+
+#[tokio::test]
 async fn a_get_is_answered_with_405_and_nothing_is_yielded() {
-    let (listener, mut notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     let response = send(request(Method::GET, &url, &[], "")).await;
     assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(response.headers()[ALLOW], "POST");
@@ -156,8 +175,7 @@ async fn a_get_is_answered_with_405_and_nothing_is_yielded() {
 
 #[tokio::test]
 async fn a_text_body_is_answered_with_bad_request_data_and_yielded_as_a_delivery_error() {
-    let (listener, mut notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     let response = send(request(Method::POST, &url, &[(&CONTENT_TYPE, "text/plain")], NORMALIZED)).await;
     assert_bad_request_data(&response);
     let yielded = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap();
@@ -166,8 +184,7 @@ async fn a_text_body_is_answered_with_bad_request_data_and_yielded_as_a_delivery
 
 #[tokio::test]
 async fn a_body_that_is_not_json_is_answered_with_bad_request_data_and_yielded_with_the_parse_error() {
-    let (listener, mut notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     assert_bad_request_data(&send(notification(&url, &[], "{not json")).await);
     let yielded = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap();
     assert!(
@@ -184,8 +201,7 @@ async fn a_body_that_is_not_json_is_answered_with_bad_request_data_and_yielded_w
 
 #[tokio::test]
 async fn a_receiver_info_header_is_read_through_the_delivery() {
-    let (listener, mut notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, _serving) = serve(listener);
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     assert_eq!(
         send(notification(&url, &[(&AUTH_TOKEN, "secret")], NORMALIZED)).await.status(),
         StatusCode::NO_CONTENT
@@ -199,8 +215,7 @@ async fn a_receiver_info_header_is_read_through_the_delivery() {
 
 #[tokio::test]
 async fn serving_completes_once_the_notifications_are_dropped() {
-    let (listener, notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (_url, serving) = serve(listener);
+    let (_url, serving, notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     drop(notifications);
     timeout(PATIENCE, serving).await.unwrap().unwrap().unwrap();
 }
@@ -217,8 +232,7 @@ type Sending = JoinHandle<reqwest::Result<reqwest::Response>>;
 /// Fills the queue of a listener over HTTP/2 and holds back one more notification: the serving task, the
 /// notifications, and the task sending the notification held back.
 async fn hold_back_a_notification() -> (JoinHandle<Result<(), ListenerError>>, EntityNotifications, Sending) {
-    let (listener, notifications) = Listener::entities(LOOPBACK, Lossless::Normalized).await.unwrap();
-    let (url, serving) = serve(listener);
+    let (url, serving, notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     let client = reqwest::Client::builder().http2_prior_knowledge().build().unwrap();
     let post = || client.post(url.as_str()).header(CONTENT_TYPE, "application/json").body(NORMALIZED).send();
     for _ in 0..WAITING {

@@ -5,7 +5,11 @@ use crate::{
     listener::Socket,
     mock::{Script, ServerError, server::scripts::Scripts},
 };
-use std::{future, net::SocketAddr, sync::Arc};
+use std::{
+    future,
+    net::{SocketAddr, TcpListener},
+    sync::Arc,
+};
 
 pub(super) mod error;
 mod scripts;
@@ -17,8 +21,10 @@ const API_ROOT: &str = "/ngsi-ld/v1/";
 /// [`Script`]s on a socket: a mock broker for a client under test, or mock or static context sources that a broker
 /// forwards requests to (NGSI-LD clause 4.3.6).
 ///
-/// [`Server::bind`] binds the socket, [`Server::endpoint`] names the API root under it, `http://{address}/ngsi-ld/v1/`,
-/// for a script to answer as, and [`Server::serve`] answers every request with [`Script::respond`]. The server speaks
+/// [`Server::bind`] binds the socket, or `Server::try_from` takes over a [`TcpListener`] already bound and listening,
+/// such as one a test answered itself until the server takes over, and keeps its port. [`Server::endpoint`] names the
+/// API root under it, `http://{address}/ngsi-ld/v1/`, for a script to answer as, and [`Server::serve`] answers every
+/// request with [`Script::respond`]. Serving runs on a Tokio runtime with IO enabled. The server speaks
 /// HTTP/1.1 and, to a client that starts with it, HTTP/2, and each response has the HTTP version of the request it
 /// answers. It collects each request body whole, up to 16 MiB, and answers a larger body with 413 Payload Too Large.
 /// An answer scripted with a [delay](crate::mock::Answer::delayed) is given once its delay has passed since the
@@ -49,7 +55,7 @@ const API_ROOT: &str = "/ngsi-ld/v1/";
 /// };
 /// use std::{net::SocketAddr, sync::Arc};
 ///
-/// let server = Server::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await?;
+/// let server = Server::bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
 /// let endpoint = server.endpoint()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
 /// let delete = DeleteEntity::builder().id(&id).build();
@@ -87,9 +93,8 @@ impl Server {
     /// # Errors
     ///
     /// Returns [`ServerError::Bind`] when the socket cannot be bound to `address`, or its address cannot be read back.
-    pub async fn bind(address: SocketAddr) -> Result<Server, ServerError> {
+    pub fn bind(address: SocketAddr) -> Result<Server, ServerError> {
         Socket::bind(address)
-            .await
             .map(|socket| Server { socket })
             .map_err(|source| ServerError::Bind { address, source })
     }
@@ -140,10 +145,31 @@ impl Server {
     /// # Errors
     ///
     /// Returns [`ServerError::SharedRoot`] at once when two of `scripts` answer below the same root. The future
-    /// completes with [`ServerError::Accept`] with the error of an accept that ends serving, and with the error of an
-    /// accept that is tried again once a connection has ended while no connection is open.
+    /// completes with [`ServerError::Accept`] when the runtime cannot register the socket, with the error of an accept
+    /// that ends serving, and with the error of an accept that is tried again once a connection has ended while no
+    /// connection is open.
+    ///
+    /// # Panics
+    ///
+    /// The future panics when it is polled outside a Tokio runtime with IO enabled, and when it gives a delayed answer
+    /// on a runtime whose timer is disabled.
     pub fn serve(self, scripts: impl IntoIterator<Item = Arc<Script>>) -> Result<impl Future<Output = Result<(), ServerError>> + Send, ServerError> {
         let scripts = Arc::new(Scripts::new(scripts)?);
         Ok(async move { self.socket.serve(scripts, future::pending()).await.map_err(ServerError::Accept) })
+    }
+}
+
+impl TryFrom<TcpListener> for Server {
+    type Error = ServerError;
+
+    /// Takes over `listener`, a socket already bound and listening, as a server on its address, and sets it to
+    /// non-blocking mode. Connections the socket queued before are served once the server serves.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ServerError::Socket`] when the socket cannot be set to non-blocking mode, or its address cannot be
+    /// read.
+    fn try_from(listener: TcpListener) -> Result<Server, ServerError> {
+        Socket::adopt(listener).map(|socket| Server { socket }).map_err(ServerError::Socket)
     }
 }

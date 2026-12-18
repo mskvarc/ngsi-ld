@@ -14,7 +14,7 @@ pub(super) type Received<N> = Result<Delivered<N>, ReceiveError>;
 ///
 /// Up to 16 notifications wait to be taken. Once that many wait, the listener holds back its answer to the next
 /// notification until one is taken, so a broker that waits for each answer slows down to the pace of the receiver.
-/// Dropping the notifications stops the listener: its [`serve`](crate::receiver::Listener::serve) completes.
+/// Dropping the notifications stops the listener: its [`Serving`](crate::receiver::Serving) future completes.
 #[derive(Debug)]
 pub struct Notifications<N> {
     /// The receiving end of the queue the listener fills.

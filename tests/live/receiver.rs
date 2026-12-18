@@ -1,6 +1,6 @@
 //! A receiver of notifications in the test process, which the broker reaches from its container (clause 6.3.8).
 
-use ngsi_ld::receiver::{Delivered, Listener, ListenerError, Notifications};
+use ngsi_ld::receiver::{Delivered, Listener, Notifications, Serving};
 use std::{
     env,
     fmt::Debug,
@@ -27,17 +27,14 @@ pub(crate) struct Receiver<N> {
     notifications: Notifications<N>,
 }
 
-/// Opens a listener with `open` on every interface and serves it on a task of its own.
-pub(crate) async fn receiver<N, F>(open: impl FnOnce(SocketAddr) -> F) -> Receiver<N>
-where
-    N: Send + 'static,
-    F: Future<Output = Result<(Listener, Notifications<N>), ListenerError>>,
-{
+/// Binds a listener on every interface, reads its notifications with `read`, and serves it on a task of its own.
+pub(crate) fn receiver<N>(read: impl FnOnce(Listener) -> (Serving, Notifications<N>)) -> Receiver<N> {
     let host = env::var(NOTIFICATION_HOST_VARIABLE).expect("NGSI_LD_TEST_NOTIFICATION_HOST names the host under which the broker reaches the tests");
-    let (listener, notifications) = open(EVERY_INTERFACE).await.unwrap();
+    let listener = Listener::bind(EVERY_INTERFACE).unwrap();
     let mut uri = listener.url().clone();
     uri.set_host(Some(&host)).unwrap();
-    tokio::spawn(async move { listener.serve().await.unwrap() });
+    let (serving, notifications) = read(listener);
+    tokio::spawn(async move { serving.await.unwrap() });
     Receiver { uri, notifications }
 }
 

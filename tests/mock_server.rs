@@ -1,7 +1,8 @@
 //! Scripts served on a socket by `mock::Server`: a client reaches a script over HTTP/1.1 and HTTP/2, the script keeps
-//! each request as the client sent it, the server routes each request to the script below whose root it is, gives a
-//! delayed answer once its delay has passed, refuses a body over its limit and goes on serving, answers in the HTTP
-//! version of each request, answers concurrent requests, and closes its socket once its task ends.
+//! each request as the client sent it, the server takes over a socket already bound, routes each request to the
+//! script below whose root it is, gives a delayed answer once its delay has passed, refuses a body over its limit and
+//! goes on serving, answers in the HTTP version of each request, answers concurrent requests, and closes its socket
+//! once its task ends.
 
 use bytes::Bytes;
 use headers::{ETag, HeaderMapExt};
@@ -24,14 +25,14 @@ use ngsi_ld::{
 use pretty_assertions::assert_eq;
 use std::{
     io::{BufRead, BufReader, ErrorKind, Write},
-    net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream},
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream},
     sync::Arc,
     thread,
     time::{Duration, Instant},
 };
 use tokio::{
-    net::TcpStream as AsyncTcpStream,
-    task::{self, JoinSet},
+    net::{TcpListener as AsyncTcpListener, TcpStream as AsyncTcpStream},
+    task::{self, JoinHandle, JoinSet},
     time::sleep,
 };
 use url::Url;
@@ -85,7 +86,7 @@ fn client(endpoint: &Endpoint) -> Client<ReqwestTransport> {
 
 #[tokio::test]
 async fn a_client_over_reqwest_queries_the_entities_a_served_script_answers() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     assert_eq!(endpoint.base_url().as_str(), format!("http://{}/ngsi-ld/v1/", server.local_addr()));
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
@@ -98,7 +99,7 @@ async fn a_client_over_reqwest_queries_the_entities_a_served_script_answers() {
 
 #[tokio::test]
 async fn a_client_speaking_http2_from_the_start_is_answered_over_http2() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
     let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
@@ -116,7 +117,7 @@ async fn a_client_speaking_http2_from_the_start_is_answered_over_http2() {
 
 #[tokio::test]
 async fn a_served_script_keeps_each_request_as_the_client_sent_it() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let vehicle = Entity::builder()
         .id(iri!("urn:ngsi-ld:Vehicle:A4567"))
@@ -136,6 +137,43 @@ async fn a_served_script_keeps_each_request_as_the_client_sent_it() {
     assert_eq!(received.method(), Method::POST);
     assert_eq!(received.uri().path(), "/ngsi-ld/v1/entities");
     assert_eq!(received.body(), create.to_request(&endpoint).unwrap().body());
+    script.verify().unwrap();
+    serving.abort();
+}
+
+#[test]
+fn a_server_is_bound_and_names_its_endpoint_outside_a_runtime() {
+    let server = Server::bind(LOOPBACK).unwrap();
+    assert_eq!(server.endpoint().unwrap().base_url().port(), Some(server.local_addr().port()));
+}
+
+/// Accepts every connection on a copy of `socket` and closes it unanswered, as a server that has not started yet does,
+/// until the task is aborted.
+fn refuse(socket: &TcpListener) -> JoinHandle<()> {
+    let copy = socket.try_clone().unwrap();
+    copy.set_nonblocking(true).unwrap();
+    let copy = AsyncTcpListener::from_std(copy).unwrap();
+    tokio::spawn(async move {
+        while let Ok((connection, _)) = copy.accept().await {
+            drop(connection);
+        }
+    })
+}
+
+#[tokio::test]
+async fn a_server_taking_over_a_socket_that_refused_connections_serves_on_its_port() {
+    let socket = TcpListener::bind(LOOPBACK).unwrap();
+    let address = socket.local_addr().unwrap();
+    let refusing = refuse(&socket);
+    assert!(reqwest::get(format!("http://{address}/ngsi-ld/v1/entities?type=Vehicle")).await.is_err());
+    refusing.abort();
+    assert!(refusing.await.unwrap_err().is_cancelled());
+    let server = Server::try_from(socket).unwrap();
+    assert_eq!(server.local_addr(), address);
+    let endpoint = server.endpoint().unwrap();
+    let script = query_script(endpoint.clone(), Calls::Exactly(1));
+    let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
+    assert_fast_vehicles(&client(&endpoint).entities().query().entity_type("Vehicle").send().await.unwrap());
     script.verify().unwrap();
     serving.abort();
 }
@@ -163,7 +201,7 @@ async fn queried_ids(endpoint: &Endpoint) -> Vec<String> {
 
 #[tokio::test]
 async fn each_request_goes_to_the_script_below_whose_root_it_is() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let (east, west) = (endpoint_under(&server, "east"), endpoint_under(&server, "west"));
     let east_script = one_vehicle_script(east.clone(), "urn:ngsi-ld:Vehicle:E1");
     let west_script = one_vehicle_script(west.clone(), "urn:ngsi-ld:Vehicle:W1");
@@ -177,7 +215,7 @@ async fn each_request_goes_to_the_script_below_whose_root_it_is() {
 
 #[tokio::test]
 async fn a_request_below_no_root_is_answered_with_404_and_reaches_no_script() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let address = server.local_addr();
     let east_script = one_vehicle_script(endpoint_under(&server, "east"), "urn:ngsi-ld:Vehicle:E1");
     let serving = tokio::spawn(server.serve([Arc::clone(&east_script)]).unwrap());
@@ -189,7 +227,7 @@ async fn a_request_below_no_root_is_answered_with_404_and_reaches_no_script() {
 
 #[tokio::test]
 async fn the_script_whose_root_is_the_longest_a_path_is_below_answers_it() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let address = server.local_addr();
     let everywhere = Endpoint::builder()
         .base_url(Url::parse(&format!("http://{address}/")).unwrap())
@@ -210,7 +248,7 @@ async fn the_script_whose_root_is_the_longest_a_path_is_below_answers_it() {
 
 #[tokio::test]
 async fn two_scripts_answering_below_the_same_root_are_refused() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let first = one_vehicle_script(endpoint_under(&server, "east"), "urn:ngsi-ld:Vehicle:E1");
     let elsewhere = Endpoint::builder()
         .base_url(Url::parse("http://source.test/east/ngsi-ld/v1/").unwrap())
@@ -240,7 +278,7 @@ fn delayed_query_script(endpoint: Endpoint, delay: Duration) -> Arc<Script> {
 #[tokio::test]
 async fn a_delayed_answer_arrives_once_its_delay_has_passed_and_the_next_answer_at_once() {
     const DELAY: Duration = Duration::from_millis(400);
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = delayed_query_script(endpoint.clone(), DELAY);
     let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
@@ -257,7 +295,7 @@ async fn a_delayed_answer_arrives_once_its_delay_has_passed_and_the_next_answer_
 
 #[tokio::test]
 async fn a_client_that_stops_waiting_before_the_delay_has_passed_gets_no_answer() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = delayed_query_script(endpoint.clone(), Duration::from_secs(60));
     let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
@@ -294,7 +332,7 @@ fn post_oversized(address: SocketAddr) -> String {
 
 #[tokio::test]
 async fn a_body_over_16_mib_is_answered_with_413_and_the_server_goes_on_serving() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let address = server.local_addr();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(1));
@@ -313,7 +351,7 @@ const CONCURRENT: u32 = 32;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_requests_are_all_answered() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let script = query_script(endpoint.clone(), Calls::Exactly(CONCURRENT));
     let serving = tokio::spawn(server.serve([Arc::clone(&script)]).unwrap());
@@ -335,7 +373,7 @@ async fn concurrent_requests_are_all_answered() {
 
 #[tokio::test]
 async fn a_head_scripted_in_another_http_version_is_answered_in_the_version_of_the_request() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let endpoint = server.endpoint().unwrap();
     let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
     let retrieve = RetrieveEntity::builder().id(&id).format(Lossless::Normalized).build();
@@ -374,7 +412,7 @@ async fn refusal(address: SocketAddr) -> ErrorKind {
 
 #[tokio::test]
 async fn once_the_serving_task_is_aborted_a_new_connection_is_refused() {
-    let server = Server::bind(LOOPBACK).await.unwrap();
+    let server = Server::bind(LOOPBACK).unwrap();
     let address = server.local_addr();
     let script = query_script(server.endpoint().unwrap(), Calls::Any);
     let serving = tokio::spawn(server.serve([script]).unwrap());

@@ -1,11 +1,12 @@
 //! A receiver of notifications: a socket that a broker sends notifications to over HTTP (NGSI-LD clause 6.3.8), and
 //! the notifications it read, in the order it received them.
 //!
-//! A [`Listener`] is opened for one kind of notification and returns the [`Notifications`] it fills. Its
-//! [`url`](Listener::url) is the `uri` of the notification endpoint of a subscription or a snapshot (clause 5.2.15),
-//! and [`Listener::serve`] serves the socket until the notifications are dropped. Each item the notifications yield is
-//! a [`Delivered`] notification, which keeps the tenant, the `@context` and the `receiverInfo` headers of the request
-//! that carried it, or the [`ReceiveError`] of a request the listener could not read.
+//! A [`Listener`] is bound to an address, or takes over a socket already bound. Its [`url`](Listener::url) is the
+//! `uri` of the notification endpoint of a subscription or a snapshot (clause 5.2.15). It reads one kind of
+//! notification, and returns the future serving the socket, until the notifications are dropped, with the
+//! [`Notifications`] it fills. Each item the notifications yield is a [`Delivered`] notification, which keeps the
+//! tenant, the `@context` and the `receiverInfo` headers of the request that carried it, or the [`ReceiveError`] of a
+//! request the listener could not read.
 //!
 //! A receiver that runs its own HTTP server reads each request with
 //! [`NotificationDelivery`](crate::http::NotificationDelivery) instead.
@@ -17,10 +18,10 @@
 //! use std::{net::SocketAddr, time::Duration};
 //! use tokio::time;
 //!
-//! let (listener, mut notifications) =
-//!     Listener::entities(SocketAddr::from(([127, 0, 0, 1], 0)), Lossless::Normalized).await?;
+//! let listener = Listener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
 //! println!("subscribe with the endpoint {}", listener.url());
-//! let serving = tokio::spawn(listener.serve());
+//! let (serving, mut notifications) = listener.entities(Lossless::Normalized);
+//! let serving = tokio::spawn(serving);
 //!
 //! // No subscription names the listener here, so no notification arrives.
 //! if let Ok(Some(delivered)) =
@@ -37,7 +38,7 @@
 //!
 //! # Listening
 //!
-//! [`Listener`], [`Notifications`], [`Delivered`].
+//! [`Listener`], [`Serving`], [`Notifications`], [`Delivered`].
 //!
 //! # Errors
 //!
@@ -48,6 +49,7 @@ pub use crate::receiver::{
     error::{ListenerError, ReceiveError},
     listener::Listener,
     notifications::Notifications,
+    serving::Serving,
 };
 
 mod courier;
@@ -55,3 +57,4 @@ mod delivered;
 mod error;
 mod listener;
 mod notifications;
+mod serving;

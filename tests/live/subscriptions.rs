@@ -264,7 +264,7 @@ fn assert_json_notification(delivery: &NotificationDelivery) {
 #[tokio::test]
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_normalized_notification_reports_the_new_speed() {
-    let receiver = receiver(|address| Listener::entities(address, Lossless::Normalized)).await;
+    let receiver = receiver(|listener| listener.entities(Lossless::Normalized));
     let (delivered, vehicle_id, id) = notified_speed_change("normalizedNotification", Representation::Normalized, receiver, |notification| {
         notification
             .data()
@@ -282,7 +282,7 @@ async fn a_normalized_notification_reports_the_new_speed() {
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_simplified_notification_reports_the_new_speed() {
     let speed = name("speed");
-    let receiver = receiver(Listener::simplified).await;
+    let receiver = receiver(Listener::simplified);
     // Known deviation, clauses 5.2.14 and 4.5.4: a subscription whose `format` is `simplified` is notified in
     // normalized form (`"speed": {"type": "Property", "value": 55}`), so no simplified notification arrives.
     let (delivered, vehicle_id, id) = notified_speed_change("simplifiedNotification", Representation::Simplified, receiver, |notification| {

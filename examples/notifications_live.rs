@@ -8,7 +8,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     model::{Entity, EntityFragment, EntityId, Lossless, Output, Representation},
-    receiver::{Delivered, Listener, ListenerError, Notifications},
+    receiver::{Delivered, Listener, ListenerError, Notifications, Serving},
     registration::{CSourceRegistration, RegistrationInfo, TriggerReason},
     subscription::{Endpoint, Notification, NotificationParams, NotificationTrigger, Subscription},
 };
@@ -24,13 +24,18 @@ use url::Url;
 /// Every interface, on a port the system chooses, so the broker reaches the listeners from its container.
 const EVERY_INTERFACE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0);
 
-/// Serves `listener` on a task of its own, and returns the notification endpoint under which the broker reaches it
-/// on `host`.
-fn serve(listener: Listener, host: &str) -> anyhow::Result<(Endpoint, JoinHandle<Result<(), ListenerError>>)> {
+/// The notification endpoint under which the broker reaches a listener, the task serving it, and its notifications.
+type Listening<N> = (Endpoint, JoinHandle<Result<(), ListenerError>>, Notifications<N>);
+
+/// Binds a listener on every interface, reads its notifications with `read` and serves it on a task of its own, under
+/// the notification endpoint on `host`.
+fn listen<N>(host: &str, read: impl FnOnce(Listener) -> (Serving, Notifications<N>)) -> anyhow::Result<Listening<N>> {
+    let listener = Listener::bind(EVERY_INTERFACE)?;
     let mut uri = listener.url().clone();
     uri.set_host(Some(host))?;
     let endpoint = Endpoint::builder(uri).build()?;
-    Ok((endpoint, tokio::spawn(listener.serve())))
+    let (serving, notifications) = read(listener);
+    Ok((endpoint, tokio::spawn(serving), notifications))
 }
 
 /// Waits for the next notification, for at most ten seconds.
@@ -74,14 +79,10 @@ async fn main() -> anyhow::Result<()> {
     let host = env::var("NGSI_LD_CALLBACK_HOST").context("set NGSI_LD_CALLBACK_HOST to the host under which the broker reaches this machine")?;
     let client = Client::builder().base_url(base_url).transport(ReqwestTransport::try_default()?).build()?;
 
-    let (listener, mut normalized) = Listener::entities(EVERY_INTERFACE, Lossless::Normalized).await?;
-    let (normalized_endpoint, normalized_serving) = serve(listener, &host)?;
-    let (listener, mut concise) = Listener::entities(EVERY_INTERFACE, Lossless::Concise).await?;
-    let (concise_endpoint, concise_serving) = serve(listener, &host)?;
-    let (listener, mut simplified) = Listener::simplified(EVERY_INTERFACE).await?;
-    let (simplified_endpoint, simplified_serving) = serve(listener, &host)?;
-    let (listener, mut sources) = Listener::registrations(EVERY_INTERFACE).await?;
-    let (sources_endpoint, sources_serving) = serve(listener, &host)?;
+    let (normalized_endpoint, normalized_serving, mut normalized) = listen(&host, |listener| listener.entities(Lossless::Normalized))?;
+    let (concise_endpoint, concise_serving, mut concise) = listen(&host, |listener| listener.entities(Lossless::Concise))?;
+    let (simplified_endpoint, simplified_serving, mut simplified) = listen(&host, Listener::simplified)?;
+    let (sources_endpoint, sources_serving, mut sources) = listen(&host, Listener::registrations)?;
 
     let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:N4001"));
     client.entities().batch_delete(slice::from_ref(&id)).send().await?;

@@ -20,6 +20,10 @@ pub enum ServerError {
         #[source]
         source: io::Error,
     },
+    /// The socket the server was given cannot be served: it cannot be set to non-blocking mode, or its address cannot
+    /// be read.
+    #[error("the socket the server was given cannot be served")]
+    Socket(#[source] io::Error),
     /// The address the server is bound to names no URL, as an IPv6 address with a zone index does.
     #[error("the address {address} of the server names no URL")]
     Url {
@@ -38,10 +42,11 @@ pub enum ServerError {
         /// The base URL of the endpoint of one of them.
         endpoint: Url,
     },
-    /// An accept failed and the server stopped serving: the socket is not listening or is no open socket (`EINVAL`,
-    /// `EBADF`, `ENOTSOCK`), the address argument of the accept is not writable (`EFAULT`), the error is of the kind
-    /// `InvalidInput` or `Unsupported`, or the accept failed for another reason than the connection being accepted,
-    /// such as a want of file descriptors (`EMFILE`, `ENFILE`), while no connection was open to free what it lacked.
+    /// The runtime could not register the socket, or an accept failed and the server stopped serving: the socket is not
+    /// listening or is no open socket (`EINVAL`, `EBADF`, `ENOTSOCK`), the address argument of the accept is not
+    /// writable (`EFAULT`), the error is of the kind `InvalidInput` or `Unsupported`, or the accept failed for another
+    /// reason than the connection being accepted, such as a want of file descriptors (`EMFILE`, `ENFILE`), while no
+    /// connection was open to free what it lacked.
     #[error("the server can no longer accept connections")]
     Accept(#[source] io::Error),
 }

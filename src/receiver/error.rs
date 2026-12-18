@@ -28,7 +28,7 @@ pub enum ReceiveError {
     SnapshotNotification(#[source] DocumentError<ReadErrorKind<snapshot::Problem>>),
 }
 
-/// Why a [`Listener`](crate::receiver::Listener) could not be opened, or stopped serving.
+/// Why a [`Listener`](crate::receiver::Listener) could not be bound or take over a socket, or stopped serving.
 ///
 /// The enum is `#[non_exhaustive]`: a listener that grows new settings brings new ways to fail.
 #[derive(Debug, thiserror::Error)]
@@ -43,6 +43,10 @@ pub enum ListenerError {
         #[source]
         source: io::Error,
     },
+    /// The socket the listener was given cannot be served: it cannot be set to non-blocking mode, or its address cannot
+    /// be read.
+    #[error("the socket the listener was given cannot be served")]
+    Socket(#[source] io::Error),
     /// The address the listener is bound to names no URL, as an IPv6 address with a zone index does.
     #[error("the address {address} of the listener names no URL")]
     Url {
@@ -52,10 +56,11 @@ pub enum ListenerError {
         #[source]
         source: url::ParseError,
     },
-    /// An accept failed and the listener stopped serving: the socket is not listening or is no open socket (`EINVAL`,
-    /// `EBADF`, `ENOTSOCK`), the address argument of the accept is not writable (`EFAULT`), the error is of the kind
-    /// `InvalidInput` or `Unsupported`, or the accept failed for another reason than the connection being accepted,
-    /// such as a want of file descriptors (`EMFILE`, `ENFILE`), while no connection was open to free what it lacked.
+    /// The runtime could not register the socket, or an accept failed and the listener stopped serving: the socket is
+    /// not listening or is no open socket (`EINVAL`, `EBADF`, `ENOTSOCK`), the address argument of the accept is not
+    /// writable (`EFAULT`), the error is of the kind `InvalidInput` or `Unsupported`, or the accept failed for another
+    /// reason than the connection being accepted, such as a want of file descriptors (`EMFILE`, `ENFILE`), while no
+    /// connection was open to free what it lacked.
     #[error("the listener can no longer accept connections")]
     Accept(#[source] io::Error),
 }

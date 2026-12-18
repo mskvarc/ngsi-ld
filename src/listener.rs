@@ -16,13 +16,13 @@ use std::{
     convert::Infallible,
     future,
     io,
-    net::SocketAddr,
+    net::{SocketAddr, TcpListener},
     pin::pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError, Weak},
     task::{Context, Poll},
 };
 use tokio::{
-    net::{TcpListener, TcpStream},
+    net::{TcpListener as TokioListener, TcpStream},
     task::{JoinSet, yield_now},
 };
 use url::{ParseError, Url};
@@ -40,9 +40,12 @@ pub(crate) trait Responder: Send + Sync + 'static {
 }
 
 /// A socket bound to its address, not yet serving.
+///
+/// The socket is registered with the Tokio runtime only once it is served, so a socket is bound or taken over outside
+/// a runtime.
 #[derive(Debug)]
 pub(crate) struct Socket {
-    /// The listening socket.
+    /// The listening socket, in non-blocking mode.
     listener: TcpListener,
     /// The address it is bound to, with the port the system chose when port 0 was asked for.
     local_addr: SocketAddr,
@@ -53,9 +56,20 @@ impl Socket {
     ///
     /// # Errors
     ///
-    /// Returns the [`io::Error`] of a socket that cannot be bound, or whose address cannot be read back.
-    pub(crate) async fn bind(address: SocketAddr) -> io::Result<Socket> {
-        let listener = TcpListener::bind(address).await?;
+    /// Returns the [`io::Error`] of a socket that cannot be bound, set to non-blocking mode, or whose address cannot be
+    /// read back.
+    pub(crate) fn bind(address: SocketAddr) -> io::Result<Socket> {
+        Socket::adopt(TcpListener::bind(address)?)
+    }
+
+    /// Takes over `listener`, a socket already bound and listening, and sets it to non-blocking mode, which the
+    /// runtime serving it requires.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`io::Error`] of a socket that cannot be set to non-blocking mode, or whose address cannot be read.
+    pub(crate) fn adopt(listener: TcpListener) -> io::Result<Socket> {
+        listener.set_nonblocking(true)?;
         let local_addr = listener.local_addr()?;
         Ok(Socket { listener, local_addr })
     }
@@ -76,6 +90,9 @@ impl Socket {
 
     /// Serves every connection the socket accepts with `responder`, until `stop` completes.
     ///
+    /// The socket is registered with the Tokio runtime polling the future, which must have IO enabled: polled outside
+    /// such a runtime, the future panics.
+    ///
     /// Each connection is a task of a set this future owns, and the streams of an HTTP/2 connection are tasks of a set
     /// the connection owns. Once the future is dropped, whether `stop` completed or it was aborted, the socket is
     /// closed, every connection and every stream is aborted, and a task the runtime polls before its abort takes effect
@@ -91,9 +108,11 @@ impl Socket {
     ///
     /// # Errors
     ///
-    /// Returns the [`io::Error`] of an accept that fails as [`Unusable`](AcceptFailure::Unusable), and of one that fails
-    /// as a [`Shortage`](AcceptFailure::Shortage) while no connection of the socket is open.
+    /// Returns the [`io::Error`] of a socket the runtime cannot register, of an accept that fails as
+    /// [`Unusable`](AcceptFailure::Unusable), and of one that fails as a [`Shortage`](AcceptFailure::Shortage) while no
+    /// connection of the socket is open.
     pub(crate) async fn serve<R: Responder>(self, responder: Arc<R>, stop: impl Future<Output = ()> + Send) -> io::Result<()> {
+        let listener = TokioListener::from_std(self.listener)?;
         let mut connections = JoinSet::new();
         let mut failures = FailureStreak::default();
         let stopped = Stop::default();
@@ -106,7 +125,7 @@ impl Socket {
                 if stop.as_mut().poll(context).is_ready() {
                     return Poll::Ready(None);
                 }
-                self.listener.poll_accept(context).map(Some)
+                listener.poll_accept(context).map(Some)
             })
             .await;
             match accepted {

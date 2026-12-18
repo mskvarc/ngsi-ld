@@ -78,7 +78,7 @@ async fn main() -> anyhow::Result<()> {
         .build();
     let trucks: SelectorType = "Truck".parse()?;
     let query = QueryEntities::builder().entity_type(&trucks).format(Lossless::Normalized).build();
-    let server = Server::bind(EVERY_INTERFACE).await?;
+    let server = Server::bind(EVERY_INTERFACE)?;
     let script = Arc::new(
         Script::builder()
             .endpoint(server.endpoint()?)

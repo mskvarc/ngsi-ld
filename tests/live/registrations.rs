@@ -228,7 +228,7 @@ async fn a_registration_subscription_without_an_id_is_named_by_the_location() {
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn a_registration_subscription_is_notified_of_a_newly_matching_registration() {
     let client = client();
-    let mut receiver = receiver(Listener::registrations).await;
+    let mut receiver = receiver(Listener::registrations);
     let entity_type = unique("NotifiedSource");
     let subscription = subscription_id("registrationNotification");
     let registration = registration_id("registrationNotification");
