@@ -5,8 +5,8 @@
 /// wrapped [`Uri`](crate::model::Uri).
 ///
 /// `uri_identifier!(/// docs\n Name)` expands to a public tuple struct over `Uri` deriving the common traits,
-/// `Display` and `FromStr`, with `verbatim`, `as_uri`, `as_str`, `From<Iri<&str>>` for a literal checked by `iri_rs::iri!`,
-/// and `TryFrom<&str>`.
+/// `Display`, `FromStr` and, as the bare URI, `Serialize` and `Deserialize`, with `verbatim`, `as_uri`, `as_str`,
+/// `From<Iri<&str>>` for a literal checked by `iri_rs::iri!`, and `TryFrom<&str>`.
 macro_rules! uri_identifier {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
@@ -21,7 +21,10 @@ macro_rules! uri_identifier {
             derive_more::Into,
             derive_more::AsRef,
             derive_more::FromStr,
+            serde::Serialize,
+            serde::Deserialize,
         )]
+        #[serde(transparent)]
         pub struct $name($crate::model::Uri);
 
         impl $name {

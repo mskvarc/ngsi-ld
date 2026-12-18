@@ -1,6 +1,9 @@
 //! The result of an attribute operation that succeeded only partly (NGSI-LD clauses 5.2.18 and 5.2.19).
 
-use crate::model::{AttributeName, RawJson, Uri};
+use crate::{
+    model::{AttributeName, RawJson},
+    registration::RegistrationId,
+};
 use jstrict::{Object, Value as Json};
 use serde::{Deserialize, Serialize};
 
@@ -50,7 +53,7 @@ pub struct NotUpdatedDetails {
     pub reason: String,
     /// The registration of the failed distributed operation, if it was one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub registration_id: Option<Uri>,
+    pub registration_id: Option<RegistrationId>,
 }
 
 impl UpdateResult {

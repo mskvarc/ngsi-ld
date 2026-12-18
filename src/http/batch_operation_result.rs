@@ -1,6 +1,9 @@
 //! The result of an operation that succeeded only partly (NGSI-LD clauses 5.2.16 and 5.2.17).
 
-use crate::model::{EntityId, ProblemDetails, RawJson, Uri};
+use crate::{
+    model::{EntityId, ProblemDetails, RawJson},
+    registration::RegistrationId,
+};
 use jstrict::{Object, Value as Json};
 use serde::{Deserialize, Serialize};
 
@@ -54,7 +57,7 @@ pub struct BatchEntityError {
     pub error: ProblemDetails,
     /// The registration of the failed distributed operation, if it was one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub registration_id: Option<Uri>,
+    pub registration_id: Option<RegistrationId>,
 }
 
 impl BatchOperationResult {
