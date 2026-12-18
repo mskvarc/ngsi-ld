@@ -22,6 +22,7 @@ mod annex_c;
 mod building;
 mod fragments;
 mod kinds;
+mod mqtt_settings;
 mod reading;
 mod verbatim;
 

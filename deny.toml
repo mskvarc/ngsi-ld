@@ -28,9 +28,23 @@ unmaintained = "all"
 # chrono is unmaintained, not vulnerable. The temporal types are built on jiff; chrono stays supported through the
 # optional `chrono` feature, off by default, because so many crates use it. The optional `linked-data` feature also
 # reaches it through jsonld's xsd-rs.
+# The rest come with rumqttc 0.25.1, the newest release, under the optional `rumqttc-rustls` feature: the MQTT
+# transports connect with the MqttOptions a caller builds, and the crate builds no TLS configuration of its own.
+# rumqttc calls rustls-pemfile only to read the PEM certificates and key of a TlsConfiguration::Simple a caller puts in
+# those options; unmaintained, not vulnerable. rumqttc requires rustls-webpki ^0.102 but names it only in the source of
+# its TlsError::WebPki variant, which nothing constructs: certificates are verified by rustls 0.23 through
+# rustls-webpki 0.103. An id ignore covers every version of the crate, so the rustls-webpki 0.103 entry in Cargo.lock
+# must stay at 0.103.16 or later, the first release fixing all five. Remove these five once rumqttc requires
+# rustls-webpki 0.103.
 ignore = [
     { id = "RUSTSEC-2024-0370", reason = "build-time only, via langtag's proc-macros; no maintained langtag release avoids it" },
     { id = "RUSTSEC-2026-0543", reason = "jiff is the default; chrono stays an optional interoperability feature, off by default, because it is so widely used" },
+    { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile unmaintained, called by rumqttc only to read a caller's TlsConfiguration::Simple; no rumqttc release avoids it" },
+    { id = "RUSTSEC-2026-0049", reason = "rustls-webpki 0.102 CRL distribution-point matching, unreachable: rumqttc links 0.102 only for an error type" },
+    { id = "RUSTSEC-2026-0098", reason = "rustls-webpki 0.102 URI name constraints, unreachable: rumqttc links 0.102 only for an error type" },
+    { id = "RUSTSEC-2026-0099", reason = "rustls-webpki 0.102 wildcard-name constraints, unreachable: rumqttc links 0.102 only for an error type" },
+    { id = "RUSTSEC-2026-0104", reason = "rustls-webpki 0.102 CRL parsing panic, unreachable: rumqttc links 0.102 only for an error type" },
+    { id = "RUSTSEC-2026-0382", reason = "rustls-webpki 0.102 distrusted emSign intermediates, unreachable: rumqttc links 0.102 only for an error type" },
 ]
 
 [bans]

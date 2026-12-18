@@ -63,7 +63,7 @@
 //! # Notification parameters
 //!
 //! [`NotificationParams`], [`Endpoint`], [`ChangeReporting`], [`SystemAttributeReporting`], [`NotificationStatus`],
-//! [`NotificationOutputMembers`].
+//! [`NotificationOutputMembers`], [`MqttQos`], [`MqttVersion`].
 //!
 //! # Notifications
 //!
@@ -72,7 +72,8 @@
 //! # Members and errors
 //!
 //! [`SubscriptionMember`], [`SubscriptionMemberIter`], [`NotificationMember`], [`NotificationMemberIter`],
-//! [`EndpointMember`], [`EndpointMemberIter`], [`SubscriptionField`], [`Problem`], [`ReadErrorKind`].
+//! [`EndpointMember`], [`EndpointMemberIter`], [`SubscriptionField`], [`Problem`], [`ReadErrorKind`],
+//! [`MqttSettingError`].
 //!
 //! # Builders
 //!
@@ -96,6 +97,7 @@ pub use crate::subscription::{
     },
     member::{EndpointMember, EndpointMemberIter, NotificationMember, NotificationMemberIter, SubscriptionField, SubscriptionMember, SubscriptionMemberIter},
     mqtt::MqttNotification,
+    mqtt_settings::{MqttQos, MqttSettingError, MqttVersion},
     notification::Notification,
     notification_params::{ChangeReporting, NotificationParams, NotificationStatus, SystemAttributeReporting},
     read_error::ReadErrorKind,
@@ -145,6 +147,7 @@ mod identifier;
 mod kind;
 mod member;
 mod mqtt;
+mod mqtt_settings;
 #[cfg(feature = "linked-data")]
 mod names;
 mod notification;

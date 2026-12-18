@@ -31,8 +31,9 @@ const LINK: &str = "Link";
 /// holds, as key-value pairs, what the HTTP binding sends as headers: `Content-Type`, the `Link` to the `@context` of
 /// an `application/json` body, and one entry per `receiverInfo` pair of the subscription.
 ///
-/// The crate has no MQTT client; a receiver hands the payload of the message it received to
-/// [`MqttNotification::parse`], then the body to the parse method of the notification it subscribed to.
+/// With the `mqtt` feature, `mqtt::Receiver` reads each message it receives through an MQTT client as one. A receiver
+/// that runs its own MQTT client hands the payload of the message it received to [`MqttNotification::parse`], then the
+/// body to the parse method of the notification it subscribed to.
 ///
 /// The metadata values are kept as given, as [`KeyValuePair`] keeps them: their syntax is the one of the HTTP header
 /// each stands for.

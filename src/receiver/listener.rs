@@ -5,7 +5,7 @@ use crate::linked_data::ActiveContext;
 use crate::{
     http::respelling::ReadingContext,
     listener::Socket,
-    model::{DocumentError, Entity, FeatureCollection, Lossless, MemberError, Output, Projected, SimplifiedEntity, reader::parse_json},
+    model::{DocumentError, Entity, FeatureCollection, Lossless, MemberError, Output, Projected, SimplifiedEntity},
     receiver::{ListenerError, Notifications, ReceiveError, Reply, Serving, courier::Courier, notifications::queue, reply::Replies},
     registration::CSourceNotification,
     shareable::shareable,
@@ -237,7 +237,7 @@ impl Listener {
             reading,
             ..
         } = self;
-        let parse = move |text: &str| parse_json(text).and_then(|json| reading.document(json)).and_then(&read).map_err(error);
+        let parse = move |text: &str| reading.read(text, &read).map_err(error);
         let (sender, notifications) = queue(capacity);
         let courier = Arc::new(Courier::new(sender, parse, replies));
         let watched = Arc::clone(&courier);

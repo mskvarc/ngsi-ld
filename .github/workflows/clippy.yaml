@@ -57,6 +57,8 @@ jobs:
             features: mock
           - name: mock-server
             features: mock-server
+          - name: mqtt
+            features: mqtt
           - name: notification-receiver
             features: notification-receiver
           - name: reqwest
@@ -69,6 +71,12 @@ jobs:
             features: reqwest-native-tls
           - name: reqwest-system-proxy
             features: reqwest-system-proxy
+          - name: rumqttc
+            features: rumqttc
+          - name: rumqttc-rustls
+            features: rumqttc-rustls
+          - name: rumqttc-native-tls
+            features: rumqttc-native-tls
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned toolchain

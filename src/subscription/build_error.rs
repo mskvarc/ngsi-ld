@@ -3,7 +3,7 @@
 
 use crate::{
     model::MemberProblem,
-    subscription::{NotificationTriggersError, SubscriptionField, SubscriptionMember},
+    subscription::{MqttSettingError, NotificationTriggersError, SubscriptionField, SubscriptionMember},
 };
 
 /// One rule a subscription document breaks, or one invalid input to its builders.
@@ -66,6 +66,14 @@ pub enum Problem {
     /// `showChanges` is true with the simplified format (Table 5.2.14.1-1).
     #[error("previous values cannot be shown in the simplified format")]
     ShowChangesWithSimplified,
+    /// An MQTT setting of the endpoint's `notifierInfo` is none of those Table 7.2-1 lists, or is given more than
+    /// once.
+    #[error("invalid MQTT setting")]
+    MqttSetting {
+        /// Why.
+        #[source]
+        source: MqttSettingError,
+    },
     /// A fragment of an entity subscription deletes `temporalQ`, which only a Context Source Registration Subscription
     /// has (Table 5.2.12-1).
     #[error("`{member}` is not a member of this kind of subscription")]

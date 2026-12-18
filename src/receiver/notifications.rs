@@ -1,11 +1,11 @@
 //! The notifications a listener received, in the order it received them.
 
-use crate::receiver::{Delivered, ReceiveError};
-use std::num::NonZeroUsize;
-use tokio::sync::{
-    Semaphore,
-    mpsc::{self, Receiver, Sender},
+use crate::{
+    notification_queue,
+    receiver::{Delivered, ReceiveError},
 };
+use std::num::NonZeroUsize;
+use tokio::sync::mpsc::{Receiver, Sender};
 
 /// What a listener yields for each request it reads as a notification.
 pub(super) type Received<N> = Result<Delivered<N>, ReceiveError>;
@@ -37,7 +37,6 @@ impl<N: Send> Notifications<N> {
 /// A queue of notifications holding up to `capacity` of them, or as many as a channel holds without one: the sending
 /// end, for the listener, and the [`Notifications`] it fills.
 pub(super) fn queue<N>(capacity: Option<NonZeroUsize>) -> (Sender<Received<N>>, Notifications<N>) {
-    let capacity = capacity.map_or(Semaphore::MAX_PERMITS, |capacity| capacity.get().min(Semaphore::MAX_PERMITS));
-    let (sender, receiver) = mpsc::channel(capacity);
+    let (sender, receiver) = notification_queue::queue(capacity);
     (sender, Notifications { receiver })
 }
