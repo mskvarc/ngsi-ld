@@ -36,8 +36,16 @@
 //! request no expectation matched unless the script tolerates them ([`Unmatched`]); [`Script::received`] lists every
 //! request the script answered, as it received it.
 //!
-//! With the `mock-server` feature, a `Server` runs scripts on a socket, as a mock broker that a client reaches over
-//! HTTP or as static context sources, each under a path of its own, that a broker forwards requests to.
+//! [`RemoteContexts`] serve the context documents an `@context` references, each at a path below a base URL, for a
+//! broker or a client to download as remote contexts (NGSI-LD clause 5.5.6). A [`ContextAnswer`] is a context
+//! document, with the header fields a server sends beside it such as caching directives, or an answer outside the
+//! specification, such as an HTML page or a redirection. Serving again at a path replaces what it serves, and
+//! [`RemoteContexts::downloads`] counts its downloads. Remote contexts are a [`Transport`](crate::client::Transport)
+//! too, so a client loads remote contexts from them without a socket.
+//!
+//! With the `mock-server` feature, a `Server` runs scripts and remote contexts on a socket, each under a path of its
+//! own: a mock broker that a client reaches over HTTP, static context sources that a broker forwards requests to, and
+//! the context documents either downloads.
 //!
 //! ```
 //! use http::StatusCode;
@@ -93,24 +101,29 @@
 //!
 //! [`Answer`], [`UncheckedAnswer`].
 //!
+//! # Remote contexts
+//!
+//! [`RemoteContexts`], [`ContextAnswer`].
+//!
 //! # Errors
 //!
-//! [`ScriptError`], [`Unmet`], [`UnmetExpectation`], [`UnmatchedRequest`].
+//! [`ScriptError`], [`Unmet`], [`UnmetExpectation`], [`UnmatchedRequest`], [`RemoteContextError`].
 #![cfg_attr(feature = "mock-server", doc = "# Server")]
 #![cfg_attr(feature = "mock-server", doc = "")]
-#![cfg_attr(feature = "mock-server", doc = "[`Server`], [`ServerError`].")]
+#![cfg_attr(feature = "mock-server", doc = "[`Server`], [`Served`], [`ServerError`].")]
 #![cfg_attr(feature = "mock-server", doc = "")]
 //! # Builders
 //!
 //! The builders of these types are in [`builders`].
 
 #[cfg(feature = "mock-server")]
-pub use crate::mock::server::{Server, error::ServerError};
+pub use crate::mock::server::{Server, error::ServerError, served::Served};
 pub use crate::mock::{
     answer::{Answer, unchecked::UncheckedAnswer},
     answerable::Answerable,
     calls::Calls,
     expectation::Expectation,
+    remote_contexts::{RemoteContexts, context_answer::ContextAnswer, error::RemoteContextError},
     script::{Script, error::ScriptError},
     strictness::Strictness,
     unmatched::Unmatched,
@@ -123,6 +136,9 @@ pub mod builders;
 mod calls;
 mod canonical;
 mod expectation;
+mod in_turn;
+mod journal;
+mod remote_contexts;
 mod requested_context;
 mod script;
 #[cfg(feature = "mock-server")]

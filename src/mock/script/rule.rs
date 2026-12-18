@@ -1,6 +1,6 @@
 //! An expectation as a script keeps it: the request it matches, the answers it gives and the calls it took.
 
-use crate::mock::{Calls, Strictness, UnmetExpectation, answer::encoded::EncodedAnswer, calls::CallCount, canonical::CanonicalRequest};
+use crate::mock::{Calls, Strictness, UnmetExpectation, answer::encoded::EncodedAnswer, canonical::CanonicalRequest, in_turn::InTurn};
 use bytes::Bytes;
 use http::{Method, Request, Uri};
 
@@ -19,12 +19,8 @@ pub(in crate::mock) struct Rule {
     calls: Calls,
     /// How closely a request must follow it.
     strictness: Strictness,
-    /// The calls it took.
-    taken: CallCount,
-    /// The answer of the first call.
-    first: EncodedAnswer,
-    /// The answers of the following calls, in turn; the last one repeats.
-    then: Vec<EncodedAnswer>,
+    /// Its answers, in turn, and the calls that took them.
+    answers: InTurn,
 }
 
 impl Rule {
@@ -46,9 +42,7 @@ impl Rule {
             expected,
             calls,
             strictness,
-            taken: CallCount::default(),
-            first,
-            then,
+            answers: InTurn::new(first, then),
         }
     }
 
@@ -58,24 +52,12 @@ impl Rule {
         if !self.expected.is_matched_by(received, self.strictness) {
             return None;
         }
-        self.taken.reserve(self.calls).map(|call| self.answer(call))
-    }
-
-    /// The answer of call `call`, the first being 0: the answers in turn, the last one repeating.
-    fn answer(&self, call: u64) -> &EncodedAnswer {
-        match call.checked_sub(1) {
-            None => &self.first,
-            Some(later) => usize::try_from(later)
-                .ok()
-                .and_then(|later| self.then.get(later))
-                .or_else(|| self.then.last())
-                .unwrap_or(&self.first),
-        }
+        self.answers.take(self.calls)
     }
 
     /// The report of the expectation when it was not called as often as it asks.
     pub(super) fn unmet(&self) -> Option<UnmetExpectation> {
-        let taken = self.taken.taken();
+        let taken = self.answers.taken();
         (!self.calls.is_met_by(taken)).then(|| {
             // The report outlives the script it is read from; it keeps its own method and URI.
             UnmetExpectation::new(self.index, self.method.clone(), self.uri.clone(), self.calls, taken)

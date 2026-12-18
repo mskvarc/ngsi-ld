@@ -1,49 +1,54 @@
-//! The requests a script answered, in the order it received them.
+//! The requests a script or remote contexts answered, in the order they were received.
 
 use crate::mock::UnmatchedRequest;
 use bytes::Bytes;
 use http::Request;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Whether an expectation matched a request the script answered.
+/// Whether a request was answered with what was scripted for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Matching {
-    /// An expectation matched it and answered it.
+pub(in crate::mock) enum Matching {
+    /// An expectation matched it, or a document was served at its path, and answered it.
     Matched,
-    /// No expectation matched it.
+    /// Nothing scripted answered it.
     Unmatched,
 }
 
-/// A request the script answered, as it received it.
+/// A request answered, as it was received.
 #[derive(Debug)]
 struct Entry {
     /// The request.
     request: Request<Bytes>,
-    /// Whether an expectation matched it.
+    /// Whether what was scripted answered it.
     matching: Matching,
 }
 
-/// The requests a script answered, in the order received.
+/// The requests answered, in the order received.
 #[derive(Debug, Default)]
-pub(super) struct Journal(Mutex<Vec<Entry>>);
+pub(in crate::mock) struct Journal(Mutex<Vec<Entry>>);
 
 impl Journal {
-    /// Records `request`, which `matching` says whether an expectation matched.
-    pub(super) fn record(&self, request: &Request<Bytes>, matching: Matching) {
+    /// Records `request`, which `matching` says whether what was scripted answered.
+    pub(in crate::mock) fn record(&self, request: &Request<Bytes>, matching: Matching) {
         // The journal outlives the request it is handed; the body is shared bytes, so its copy is a reference count.
         let request = request.clone();
         self.lock().push(Entry { request, matching });
     }
 
     /// Every request recorded, in the order received.
-    pub(super) fn requests(&self) -> Vec<Request<Bytes>> {
+    pub(in crate::mock) fn requests(&self) -> Vec<Request<Bytes>> {
         // The requests outlive the journal they are read from; each body is shared bytes, so its copy is a reference
         // count.
         self.lock().iter().map(|entry| entry.request.clone()).collect()
     }
 
-    /// The requests no expectation matched, in the order received.
-    pub(super) fn unmatched(&self) -> Vec<UnmatchedRequest> {
+    /// How many of the requests recorded `selected` picks.
+    pub(in crate::mock) fn count(&self, selected: impl Fn(&Request<Bytes>) -> bool) -> usize {
+        self.lock().iter().filter(|entry| selected(&entry.request)).count()
+    }
+
+    /// The requests nothing scripted answered, in the order received.
+    pub(in crate::mock) fn unmatched(&self) -> Vec<UnmatchedRequest> {
         self.lock()
             .iter()
             .filter(|entry| entry.matching == Matching::Unmatched)

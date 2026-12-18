@@ -184,7 +184,7 @@ impl<T> Answer<T> {
                 // The error owns the type it names, and the answer keeps its own.
                 error_type: details.error_type.clone(),
             })?,
-            Reply::Unchecked(answer) => answer.encode().map_err(|error| refusal(error, index))?,
+            Reply::Unchecked(answer) => answer.encode().map_err(|name| ScriptError::Header { index, name })?,
         };
         Ok(answer.with_delay(self.delay))
     }

@@ -1,5 +1,6 @@
 //! The scripted endpoint of the `mock` namespace: how it matches requests, counts calls and answers, read back by the
-//! operations and by a client sending through it. Everything runs in memory, with no socket.
+//! operations and by a client sending through it; and the remote contexts it serves. Everything runs in memory, with no
+//! socket.
 
 /// The endpoint, the operations' inputs and the outcomes the tests script.
 mod fixtures {
@@ -279,6 +280,16 @@ mod transport;
 #[cfg(feature = "linked-data")]
 #[path = "mock/user_contexts.rs"]
 mod user_contexts;
+
+/// Remote contexts: the context documents they serve at paths below a base URL, the answers they give in turn, and
+/// the downloads they count.
+#[path = "mock/remote_contexts.rs"]
+mod remote_contexts;
+
+/// A client loading remote contexts through remote contexts as its transport.
+#[cfg(feature = "linked-data")]
+#[path = "mock/context_loading.rs"]
+mod context_loading;
 
 /// The scripts a builder refuses.
 #[path = "mock/building.rs"]

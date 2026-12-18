@@ -11,10 +11,8 @@ use crate::{
         answer::problem,
         canonical::{CanonicalRequest, path::Root},
         expectation::Compile,
-        script::{
-            journal::{Journal, Matching},
-            rule::Rule,
-        },
+        journal::{Journal, Matching},
+        script::rule::Rule,
     },
     shareable::shareable,
 };
@@ -24,7 +22,6 @@ use http::{Request, Response};
 use std::time::Duration;
 
 pub(super) mod error;
-mod journal;
 pub(super) mod rule;
 
 /// The canned answers of an endpoint: a mock broker for testing a client, or a mock or static context source for
@@ -130,7 +127,7 @@ impl Script {
         endpoint: Endpoint,
         #[builder(default)] unmatched: Unmatched,
     ) -> Result<Script, ScriptError> {
-        let root = Root::of(&endpoint);
+        let root = Root::of(endpoint.base_url());
         let rules = expectations
             .into_iter()
             .enumerate()

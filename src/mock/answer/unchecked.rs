@@ -1,6 +1,7 @@
-//! Answers outside the specification, for checking how a client copes with a broker that does not conform.
+//! Answers outside the specification, for checking how a client copes with a broker that does not conform, and how a
+//! broker or a client copes with a server that serves no context document where a remote context is referenced.
 
-use crate::mock::answer::encoded::{EncodedAnswer, Unencodable};
+use crate::mock::answer::encoded::EncodedAnswer;
 use bytes::Bytes;
 use http::{HeaderName, HeaderValue, StatusCode, header::CONTENT_TYPE};
 use mediatype::MediaTypeBuf;
@@ -104,13 +105,25 @@ impl UncheckedAnswer {
         &self.body
     }
 
-    /// The answer as it is sent.
-    pub(crate) fn encode(&self) -> Result<EncodedAnswer, Unencodable> {
+    /// The answer with `media_type` as the media type of its `Content-Type`.
+    pub(in crate::mock) fn with_media_type(mut self, media_type: MediaTypeBuf) -> UncheckedAnswer {
+        self.media_type = Some(media_type);
+        self
+    }
+
+    /// The answer with the header field `name: value` added after the fields it has.
+    pub(in crate::mock) fn with_header(mut self, name: HeaderName, value: HeaderValue) -> UncheckedAnswer {
+        self.headers.push((name, value));
+        self
+    }
+
+    /// The answer as it is sent, or the name of its `Content-Type` when the media type is no field value.
+    pub(in crate::mock) fn encode(&self) -> Result<EncodedAnswer, HeaderName> {
         // The answer owns its body; the bytes are shared, so the copy is a reference count.
         let answer = EncodedAnswer::empty(self.status).with_body(self.body.clone());
         let answer = match &self.media_type {
             Some(media_type) => {
-                let line = HeaderValue::from_str(media_type.as_str()).map_err(|_| Unencodable::Header { name: CONTENT_TYPE })?;
+                let line = HeaderValue::from_str(media_type.as_str()).map_err(|_| CONTENT_TYPE)?;
                 answer.with_lines(&CONTENT_TYPE, [&line])
             }
             None => answer,

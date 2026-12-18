@@ -4,8 +4,8 @@ use crate::http::EndpointError;
 use std::{io, net::SocketAddr};
 use url::Url;
 
-/// Why a [`Server`](crate::mock::Server) could not be bound, could not name its endpoint, could not serve its scripts,
-/// or stopped serving.
+/// Why a [`Server`](crate::mock::Server) could not be bound, could not name its URL or its endpoint, could not serve
+/// its scripts and remote contexts, or stopped serving.
 ///
 /// The enum is `#[non_exhaustive]`: a server that grows new settings brings new ways to fail.
 #[derive(Debug, thiserror::Error)]
@@ -36,11 +36,11 @@ pub enum ServerError {
     /// The URL of the server cannot be the API root of an endpoint.
     #[error("the URL of the server cannot be an API root")]
     Endpoint(#[source] EndpointError),
-    /// Two scripts answer below the same root, so no request could tell them apart.
-    #[error("another script already answers below the root of {endpoint}")]
+    /// Two of the scripts and remote contexts served answer below the same root, so no request could tell them apart.
+    #[error("another script or remote contexts already answer below the root of {base_url}")]
     SharedRoot {
-        /// The base URL of the endpoint of one of them.
-        endpoint: Url,
+        /// The base URL of one of them: the base URL of the endpoint of a script, or of remote contexts.
+        base_url: Url,
     },
     /// The runtime could not register the socket, or an accept failed and the server stopped serving: the socket is not
     /// listening or is no open socket (`EINVAL`, `EBADF`, `ENOTSOCK`), the address argument of the accept is not

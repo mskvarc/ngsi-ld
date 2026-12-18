@@ -1,16 +1,22 @@
-//! The path of a request, below the root of the endpoint a script answers as.
+//! The path of a request, below the root of the endpoint a script answers as or of the base URL of remote contexts.
 
-use crate::http::Endpoint;
 use percent_encoding::percent_decode_str;
+use url::Url;
 
-/// The percent-decoded segments of the path of the root of an endpoint.
+/// The percent-decoded segments of the path of a root: the base URL of an endpoint or of remote contexts, or a prefix
+/// below it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::mock) struct Root(Vec<Vec<u8>>);
 
 impl Root {
-    /// The root of `endpoint`. The path of a root ends in `/`, which is no segment of the paths below it.
-    pub(in crate::mock) fn of(endpoint: &Endpoint) -> Root {
-        let mut segments = segments(endpoint.base_url().path());
+    /// The root whose path is the one of `base`.
+    pub(in crate::mock) fn of(base: &Url) -> Root {
+        Root::from_segments(segments(base.path()))
+    }
+
+    /// The root whose path has `segments`. The path of a root ends in `/`, which is no segment of the paths below it,
+    /// so a last segment that is empty is dropped.
+    pub(in crate::mock) fn from_segments(mut segments: Vec<Vec<u8>>) -> Root {
         if segments.last().is_some_and(Vec::is_empty) {
             segments.pop();
         }
@@ -23,11 +29,16 @@ impl Root {
         self.0.len()
     }
 
+    /// Whether the path whose segments are `segments` is below the root, or is the root itself.
+    pub(in crate::mock) fn holds(&self, segments: &[Vec<u8>]) -> bool {
+        segments.starts_with(&self.0)
+    }
+
     /// The segments of `path` below the root, whatever host and port the request named; `None` when `path` is not
     /// below the root.
     pub(in crate::mock) fn below(&self, path: &str) -> Option<Vec<Vec<u8>>> {
         let mut segments = segments(path);
-        segments.starts_with(&self.0).then(|| segments.split_off(self.0.len()))
+        self.holds(&segments).then(|| segments.split_off(self.0.len()))
     }
 }
 
@@ -43,12 +54,12 @@ fn segments(path: &str) -> Vec<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{http::Endpoint, mock::canonical::path::Root};
+    use crate::mock::canonical::path::Root;
     use pretty_assertions::assert_eq;
     use url::Url;
 
     fn root(base: &str) -> Root {
-        Root::of(&Endpoint::builder().base_url(Url::parse(base).unwrap()).build().unwrap())
+        Root::of(&Url::parse(base).unwrap())
     }
 
     fn segments(names: &[&str]) -> Vec<Vec<u8>> {
@@ -77,6 +88,15 @@ mod tests {
     #[test]
     fn below_the_root_of_a_host_is_the_whole_path() {
         assert_eq!(root("http://broker.test/").below("/entities"), Some(segments(&["entities"])));
+    }
+
+    #[test]
+    fn a_root_of_segments_drops_the_empty_last_one_of_a_path_ending_in_a_slash() {
+        let prefix = Root::from_segments(segments(&["contexts", ""]));
+        assert_eq!(prefix, Root::from_segments(segments(&["contexts"])));
+        assert!(prefix.holds(&segments(&["contexts", "vehicle.jsonld"])));
+        assert!(prefix.holds(&segments(&["contexts"])));
+        assert!(!prefix.holds(&segments(&["contextsx"])));
     }
 
     #[test]

@@ -95,8 +95,8 @@
 //! | `reqwest-system-proxy` | yes | The system proxy settings |
 //! | `reqwest-native-tls` | no | TLS through the platform's native library |
 //! | `linked-data` | no | JSON-LD processing of the `@context` |
-//! | `mock` | no | A scripted endpoint: a mock broker or a static context source |
-//! | `mock-server` | no | The scripted endpoint on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
+//! | `mock` | no | A scripted endpoint, a mock broker or a static context source, and remote contexts that serve context documents |
+//! | `mock-server` | no | The scripted endpoint and remote contexts on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
 //! | `notification-receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
 //! | `chrono` | no | Conversions to and from `chrono` types |
 //! | `geo-types` | no | Conversions to and from `geo-types` geometries |

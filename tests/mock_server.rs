@@ -2,7 +2,7 @@
 //! each request as the client sent it, the server takes over a socket already bound, routes each request to the
 //! script below whose root it is, gives a delayed answer once its delay has passed, refuses a body over its limit and
 //! goes on serving, answers in the HTTP version of each request, answers concurrent requests, and closes its socket
-//! once its task ends.
+//! once its task ends. Remote contexts are served the same way, alone or beside a script on one port.
 
 use bytes::Bytes;
 use headers::{ETag, HeaderMapExt};
@@ -36,6 +36,10 @@ use tokio::{
     time::sleep,
 };
 use url::Url;
+
+/// Remote contexts served on a socket, alone and beside a script.
+#[path = "mock_server/remote_contexts.rs"]
+mod remote_contexts;
 
 /// The address the servers bind: the loopback interface, on a port the system chooses.
 const LOOPBACK: SocketAddr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0));
@@ -259,7 +263,7 @@ async fn two_scripts_answering_below_the_same_root_are_refused() {
         panic!("two scripts below one root were served")
     };
     assert!(
-        matches!(&error, ServerError::SharedRoot { endpoint } if endpoint.as_str() == "http://source.test/east/ngsi-ld/v1/"),
+        matches!(&error, ServerError::SharedRoot { base_url } if base_url.as_str() == "http://source.test/east/ngsi-ld/v1/"),
         "{error:?}"
     );
 }
