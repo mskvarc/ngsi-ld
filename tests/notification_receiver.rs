@@ -298,6 +298,22 @@ async fn a_body_that_is_not_json_is_answered_with_bad_request_data_and_yielded_w
 }
 
 #[tokio::test]
+async fn one_listener_serves_several_endpoints_told_apart_by_the_uri_of_each_delivery() {
+    let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
+    for endpoint in ["notify/1", "notify/2"] {
+        let target = url.join(endpoint).unwrap();
+        assert_eq!(send(notification(&target, &[], NORMALIZED)).await.status(), StatusCode::NO_CONTENT);
+    }
+    let mut paths = Vec::new();
+    for _ in 0..2 {
+        let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+        assert_eq!(delivered.delivery().headers()[CONTENT_TYPE], "application/json");
+        paths.push(delivered.delivery().uri().path().to_owned());
+    }
+    assert_eq!(paths, ["/notify/1", "/notify/2"]);
+}
+
+#[tokio::test]
 async fn a_receiver_info_header_is_read_through_the_delivery() {
     let (url, _serving, mut notifications) = listen(|listener| listener.entities(Lossless::Normalized));
     assert_eq!(

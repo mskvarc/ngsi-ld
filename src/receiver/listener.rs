@@ -38,8 +38,9 @@ type ProjectedNotification = Notification<Vec<Entity<Output, Projected>>>;
 /// - [`Listener::registrations`] reads the notifications of a subscription to context source registrations (clause
 ///   5.3.2), and [`Listener::snapshots`] those a snapshot sends (clause 5.3.4).
 ///
-/// The listener answers every path, over HTTP/1.1 and, to a client that starts with it, HTTP/2, as the HTTP binding of
-/// notifications says (clause 6.3.8):
+/// The listener answers every path, so one listener serves the notification endpoints named under several paths of its
+/// URL, which the [URI](crate::http::NotificationDelivery::uri) of each delivery tells apart. It answers over HTTP/1.1
+/// and, to a client that starts with it, HTTP/2, as the HTTP binding of notifications says (clause 6.3.8):
 ///
 /// - a `POST` it reads is answered once the notification is queued, which waits for room only under a
 ///   [`capacity`](Listener::capacity), with 204 No Content at once, or with the replies [`Listener::replies`] gives it;

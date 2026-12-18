@@ -6,7 +6,7 @@ use headers::Header;
 use http::{
     HeaderName,
     Request,
-    header::{CONTENT_TYPE, LINK},
+    header::{CONTENT_TYPE, LINK, USER_AGENT},
 };
 use ngsi_ld::{
     http::{DeliveryError, NotificationDelivery, headers::NgsiLdTenant},
@@ -51,6 +51,17 @@ fn a_json_notification_names_its_context_tenant_and_receiver_headers() {
     assert_eq!(delivery.receiver_info(&AUTH_TOKEN).map(|value| value.to_str().unwrap()), Some("secret"));
     let read = Notification::<Vec<Entity<Output>>>::parse(delivery.text().unwrap(), Lossless::Normalized).unwrap();
     assert_eq!(read.data().len(), 1);
+}
+
+#[test]
+fn a_notification_keeps_the_uri_it_was_sent_to_and_every_header_field() {
+    let mut request = notification(&[(&CONTENT_TYPE, "application/json"), (&USER_AGENT, "broker/1"), (&AUTH_TOKEN, "secret")], BODY);
+    *request.uri_mut() = "/notify/vehicles?batch=2".parse().unwrap();
+    let delivery = NotificationDelivery::read(request).unwrap();
+    assert_eq!(delivery.uri(), "/notify/vehicles?batch=2");
+    let names: Vec<&str> = delivery.headers().keys().map(HeaderName::as_str).collect();
+    assert_eq!(names, ["content-type", "user-agent", "x-auth-token"]);
+    assert_eq!(delivery.headers()[USER_AGENT], "broker/1");
 }
 
 #[test]

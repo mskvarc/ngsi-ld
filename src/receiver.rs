@@ -4,8 +4,8 @@
 //! A [`Listener`] is bound to an address, or takes over a socket already bound. Its [`url`](Listener::url) is the
 //! `uri` of the notification endpoint of a subscription or a snapshot (clause 5.2.15). It reads one kind of
 //! notification, and returns the future serving the socket, until the notifications are dropped, with the
-//! [`Notifications`] it fills. Each item the notifications yield is a [`Delivered`] notification, which keeps the
-//! tenant, the `@context` and the `receiverInfo` headers of the request that carried it, or the [`ReceiveError`] of a
+//! [`Notifications`] it fills. Each item the notifications yield is a [`Delivered`] notification, which keeps the URI,
+//! the tenant, the `@context` and the header fields of the request that carried it, or the [`ReceiveError`] of a
 //! request the listener could not read.
 //!
 //! A receiver that runs its own HTTP server reads each request with

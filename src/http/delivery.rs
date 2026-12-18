@@ -7,7 +7,7 @@ use crate::{
 };
 use bytes::Bytes;
 use headers::{Header, HeaderMapExt};
-use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, header::LINK};
+use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Uri, header::LINK};
 use iri_rs::IriRefBuf;
 use std::str::{self, Utf8Error};
 
@@ -38,9 +38,10 @@ pub enum DeliveryError {
 
 /// A notification request a broker sent.
 ///
-/// It holds the media type of its body, the `@context` the `Link` header names for an `application/json` body, the
-/// tenant of the subscription (`NGSILD-Tenant`, clause 6.3.14), the custom headers the subscription's `receiverInfo`
-/// asked for, and the body (NGSI-LD clause 6.3.8).
+/// It holds the URI it was sent to, the media type of its body, the `@context` the `Link` header names for an
+/// `application/json` body, the tenant of the subscription (`NGSILD-Tenant`, clause 6.3.14), every header field, among
+/// them the custom headers the subscription's `receiverInfo` asked for, and the body (NGSI-LD clause 6.3.8). The URI
+/// tells apart the notification endpoints one receiver serves under several paths.
 ///
 /// A receiver that got a request from its own HTTP server reads it with [`NotificationDelivery::read`], then the body
 /// with the parse method of the notification it subscribed to: [`Notification`](crate::subscription::Notification) in
@@ -64,7 +65,7 @@ pub enum DeliveryError {
 ///
 /// // The subscription's `receiverInfo` asked for this header.
 /// const AUTH_TOKEN: HeaderName = HeaderName::from_static("x-auth-token");
-/// let mut request = Request::post("http://receiver.test/notify")
+/// let mut request = Request::post("http://receiver.test/notify/vehicles")
 ///     .header(AUTH_TOKEN, "secret")
 ///     .body(Bytes::from_static(
 ///         concat!(
@@ -85,6 +86,7 @@ pub enum DeliveryError {
 /// )?)?);
 /// headers.typed_insert(NgsiLdTenant::try_new("t1".parse()?)?);
 /// let delivery = NotificationDelivery::read(request)?;
+/// assert_eq!(delivery.uri().path(), "/notify/vehicles");
 /// assert_eq!(delivery.media_type(), NgsiLdMediaType::Json);
 /// assert_eq!(
 ///     delivery.context().map(|context| context.as_str()),
@@ -104,13 +106,15 @@ pub enum DeliveryError {
 /// ```
 #[derive(Debug, Clone)]
 pub struct NotificationDelivery {
+    /// The URI the request was sent to.
+    uri: Uri,
     /// The media type of the body.
     media_type: NgsiLdMediaType,
     /// The `@context` the `Link` header names.
     context: Option<IriRefBuf>,
     /// The tenant of the subscription.
     tenant: Option<Tenant>,
-    /// Every header, for the `receiverInfo` ones.
+    /// Every header field.
     headers: HeaderMap,
     /// The notification.
     body: Bytes,
@@ -147,12 +151,20 @@ impl NotificationDelivery {
             None
         };
         Ok(NotificationDelivery {
+            uri: parts.uri,
             media_type,
             context,
             tenant,
             headers: parts.headers,
             body,
         })
+    }
+
+    /// The URI the request was sent to, as it carried it: the path and query of the notification endpoint (clause
+    /// 5.2.15), and its scheme and authority when the request named them.
+    #[must_use]
+    pub const fn uri(&self) -> &Uri {
+        &self.uri
     }
 
     /// The media type of the body: the subscription's `endpoint.accept`, `application/json` by default (clause
@@ -181,6 +193,12 @@ impl NotificationDelivery {
     #[must_use]
     pub fn receiver_info(&self, name: &HeaderName) -> Option<&HeaderValue> {
         self.headers.get(name)
+    }
+
+    /// Every header field of the request, as received.
+    #[must_use]
+    pub const fn headers(&self) -> &HeaderMap {
+        &self.headers
     }
 
     /// The body as received.
