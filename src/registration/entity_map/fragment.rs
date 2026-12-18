@@ -14,7 +14,8 @@ use jstrict::{Object, Value as Json};
 /// Table 5.2.39-1 a client can change: `entityMap` and `linkedMaps` are output-only and a broker ignores them
 /// (clause 5.14.2.4). An empty fragment changes nothing.
 ///
-/// It is written with `"type": "EntityMap"` and without `id`: the binding names the map.
+/// It is the body of Update `EntityMap` (Table 6.32.3.2-1), written with `"type": "EntityMap"` and without `id`: the
+/// binding names the map.
 ///
 /// ```
 /// use ngsi_ld::registration::EntityMapFragment;
@@ -47,7 +48,7 @@ impl EntityMapFragment {
     }
 
     /// Writes the fragment without an `@context`, which the request pipeline delivers (clause 6.3.5).
-    fn to_object(&self) -> Object {
+    pub(crate) fn to_object(&self) -> Object {
         let mut object = Object::new();
         object.push("type".into(), Json::from(ENTITY_MAP_TYPE));
         if let Some(expires_at) = &self.expires_at {

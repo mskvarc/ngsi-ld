@@ -180,14 +180,6 @@ impl EntityMap {
         RawJson::from_json(Json::Object(object))
     }
 
-    /// The body of Update `EntityMap`: the members of Table 5.2.39-1, `{"id": ..., "type": "EntityMap", "expiresAt":
-    /// ...}`. Clause 5.14.2.3 sends "a JSON-LD document representing an `EntityMap`", whose output-only members a
-    /// broker ignores (clause 5.14.2.4), so the expiry is the one member a client can change.
-    #[cfg(feature = "http")]
-    pub(crate) fn update_object(id: &EntityMapId, expires_at: &DateTime) -> Object {
-        Self::head(id, expires_at)
-    }
-
     /// The members of Table 5.2.39-1.
     fn head(id: &EntityMapId, expires_at: &DateTime) -> Object {
         let mut object = Object::new();

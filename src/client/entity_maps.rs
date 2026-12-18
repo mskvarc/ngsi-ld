@@ -14,7 +14,7 @@ use crate::{
         Retrieved,
         operation::{CreateEntityMap, CreateTemporalEntityMap, DeleteEntityMap, EntityMapLifetime, QueryMethod, RetrieveEntityMap, UpdateEntityMap},
     },
-    model::{AttributeNameDraft, DatasetId, DateTime, EntityId, Tenant, evolution::TemporalAttributeNameDraft},
+    model::{AttributeNameDraft, DatasetId, EntityId, Tenant, evolution::TemporalAttributeNameDraft},
     query::{
         EntitySelectorDraft,
         EntitySplitting,
@@ -29,7 +29,7 @@ use crate::{
         scope_query::builders::ScopeQueryBuilder,
         temporal_query::{TemporalQuery, builders::TemporalQueryBuilder},
     },
-    registration::{EntityMap, EntityMapId},
+    registration::{EntityMap, EntityMapFragment, EntityMapId},
 };
 use bon::bon;
 use std::num::NonZeroU32;
@@ -76,7 +76,7 @@ use std::num::NonZeroU32;
 /// #         Ok(response)
 /// #     }
 /// # }
-/// use ngsi_ld::{client::Client, model::DateTime};
+/// use ngsi_ld::{client::Client, registration::EntityMapFragment};
 ///
 /// async fn pin_the_vehicles(client: &Client<Offline>) -> anyhow::Result<usize> {
 ///     let created = client
@@ -86,7 +86,7 @@ use std::num::NonZeroU32;
 ///         .send()
 ///         .await?;
 ///     let id = &created.body().id;
-///     let later: DateTime = "2030-06-01T00:00:00Z".parse()?;
+///     let later = EntityMapFragment::new("2030-06-01T00:00:00Z".parse()?);
 ///     client.entity_maps().update(id, &later).send().await?;
 ///     let map = client.entity_maps().retrieve(id).send().await?;
 ///     client.entity_maps().delete(id).send().await?;
@@ -119,7 +119,7 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
         self.client.send_on_tenant(&RetrieveEntityMap { id }, tenant).await
     }
 
-    /// Update `EntityMap` (clause 6.32.3.2): moves the map's expiry to `expires_at`.
+    /// Update `EntityMap` (clause 6.32.3.2): applies `fragment`, which moves the map's expiry.
     ///
     /// # Errors
     ///
@@ -128,10 +128,10 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
     pub async fn update(
         &self,
         #[builder(start_fn)] id: &EntityMapId,
-        #[builder(start_fn)] expires_at: &DateTime,
+        #[builder(start_fn)] fragment: &EntityMapFragment,
         tenant: Option<&Tenant>,
     ) -> Result<M::Answer<()>, ClientError<T::Error>> {
-        self.client.send_on_tenant(&UpdateEntityMap { id, expires_at }, tenant).await
+        self.client.send_on_tenant(&UpdateEntityMap { id, fragment }, tenant).await
     }
 
     /// Delete `EntityMap` (clause 6.32.3.3).

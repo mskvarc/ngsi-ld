@@ -15,19 +15,18 @@ use crate::{
         query_string::QueryString,
         request::{RequestParts, scope::RequestScope},
     },
-    model::DateTime,
-    registration::{EntityMap, EntityMapId},
+    registration::{EntityMapFragment, EntityMapId},
 };
 use bytes::Bytes;
 use http::{Method, Request, Response};
 
-/// Moves the expiry of an entity map.
+/// Applies an [`EntityMapFragment`] to an entity map: moves its expiry.
 ///
 /// Its request is `PATCH /entityMaps/{entityMapId}` (NGSI-LD clause 6.32.3.2).
 ///
-/// Clause 5.14.2.3 sends "a JSON-LD document representing an `EntityMap`", and a broker ignores the output-only
-/// members a client could add (clause 5.14.2.4), so the expiry is the one member a client can change. The body is
-/// the members of Table 5.2.39-1: `{"id": ..., "type": "EntityMap", "expiresAt": ...}`.
+/// A broker ignores the output-only members a client could add (clause 5.14.2.4), so the expiry is the one member a
+/// client can change. The body is the fragment: `type` and the members it changes, without `id`, as the path names
+/// the map.
 ///
 /// The struct is `#[non_exhaustive]`: later versions of the specification add parameters to the operation.
 ///
@@ -38,8 +37,7 @@ use http::{Method, Request, Response};
 ///         Endpoint,
 ///         operation::{Operation, UpdateEntityMap},
 ///     },
-///     model::DateTime,
-///     registration::EntityMapId,
+///     registration::{EntityMapFragment, EntityMapId},
 /// };
 /// use url::Url;
 ///
@@ -47,10 +45,10 @@ use http::{Method, Request, Response};
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityMapId::from(iri!("urn:ngsi-ld:EntityMap:1"));
-/// let expiry: DateTime = "2030-01-01T00:00:00Z".parse()?;
+/// let later = EntityMapFragment::new("2030-01-01T00:00:00Z".parse()?);
 /// let request = UpdateEntityMap::builder()
 ///     .id(&id)
-///     .expires_at(&expiry)
+///     .fragment(&later)
 ///     .build()
 ///     .to_request(&endpoint)?;
 /// assert_eq!(request.method(), "PATCH");
@@ -65,8 +63,8 @@ use http::{Method, Request, Response};
 pub struct UpdateEntityMap<'a> {
     /// The entity map.
     pub id: &'a EntityMapId,
-    /// When the map is to expire.
-    pub expires_at: &'a DateTime,
+    /// The changes.
+    pub fragment: &'a EntityMapFragment,
 }
 
 impl Sealed for UpdateEntityMap<'_> {}
@@ -82,7 +80,7 @@ impl Operation for UpdateEntityMap<'_> {
 impl BuildsRequest for UpdateEntityMap<'_> {
     fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::PATCH, ResourcePath::entity_map(self.id), QueryString::default())
-            .with_body(EntityMap::update_object(self.id, self.expires_at))
+            .with_body(self.fragment.to_object())
             .into_request(endpoint, scope)
     }
 }

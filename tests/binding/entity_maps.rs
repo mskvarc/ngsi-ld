@@ -40,7 +40,7 @@ use ngsi_ld::{
         scope_query::ScopeQuery,
         temporal_query::TemporalQuery,
     },
-    registration::{EntityMapId, EntitySource},
+    registration::{EntityMapFragment, EntityMapId, EntitySource},
 };
 use pretty_assertions::assert_eq;
 use std::{num::NonZeroU32, str};
@@ -151,27 +151,24 @@ fn retrieve_gets_the_map_resource() {
 }
 
 #[test]
-fn update_patches_the_id_type_and_expiry() {
-    let (id, expires_at) = (m(), t());
-    let request = built(&UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build());
+fn update_patches_the_fragment_type_and_expiry() {
+    let (id, later) = (m(), EntityMapFragment::new(t()));
+    let request = built(&UpdateEntityMap::builder().id(&id).fragment(&later).build());
     assert_eq!(request.method(), Method::PATCH);
     assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1");
     assert_eq!(request.uri().query(), None);
     assert_eq!(header_value(&request, &header::CONTENT_TYPE), Some("application/json"));
     assert_eq!(link_of(&request), Some(context_link()));
     assert_eq!(header_value(&request, &header::ACCEPT), None);
-    assert_eq!(
-        body_text(&request),
-        r#"{"id":"urn:ngsi-ld:EntityMap:1","type":"EntityMap","expiresAt":"2030-01-01T00:00:00Z"}"#
-    );
+    assert_eq!(body_text(&request), r#"{"type":"EntityMap","expiresAt":"2030-01-01T00:00:00Z"}"#);
 }
 
 #[test]
 fn update_under_ld_json_carries_the_context_in_the_body() {
-    let (id, expires_at) = (m(), t());
+    let (id, later) = (m(), EntityMapFragment::new(t()));
     let request = UpdateEntityMap::builder()
         .id(&id)
-        .expires_at(&expires_at)
+        .fragment(&later)
         .build()
         .to_request(&endpoint_with(ContextDelivery::LdJsonBody))
         .unwrap();
@@ -179,7 +176,7 @@ fn update_under_ld_json_carries_the_context_in_the_body() {
     assert_eq!(link_of(&request), None);
     assert_eq!(
         body_text(&request),
-        r#"{"id":"urn:ngsi-ld:EntityMap:1","type":"EntityMap","expiresAt":"2030-01-01T00:00:00Z","@context":"https://example.org/context.jsonld"}"#
+        r#"{"type":"EntityMap","expiresAt":"2030-01-01T00:00:00Z","@context":"https://example.org/context.jsonld"}"#
     );
 }
 
@@ -193,10 +190,10 @@ fn delete_removes_the_map_and_every_operation_encodes_the_id_as_one_segment() {
     assert_eq!(link_of(&request), Some(context_link()));
     assert!(request.body().is_empty());
     let odd: EntityMapId = "https://example.org/maps/1#a".parse().unwrap();
-    let expires_at = t();
+    let later = EntityMapFragment::new(t());
     for request in [
         built(&RetrieveEntityMap::builder().id(&odd).build()),
-        built(&UpdateEntityMap::builder().id(&odd).expires_at(&expires_at).build()),
+        built(&UpdateEntityMap::builder().id(&odd).fragment(&later).build()),
         built(&DeleteEntityMap::builder().id(&odd).build()),
     ] {
         assert_eq!(request.uri().path(), "/ngsi-ld/v1/entityMaps/https:%2F%2Fexample.org%2Fmaps%2F1%23a");
@@ -398,12 +395,12 @@ fn the_source_identity_is_a_get_without_parameters() {
 #[test]
 fn every_operation_names_the_tenant() {
     let tenant: Tenant = "t1".parse().unwrap();
-    let (id, expires_at, entity_type, temporal_q) = (m(), t(), vehicle_type(), after_last_five());
+    let (id, later, entity_type, temporal_q) = (m(), EntityMapFragment::new(t()), vehicle_type(), after_last_five());
     let requests = [
         RetrieveEntityMap::builder().id(&id).build().to_request(&endpoint().with_tenant(tenant.clone())),
         UpdateEntityMap::builder()
             .id(&id)
-            .expires_at(&expires_at)
+            .fragment(&later)
             .build()
             .to_request(&endpoint().with_tenant(tenant.clone())),
         DeleteEntityMap::builder().id(&id).build().to_request(&endpoint().with_tenant(tenant.clone())),
@@ -500,8 +497,8 @@ fn a_created_map_without_its_expiry_fails_the_answer() {
 
 #[test]
 fn update_and_delete_answer_204_only() {
-    let (id, expires_at) = (m(), t());
-    let update = UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build();
+    let (id, later) = (m(), EntityMapFragment::new(t()));
+    let update = UpdateEntityMap::builder().id(&id).fragment(&later).build();
     let delete = DeleteEntityMap::builder().id(&id).build();
     assert_eq!(update.decode(&context(), response(204, &[], "")).unwrap(), ());
     assert_eq!(delete.decode(&context(), response(204, &[], "")).unwrap(), ());

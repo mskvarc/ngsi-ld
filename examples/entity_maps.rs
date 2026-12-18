@@ -8,8 +8,8 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
     http::operation::EntityMapRequest,
-    model::{DateTime, Entity, EntityId},
-    registration::EntitySource,
+    model::{Entity, EntityId},
+    registration::{EntityMapFragment, EntitySource},
 };
 use std::env;
 use url::Url;
@@ -44,7 +44,7 @@ async fn main() -> anyhow::Result<()> {
     let page = client.entities().query().entity_type("Vehicle").entity_map(&reuse).send().await?;
     println!("{} vehicles on the map", page.items().len());
 
-    let later: DateTime = "2099-01-01T00:00:00Z".parse()?;
+    let later = EntityMapFragment::new("2099-01-01T00:00:00Z".parse()?);
     client.entity_maps().update(id, &later).send().await?;
     println!("the map now expires at {}", client.entity_maps().retrieve(id).send().await?.expires_at);
     client.entity_maps().delete(id).send().await?;

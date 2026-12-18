@@ -11,7 +11,7 @@ use ngsi_ld::{
     },
     model::{DateTime, Entity, EntityId, ErrorType, Input, Property, evolution::TemporalEntity},
     query::temporal_query::TemporalQuery,
-    registration::{EntityMap, EntityMapId},
+    registration::{EntityMap, EntityMapFragment, EntityMapId},
 };
 use pretty_assertions::assert_eq;
 use std::time::Duration;
@@ -49,7 +49,7 @@ async fn a_query_names_a_map_that_can_be_retrieved_updated_and_deleted() {
     assert_eq!(map.id, id);
     assert!(holds_all(&map, &vehicles), "{map:?}");
     let later: DateTime = "2099-01-01T00:00:00Z".parse().unwrap();
-    client.entity_maps().update(&id, &later).send().await.unwrap();
+    client.entity_maps().update(&id, &EntityMapFragment::new(later)).send().await.unwrap();
     assert_eq!(client.entity_maps().retrieve(&id).send().await.unwrap().expires_at, later);
     delete(&client, &id).await;
     let gone = client.entity_maps().retrieve(&id).send().await.unwrap_err();

@@ -97,7 +97,7 @@ use ngsi_ld::{
         evolution::{SimplifiedTemporalInput, TemporalAttributes, TemporalEntity, TemporalValue, TemporalValues},
     },
     query::{EntitySelector, q},
-    registration::RegistrationFragment,
+    registration::{EntityMapFragment, RegistrationFragment},
     scripted::Answer,
     snapshot::{QueryDocument, Snapshot, SnapshotClone, SnapshotId},
     subscription::{Activation, Endpoint, EntitySubscription, NotificationParams, RegistrationSubscription, Subscription, SubscriptionFragment},
@@ -451,8 +451,8 @@ reads_back! {
         DeleteContext::builder().id(&id).build()
     }
     update_entity_map_reads_back_no_content {
-        let (id, expires_at) = (entity_map_id(), later());
-        UpdateEntityMap::builder().id(&id).expires_at(&expires_at).build()
+        let (id, later) = (entity_map_id(), EntityMapFragment::new(later()));
+        UpdateEntityMap::builder().id(&id).fragment(&later).build()
     }
 }
 

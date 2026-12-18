@@ -12,7 +12,7 @@ use ngsi_ld::{
     },
     model::{EntityId, OneOrMany, Tenant},
     query::{EntitySelector, temporal_query},
-    registration::EntityMapId,
+    registration::{EntityMapFragment, EntityMapId},
 };
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -71,7 +71,7 @@ async fn a_map_is_created_retrieved_updated_and_deleted() {
     Mock::given(method("PATCH"))
         .and(path(location.as_str()))
         .and(header(&header::CONTENT_TYPE, "application/json"))
-        .and(body_json(json!({"id": M, "type": "EntityMap", "expiresAt": T})))
+        .and(body_json(json!({"type": "EntityMap", "expiresAt": T})))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
         .mount(&server)
@@ -95,7 +95,12 @@ async fn a_map_is_created_retrieved_updated_and_deleted() {
     assert_eq!(id, created.body().id);
     let map = client.entity_maps().retrieve(&id).send().await.unwrap();
     assert_eq!(map.entity_map.len(), 2);
-    client.entity_maps().update(&id, &T.parse().unwrap()).send().await.unwrap();
+    client
+        .entity_maps()
+        .update(&id, &EntityMapFragment::new(T.parse().unwrap()))
+        .send()
+        .await
+        .unwrap();
     client.entity_maps().delete(&id).send().await.unwrap();
 }
 
