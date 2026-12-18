@@ -217,7 +217,7 @@ fn an_answer_with_a_body_to_a_request_without_link_carries_the_link_to_the_core_
     let answer = Answer::outcome(Retrieved::builder().body(returned_vehicle(id.as_str(), 80)).build());
     let (request, response) = exchanged_on(endpoint(), &retrieve, answer);
     assert!(!request.headers().contains_key(LINK));
-    assert_eq!(response.headers().typed_get::<Link>(), Some(Link::try_core_context().unwrap()));
+    assert_eq!(response.headers().typed_get::<Link>(), Some(Link::core_context()));
 }
 
 #[test]

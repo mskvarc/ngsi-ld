@@ -178,7 +178,7 @@ fn the_link_lines_a_page_could_not_read_are_not_written_so_they_do_not_read_back
     assert_eq!(page.unread_links(), [HeaderValue::from_static(MALFORMED_LINE)]);
     let (request, answer) = exchanged_on(endpoint(), &query, Answer::outcome(page));
     let pagination = Link::try_from_values(vec![link_value(&page_at(2), RelationType::Prev), link_value(&page_at(6), RelationType::Next)]).unwrap();
-    let expected = field_lines(&[pagination, Link::try_core_context().unwrap()]);
+    let expected = field_lines(&[pagination, Link::core_context()]);
     assert_eq!(answer.headers().get_all(LINK).iter().collect::<Vec<_>>(), expected.iter().collect::<Vec<_>>());
     let read = query.decode(&ResponseContext::new(&request), answer).unwrap();
     assert_eq!(read.unread_links(), [] as [HeaderValue; 0]);

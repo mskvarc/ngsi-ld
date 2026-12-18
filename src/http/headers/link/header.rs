@@ -50,6 +50,13 @@ pub struct Link {
     encoded: HeaderValue,
 }
 
+/// The JSON-LD context link naming the core context, rendered: a test checks it against the rendering of
+/// [`Link::try_json_ld_context`] for [`CORE_CONTEXT`](crate::model::CORE_CONTEXT).
+const CORE_CONTEXT_LINK: HeaderValue = HeaderValue::from_static(concat!(
+    "<https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld>; ",
+    r#"rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json""#
+));
+
 /// A list of link-values written comma-separated, as one `Link` field value.
 struct ValueList<'a>(&'a [LinkValue]);
 
@@ -103,16 +110,15 @@ impl Link {
     /// ```
     /// use ngsi_ld::{http::headers::Link, model::CORE_CONTEXT};
     ///
-    /// let link = Link::try_core_context()?;
+    /// let link = Link::core_context();
     /// assert!(link.context_urls().eq([CORE_CONTEXT.as_str()]));
-    /// # Ok::<(), anyhow::Error>(())
     /// ```
-    ///
-    /// # Errors
-    ///
-    /// Returns [`LinkBuildError::Unencodable`] when the rendering cannot be carried in a header field.
-    pub fn try_core_context() -> Result<Link, LinkBuildError> {
-        Link::try_json_ld_context(core_context_reference())
+    #[must_use]
+    pub fn core_context() -> Link {
+        Link {
+            values: vec![LinkValue::json_ld_context(core_context_reference())],
+            encoded: CORE_CONTEXT_LINK,
+        }
     }
 
     /// Renders a non-empty list of link-values.
@@ -210,7 +216,7 @@ impl headers::Header for Link {
 mod tests {
     use crate::{
         http::headers::{Link, LinkBuildError, LinkParseError, LinkValue, RelationType, field_value::tests::decode_line, link::header::read_line},
-        model::CORE_CONTEXT,
+        model::{CORE_CONTEXT, context::core_context_reference},
     };
     use headers::{Header, HeaderMapExt};
     use http::{HeaderMap, HeaderValue};
@@ -224,7 +230,7 @@ mod tests {
 
     #[test]
     fn the_core_context_link_names_the_core_context_as_a_json_ld_context() {
-        let link = Link::try_core_context().unwrap();
+        let link = Link::core_context();
         let [value] = link.values() else { panic!("one link-value") };
         assert!(value.is_context_link());
         assert_eq!(value.target().as_str(), CORE_CONTEXT.as_str());
@@ -232,6 +238,17 @@ mod tests {
         // The map takes a header of its own; the original is kept to compare the decoded one with.
         headers.typed_insert(link.clone());
         assert_eq!(headers.typed_get::<Link>(), Some(link));
+    }
+
+    #[test]
+    fn the_core_context_link_is_the_json_ld_context_link_of_the_core_context() {
+        let built = Link::try_json_ld_context(core_context_reference()).unwrap();
+        let mut constant = Vec::new();
+        Link::core_context().encode(&mut constant);
+        let mut rendered = Vec::new();
+        built.encode(&mut rendered);
+        assert_eq!(constant, rendered);
+        assert_eq!(Link::core_context(), built);
     }
 
     #[test]

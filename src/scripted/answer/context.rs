@@ -408,7 +408,7 @@ mod tests {
         assert!(matches!(carriage, Carriage::Linked), "{carriage:?}");
         let mut headers = HeaderMap::new();
         assert_eq!(carriage.carry(&request(&[]), Placement::Body, &mut headers), None);
-        assert_eq!(headers.typed_get::<Link>(), Some(Link::try_core_context().unwrap()));
+        assert_eq!(headers.typed_get::<Link>(), Some(Link::core_context()));
     }
 
     #[test]
@@ -485,7 +485,7 @@ mod tests {
         assert_eq!(carried, Some(Bytes::from(expected)));
         assert!(headers.is_empty());
         assert_eq!(carriage.carry(&request(&[]), Placement::Link, &mut headers), None);
-        assert_eq!(headers.typed_get::<Link>(), Some(Link::try_core_context().unwrap()));
+        assert_eq!(headers.typed_get::<Link>(), Some(Link::core_context()));
     }
 
     #[test]
@@ -505,6 +505,6 @@ mod tests {
         *request.method_mut() = Method::GET;
         let mut headers = HeaderMap::new();
         assert_eq!(Carriage::Linked.carry(&request, Placement::Body, &mut headers), None);
-        assert_eq!(headers.typed_get::<Link>(), Some(Link::try_core_context().unwrap()));
+        assert_eq!(headers.typed_get::<Link>(), Some(Link::core_context()));
     }
 }
