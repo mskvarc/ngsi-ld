@@ -265,7 +265,7 @@ fn sf_03_typed_members_read_back_as_given() {
         .jsonld_context("http://example.org/context.jsonld")
         .build()
         .unwrap();
-    assert_eq!(fragment.name(), Some(MemberChange::Set("vehicles")));
+    assert_eq!(fragment.subscription_name(), Some(MemberChange::Set("vehicles")));
     assert_eq!(
         fragment
             .watched_attributes()

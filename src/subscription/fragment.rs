@@ -207,7 +207,7 @@ member_slots!(
 impl<K: SubscriptionKind> SubscriptionFragment<K> {
     /// Returns the change to the name (`subscriptionName`).
     #[must_use]
-    pub fn name(&self) -> Option<MemberChange<&str>> {
+    pub fn subscription_name(&self) -> Option<MemberChange<&str>> {
         self.name.as_ref().map(|change| change.as_ref().map(String::as_str))
     }
 
@@ -333,7 +333,7 @@ impl<K: SubscriptionKind> SubscriptionFragment<K> {
 
     /// Returns the change to the version of the specification notifications conform to (`ngsildConformance`).
     #[must_use]
-    pub const fn conformance(&self) -> Option<MemberChange<ConformanceVersion>> {
+    pub const fn ngsild_conformance(&self) -> Option<MemberChange<ConformanceVersion>> {
         self.conformance
     }
 

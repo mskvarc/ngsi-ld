@@ -259,7 +259,7 @@ pub struct Subscription<D: SubscriptionDirection, K: SubscriptionKind = EntitySu
 impl<D: SubscriptionDirection, K: SubscriptionKind> Subscription<D, K> {
     /// Returns the name (`subscriptionName`).
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
+    pub fn subscription_name(&self) -> Option<&str> {
         self.name.as_deref()
     }
 
@@ -391,7 +391,7 @@ impl<D: SubscriptionDirection, K: SubscriptionKind> Subscription<D, K> {
 
     /// Returns the version of the specification notifications conform to (`ngsildConformance`).
     #[must_use]
-    pub const fn conformance(&self) -> Option<ConformanceVersion> {
+    pub const fn ngsild_conformance(&self) -> Option<ConformanceVersion> {
         self.conformance
     }
 

@@ -269,7 +269,7 @@ impl<S: registration_fragment_builder::State> RegistrationFragmentBuilder<S> {
 impl RegistrationFragment {
     /// Returns the change to the name (`registrationName`).
     #[must_use]
-    pub fn name(&self) -> Option<MemberChange<&str>> {
+    pub fn registration_name(&self) -> Option<MemberChange<&str>> {
         self.name.as_ref().map(|change| change.as_ref().map(String::as_str))
     }
 

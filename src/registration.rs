@@ -261,7 +261,7 @@ pub struct CSourceRegistration<D: RegistrationDirection> {
 impl<D: RegistrationDirection> CSourceRegistration<D> {
     /// Returns the name (`registrationName`).
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
+    pub fn registration_name(&self) -> Option<&str> {
         self.name.as_deref()
     }
 
