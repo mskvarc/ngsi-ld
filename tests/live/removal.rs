@@ -1,6 +1,6 @@
 //! Delete Entity (clause 6.5.3.2) and Purge Entities (clause 6.4.3.3).
 
-use crate::broker::{attribute_names, client, create, create_fleet, entity_id, name, parked_vehicle, remove_all};
+use crate::broker::{attribute_names, client, create, create_fleet, entity_id, parked_vehicle, remove_all};
 use ngsi_ld::{
     client::{Client, ClientError, ReqwestTransport},
     http::{BatchOutcome, RequestError, operation::ArgumentError},
@@ -51,13 +51,7 @@ async fn purge_with_drop_removes_only_the_dropped_attributes() {
     // Known deviation, clause 6.4.3.3: as for the purge by type, the broker answers 405.
     let client = client();
     let (vehicle_type, fleet) = create_fleet(&client, "purgeDrop", 3).await;
-    let outcome = client
-        .entities()
-        .purge()
-        .entity_type(vehicle_type.as_str())
-        .drop(vec![name("color")])
-        .send()
-        .await;
+    let outcome = client.entities().purge().entity_type(vehicle_type.as_str()).drop(["color"]).send().await;
     let remaining = entities_of_type(&client, &vehicle_type).await;
     remove_all(&client, &fleet).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);
@@ -74,13 +68,7 @@ async fn purge_with_keep_removes_every_other_attribute() {
     // Known deviation, clause 6.4.3.3: as for the purge by type, the broker answers 405.
     let client = client();
     let (vehicle_type, fleet) = create_fleet(&client, "purgeKeep", 3).await;
-    let outcome = client
-        .entities()
-        .purge()
-        .entity_type(vehicle_type.as_str())
-        .keep(vec![name("speed")])
-        .send()
-        .await;
+    let outcome = client.entities().purge().entity_type(vehicle_type.as_str()).keep(["speed"]).send().await;
     let remaining = entities_of_type(&client, &vehicle_type).await;
     remove_all(&client, &fleet).await;
     assert_eq!(outcome.unwrap(), BatchOutcome::Done);

@@ -185,7 +185,7 @@ async fn purge_entities_by_ids_limited_by_keep_sends_both() {
         .entities()
         .purge()
         .ids(vec![b()])
-        .keep(vec!["location".parse().unwrap(), "name".parse().unwrap()])
+        .keep(["location", "name"])
         .send()
         .await
         .unwrap();

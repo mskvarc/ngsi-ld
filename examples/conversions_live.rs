@@ -103,7 +103,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let visitors: AttributeName = "visitors".parse()?;
-    let history = client.temporal().retrieve(&ids[0]).attrs(vec!["visitors".parse()?]).send().await?.into_body();
+    let history = client.temporal().retrieve(&ids[0]).attrs(["visitors"]).send().await?.into_body();
     let readings = history.attribute(&visitors).context("the store has no visitor history")?;
     for reading in readings {
         let Attribute::Property(count) = reading else {

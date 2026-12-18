@@ -7,13 +7,14 @@ use crate::{
         ClientError,
         OutcomeOnly,
         Transport,
-        arguments::{SelectionBuilders, build, selectors_built},
+        arguments::{SelectionBuilders, build, names, selectors_built},
     },
     http::{
+        QueryParameter,
         Retrieved,
         operation::{CreateEntityMap, CreateTemporalEntityMap, DeleteEntityMap, EntityMapLifetime, QueryMethod, RetrieveEntityMap, UpdateEntityMap},
     },
-    model::{AttributeName, DatasetId, DateTime, EntityId, Tenant, evolution::TemporalAttributeName},
+    model::{AttributeNameDraft, DatasetId, DateTime, EntityId, Tenant, evolution::TemporalAttributeNameDraft},
     query::{
         EntitySelectorDraft,
         EntitySplitting,
@@ -160,24 +161,28 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
     pub async fn create(
         &self,
         #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
-        #[builder(default)] ids: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
         #[builder(into)] id_pattern: Option<IdPattern>,
         #[builder(default, with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
         selectors: Vec<EntitySelectorDraft>,
-        #[builder(default)] attrs: Vec<AttributeName>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<
+            AttributeNameDraft,
+        >,
         #[builder(into)] q: Option<QueryBuilder>,
         #[builder(into)] geo_q: Option<GeoQueryBuilder>,
         #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
         #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(into)] pick: Option<ProjectionBuilder>,
         #[builder(into)] omit: Option<ProjectionBuilder>,
-        #[builder(default)] expand_values: Vec<AttributeName>,
-        #[builder(default)] json_keys: Vec<AttributeName>,
-        #[builder(default)] dataset_ids: Vec<DatasetId>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] expand_values: Vec<AttributeNameDraft>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] json_keys: Vec<
+            AttributeNameDraft,
+        >,
+        #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
         #[builder(into)] lang: Option<LanguageFilterBuilder>,
         join: Option<Join>,
         join_level: Option<NonZeroU32>,
-        #[builder(default)] contained_by: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
         lifetime: Option<EntityMapLifetime>,
         #[builder(default)] split_entities: EntitySplitting,
         #[builder(default)] locality: Locality,
@@ -196,6 +201,9 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
         }
         .build()?;
         let selectors = selectors_built(selectors)?;
+        let attrs = names(QueryParameter::Attrs, attrs)?;
+        let expand_values = names(QueryParameter::ExpandValues, expand_values)?;
+        let json_keys = names(QueryParameter::JsonKeys, json_keys)?;
         let create = CreateEntityMap::builder()
             .maybe_entity_type(selection.entity_type.as_ref())
             .ids(&ids)
@@ -240,20 +248,22 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
         &self,
         #[builder(start_fn, into)] temporal_q: TemporalQueryBuilder,
         #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
-        #[builder(default)] ids: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
         #[builder(into)] id_pattern: Option<IdPattern>,
         #[builder(default, with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
         selectors: Vec<EntitySelectorDraft>,
-        #[builder(default)] attrs: Vec<TemporalAttributeName>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<TemporalAttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<TemporalAttributeNameDraft>,
         #[builder(into)] q: Option<QueryBuilder>,
         #[builder(into)] geo_q: Option<GeoQueryBuilder>,
         #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
         #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(into)] pick: Option<ProjectionBuilder>,
         #[builder(into)] omit: Option<ProjectionBuilder>,
-        #[builder(default)] expand_values: Vec<AttributeName>,
-        #[builder(default)] json_keys: Vec<AttributeName>,
-        #[builder(default)] dataset_ids: Vec<DatasetId>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] expand_values: Vec<AttributeNameDraft>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] json_keys: Vec<
+            AttributeNameDraft,
+        >,
+        #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
         #[builder(into)] lang: Option<LanguageFilterBuilder>,
         lifetime: Option<EntityMapLifetime>,
         #[builder(default)] split_entities: EntitySplitting,
@@ -274,6 +284,9 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
         }
         .build()?;
         let selectors = selectors_built(selectors)?;
+        let attrs = names(QueryParameter::Attrs, attrs)?;
+        let expand_values = names(QueryParameter::ExpandValues, expand_values)?;
+        let json_keys = names(QueryParameter::JsonKeys, json_keys)?;
         let create = CreateTemporalEntityMap::builder()
             .maybe_entity_type(selection.entity_type.as_ref())
             .ids(&ids)

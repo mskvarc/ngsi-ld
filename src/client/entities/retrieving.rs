@@ -1,12 +1,19 @@
 //! Retrieve Entity (clause 6.5.3.1), one method per representation family, per completeness and per join shape.
 
 use crate::{
-    client::{Answering, ClientError, Entities, Transport, arguments::built},
+    client::{
+        Answering,
+        ClientError,
+        Entities,
+        Transport,
+        arguments::{built, names},
+    },
     http::{
+        QueryParameter,
         Retrieved,
         operation::{EntityMapRequest, Flattened, GeoJson, InlineJoin, RepresentationSpelling, RetrieveEntity, Simplified, SystemAttributes},
     },
-    model::{AttributeName, Complete, DatasetId, Entity, EntityId, Feature, Lossless, Output, Projected, SimplifiedEntity, Tenant},
+    model::{AttributeName, AttributeNameDraft, Complete, DatasetId, Entity, EntityId, Feature, Lossless, Output, Projected, SimplifiedEntity, Tenant},
     query::{
         Locality,
         language_filter::{LanguageFilter, builders::LanguageFilterBuilder},
@@ -41,14 +48,14 @@ macro_rules! retrieve_method {
                 &self,
                 #[builder(start_fn)] id: &EntityId,
                 #[builder(into)] entity_type: Option<TypeSelectionBuilder>,
-                #[builder(default)] attrs: Vec<AttributeName>,
+                #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<AttributeNameDraft>,
                 #[builder(into)] pick: Option<ProjectionBuilder>,
                 #[builder(into)] omit: Option<ProjectionBuilder>,
-                #[builder(default)] dataset_ids: Vec<DatasetId>,
+                #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 $($join_parameter)*
                 join_level: Option<NonZeroU32>,
-                #[builder(default)] contained_by: Vec<EntityId>,
+                #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
                 entity_map: Option<&EntityMapRequest>,
                 #[builder(default)] system_attributes: SystemAttributes,
                 #[builder(default)] spelling: RepresentationSpelling,
@@ -57,6 +64,7 @@ macro_rules! retrieve_method {
                 tenant: Option<&Tenant>,
             ) -> Result<M::Answer<Retrieved<$body>>, ClientError<T::Error>> {
                 let entity_type: Option<TypeSelection> = built(entity_type)?;
+                let attrs = names(QueryParameter::Attrs, attrs)?;
                 let pick: Option<Projection> = built(pick)?;
                 let omit: Option<Projection> = built(omit)?;
                 let lang: Option<LanguageFilter> = built(lang)?;

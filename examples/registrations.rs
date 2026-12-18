@@ -6,7 +6,6 @@
 use anyhow::Context;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::AttributeName,
     registration::{CSourceRegistration, RegistrationFragment, RegistrationInfo},
     subscription::{Endpoint, NotificationParams, Subscription},
 };
@@ -38,8 +37,7 @@ async fn main() -> anyhow::Result<()> {
     let id = created.id().context("the broker named no registration in the Location of its answer")?;
     println!("registered {id}");
 
-    let speed: AttributeName = "speed".parse()?;
-    let found = client.registrations().query().entity_type("Truck").attrs(vec![speed]).send().await?;
+    let found = client.registrations().query().entity_type("Truck").attrs(["speed"]).send().await?;
     println!("{} registration(s) provide the speed of trucks", found.items().len());
 
     let describe = RegistrationFragment::builder().description("speeds measured on the road").build()?;

@@ -7,11 +7,12 @@ use crate::{
         ClientError,
         Temporal,
         Transport,
-        arguments::{SelectionBuilders, build, built, selectors_built},
+        arguments::{SelectionBuilders, build, built, names, selectors_built},
         temporal::instance_paging,
     },
     http::{
         Page,
+        QueryParameter,
         operation::{
             Aggregated,
             EntityMapRequest,
@@ -25,14 +26,14 @@ use crate::{
         },
     },
     model::{
-        AttributeName,
+        AttributeNameDraft,
         Complete,
         DatasetId,
         EntityId,
         Output,
         Projected,
         Tenant,
-        evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalAttributeName, TemporalEntity},
+        evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalAttributeNameDraft, TemporalEntity},
     },
     query::{
         EntitySelectorDraft,
@@ -77,7 +78,7 @@ macro_rules! query_method {
                 &self,
                 #[builder(start_fn, into)] temporal_q: builders::TemporalQueryBuilder,
                 #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
-                #[builder(default)] ids: Vec<EntityId>,
+                #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
                 #[builder(into)] id_pattern: Option<IdPattern>,
                 #[builder(default, with = |selectors: impl IntoIterator<Item = impl Into<EntitySelectorDraft>>| selectors.into_iter().map(Into::into).collect())]
                 selectors: Vec<EntitySelectorDraft>,
@@ -85,12 +86,12 @@ macro_rules! query_method {
                 #[builder(into)] geo_q: Option<GeoQueryBuilder>,
                 #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
                 #[builder(into)] csf: Option<QueryBuilder>,
-                #[builder(default)] attrs: Vec<TemporalAttributeName>,
+                #[builder(default, with = |names: impl IntoIterator<Item = impl Into<TemporalAttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<TemporalAttributeNameDraft>,
                 #[builder(into)] pick: Option<ProjectionBuilder>,
                 #[builder(into)] omit: Option<ProjectionBuilder>,
-                #[builder(default)] expand_values: Vec<AttributeName>,
-                #[builder(default)] json_keys: Vec<AttributeName>,
-                #[builder(default)] dataset_ids: Vec<DatasetId>,
+                #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] expand_values: Vec<AttributeNameDraft>,
+                #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] json_keys: Vec<AttributeNameDraft>,
+                #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 #[builder(into)] ordering: Option<EntityOrderingBuilder>,
                 #[builder(default)] split_entities: EntitySplitting,
@@ -119,6 +120,9 @@ macro_rules! query_method {
                     lang,
                 }
                 .build()?;
+                let attrs = names(QueryParameter::Attrs, attrs)?;
+                let expand_values = names(QueryParameter::ExpandValues, expand_values)?;
+                let json_keys = names(QueryParameter::JsonKeys, json_keys)?;
                 let ordering: Option<EntityOrdering> = built(ordering)?;
                 let selectors = selectors_built(selectors)?;
                 let $format = $format_value;

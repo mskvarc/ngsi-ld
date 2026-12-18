@@ -6,10 +6,11 @@ use crate::{
         ClientError,
         Temporal,
         Transport,
-        arguments::built,
+        arguments::{built, names},
         temporal::{SelectionArguments, instance_paging},
     },
     http::{
+        QueryParameter,
         Retrieved,
         operation::{
             Aggregated,
@@ -29,7 +30,7 @@ use crate::{
         Output,
         Projected,
         Tenant,
-        evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalAttributeName, TemporalEntity},
+        evolution::{AggregatedTemporalEntity, SimplifiedTemporalEntity, TemporalAttributeNameDraft, TemporalEntity},
     },
     query::{
         Locality,
@@ -70,10 +71,10 @@ macro_rules! retrieve_method {
                 offset_n: Option<u64>,
                 aggregation_methods: Option<AggregationMethods>,
                 aggregation_period: Option<Duration>,
-                #[builder(default)] attrs: Vec<TemporalAttributeName>,
+                #[builder(default, with = |names: impl IntoIterator<Item = impl Into<TemporalAttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<TemporalAttributeNameDraft>,
                 #[builder(into)] pick: Option<ProjectionBuilder>,
                 #[builder(into)] omit: Option<ProjectionBuilder>,
-                #[builder(default)] dataset_ids: Vec<DatasetId>,
+                #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 entity_map: Option<&EntityMapRequest>,
                 #[builder(default)] system_attributes: SystemAttributes,
@@ -83,6 +84,7 @@ macro_rules! retrieve_method {
                 tenant: Option<&Tenant>,
             ) -> Result<M::Answer<Retrieved<$item>>, ClientError<T::Error>> {
                 let arguments = SelectionArguments::new(temporal_q, time_property, last_n, aggregation_methods, aggregation_period)?;
+                let attrs = names(QueryParameter::Attrs, attrs)?;
                 let pick: Option<Projection> = built(pick)?;
                 let omit: Option<Projection> = built(omit)?;
                 let lang: Option<LanguageFilter> = built(lang)?;

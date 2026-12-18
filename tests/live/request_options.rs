@@ -41,8 +41,8 @@ async fn attrs_keeps_only_the_attributes_named() {
     let client = client();
     let id = entity_id("attrs");
     client.entities().create(&vehicle(&id)).send().await.unwrap();
-    let retrieved = client.entities().retrieve(&id).attrs(vec![name("speed")]).send().await;
-    let queried = client.entities().query().ids(vec![id.clone()]).attrs(vec![name("speed")]).send().await;
+    let retrieved = client.entities().retrieve(&id).attrs(["speed"]).send().await;
+    let queried = client.entities().query().ids([id.clone()]).attrs(["speed"]).send().await;
     client.entities().delete(&id).send().await.unwrap();
     let retrieved = retrieved.unwrap().into_body();
     let names: Vec<String> = retrieved.attributes.names().map(ToString::to_string).collect();

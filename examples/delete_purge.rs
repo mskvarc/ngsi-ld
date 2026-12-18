@@ -7,7 +7,7 @@ use anyhow::Context;
 use iri_rs::iri;
 use ngsi_ld::{
     client::{Client, ReqwestTransport},
-    model::{AttributeName, Entity, EntityId, Representation},
+    model::{Entity, EntityId, Representation},
 };
 use std::env;
 use url::Url;
@@ -53,13 +53,12 @@ async fn main() -> anyhow::Result<()> {
     println!("deleted {first}");
     print_remaining(&client, &ids).await?;
 
-    let color: AttributeName = "color".parse()?;
     client
         .entities()
         .purge()
         .entity_type("Vehicle")
         .ids(rest.to_vec())
-        .drop(vec![color])
+        .drop(["color"])
         .send()
         .await?;
     println!("purged color from the remaining vehicles");

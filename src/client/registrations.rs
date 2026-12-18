@@ -2,13 +2,21 @@
 //! finish with `send()`.
 
 use crate::{
-    client::{Answering, Client, ClientError, OutcomeOnly, Transport, arguments::built},
+    client::{
+        Answering,
+        Client,
+        ClientError,
+        OutcomeOnly,
+        Transport,
+        arguments::{built, names},
+    },
     http::{
         Page,
+        QueryParameter,
         ResourceCreated,
         operation::{DeleteRegistration, QueryRegistrations, RegisterContextSource, ResultsCount, RetrieveRegistration, SystemAttributes, UpdateRegistration},
     },
-    model::{AttributeName, EntityId, Input, Output, Tenant},
+    model::{AttributeNameDraft, EntityId, Input, Output, Tenant},
     query::{
         IdPattern,
         geoquery::{GeoQuery, builders::GeoQueryBuilder},
@@ -163,9 +171,11 @@ impl<T: Transport, M: Answering> Registrations<'_, T, M> {
     pub async fn query(
         &self,
         #[builder(into)] entity_type: Option<TypeSelectionBuilder>,
-        #[builder(default)] ids: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
         #[builder(into)] id_pattern: Option<IdPattern>,
-        #[builder(default)] attrs: Vec<AttributeName>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] attrs: Vec<
+            AttributeNameDraft,
+        >,
         #[builder(into)] q: Option<QueryBuilder>,
         #[builder(into)] csf: Option<QueryBuilder>,
         #[builder(into)] geo_q: Option<GeoQueryBuilder>,
@@ -179,6 +189,7 @@ impl<T: Transport, M: Answering> Registrations<'_, T, M> {
         tenant: Option<&Tenant>,
     ) -> Result<M::Answer<Page<CSourceRegistration<Output>>>, ClientError<T::Error>> {
         let entity_type: Option<TypeSelection> = built(entity_type)?;
+        let attrs = names(QueryParameter::Attrs, attrs)?;
         let q: Option<Query> = built(q)?;
         let csf: Option<Query> = built(csf)?;
         let geo_q: Option<GeoQuery> = built(geo_q)?;

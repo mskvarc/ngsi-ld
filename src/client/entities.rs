@@ -7,12 +7,13 @@ use crate::{
         ClientError,
         OutcomeOnly,
         Transport,
-        arguments::{SelectionBuilders, built},
+        arguments::{SelectionBuilders, built, names},
         route::Route,
     },
     http::{
         BatchOutcome,
         CreateOutcome,
+        QueryParameter,
         UpdateOutcome,
         headers::NgsiLdEntityMap,
         operation::{
@@ -30,7 +31,21 @@ use crate::{
             UpdateAttributes,
         },
     },
-    model::{Attribute, AttributeFragment, AttributeName, Change, Completeness, Entity, EntityFragment, EntityId, Input, InstanceDeletion, Lossless, Tenant},
+    model::{
+        Attribute,
+        AttributeFragment,
+        AttributeName,
+        AttributeNameDraft,
+        Change,
+        Completeness,
+        Entity,
+        EntityFragment,
+        EntityId,
+        Input,
+        InstanceDeletion,
+        Lossless,
+        Tenant,
+    },
     query::{
         IdPattern,
         Locality,
@@ -369,14 +384,18 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
     pub async fn purge(
         &self,
         #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
-        #[builder(default)] ids: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
         #[builder(into)] id_pattern: Option<IdPattern>,
         #[builder(into)] q: Option<QueryBuilder>,
         #[builder(into)] geo_q: Option<GeoQueryBuilder>,
         #[builder(into)] scope_q: Option<ScopeQueryBuilder>,
         #[builder(into)] csf: Option<QueryBuilder>,
-        #[builder(default)] drop: Vec<AttributeName>,
-        #[builder(default)] keep: Vec<AttributeName>,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] drop: Vec<
+            AttributeNameDraft,
+        >,
+        #[builder(default, with = |names: impl IntoIterator<Item = impl Into<AttributeNameDraft>>| names.into_iter().map(Into::into).collect())] keep: Vec<
+            AttributeNameDraft,
+        >,
         #[builder(default)] locality: Locality,
         entity_map: Option<&NgsiLdEntityMap>,
         tenant: Option<&Tenant>,
@@ -392,6 +411,8 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
             lang: None,
         }
         .build()?;
+        let drop = names(QueryParameter::Drop, drop)?;
+        let keep = names(QueryParameter::Keep, keep)?;
         let purge = PurgeEntities::builder()
             .maybe_entity_type(selection.entity_type.as_ref())
             .ids(&ids)

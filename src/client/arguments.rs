@@ -3,8 +3,12 @@
 
 use crate::{
     client::ClientError,
-    http::operation::ArgumentError,
-    model::{BuildError, draft::resolve_drafts},
+    http::{QueryParameter, operation::ArgumentError},
+    model::{
+        BuildError,
+        NameError,
+        draft::{Draft, resolve_drafts},
+    },
     query::{
         EntitySelector,
         EntitySelectorDraft,
@@ -17,6 +21,7 @@ use crate::{
         q::{Query, builders::QueryBuilder},
         scope_query::{ScopeQuery, builders::ScopeQueryBuilder},
     },
+    seal::Seal,
 };
 
 /// Builds a query-language argument, reporting its problems as a refused request.
@@ -31,6 +36,20 @@ pub(super) fn selectors_built<E>(drafts: Vec<EntitySelectorDraft>) -> Result<Vec
     let mut problems = Vec::new();
     let selectors = resolve_drafts(drafts, &mut problems, |_, source| Problem::InvalidEntityType { source });
     BuildError::finish(problems, selectors).map_err(|source| ClientError::Request(ArgumentError::InvalidArgument { source }.into()))
+}
+
+/// Resolves the attribute names given for `parameter`, in order, reporting the first invalid one as a refused
+/// request.
+pub(super) fn names<D: Draft<Error = NameError>, E>(parameter: QueryParameter, drafts: Vec<D>) -> Result<Vec<D::Value>, ClientError<E>> {
+    drafts
+        .into_iter()
+        .enumerate()
+        .map(|(index, draft)| {
+            draft
+                .into_result(Seal::new())
+                .map_err(|source| ClientError::Request(ArgumentError::InvalidAttributeName { parameter, index, source }.into()))
+        })
+        .collect()
 }
 
 /// Builds an optional query-language argument, reporting its problems as a refused request.

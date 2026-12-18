@@ -1,8 +1,8 @@
 //! The arguments of an operation that the specification refuses, caught before a request is sent.
 
 use crate::{
-    http::operation::RepresentationToken,
-    model::BuildError,
+    http::{QueryParameter, operation::RepresentationToken},
+    model::{BuildError, NameError},
     query::{Problem, projection::EntityMember},
 };
 use endonym::tag::ParseError;
@@ -62,6 +62,18 @@ pub enum ArgumentError {
         /// Every problem found.
         #[source]
         source: BuildError<Problem>,
+    },
+    /// An element of a list of attribute names given to a client call is not an attribute name (the `AttrName`
+    /// production of clause 4.9).
+    #[error("element {index} of `{parameter}` is not a valid attribute name")]
+    InvalidAttributeName {
+        /// The parameter the list is sent in.
+        parameter: QueryParameter,
+        /// The position of the element, counting from 0.
+        index: usize,
+        /// Why the name is invalid.
+        #[source]
+        source: NameError,
     },
     /// The `lang` of a simplified Merge Entity is not a language tag (IETF RFC 5646, Table 6.5.3.4-1).
     #[error("the language of the request data is not a language tag")]

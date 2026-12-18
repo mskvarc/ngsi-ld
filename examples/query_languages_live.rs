@@ -223,13 +223,7 @@ async fn select(client: &Client<ReqwestTransport>) -> anyhow::Result<()> {
 /// Selects the last speed of each bus with a temporal query.
 async fn last_readings(client: &Client<ReqwestTransport>) -> anyhow::Result<()> {
     let last_reading = temporal_query::between("2026-11-06T09:00:00Z".parse()?, "2026-11-06T10:00:00Z".parse()?).last_n(1);
-    let page = client
-        .temporal()
-        .query(last_reading)
-        .entity_type("Bus")
-        .attrs(vec!["speed".parse()?])
-        .send()
-        .await?;
+    let page = client.temporal().query(last_reading).entity_type("Bus").attrs(["speed"]).send().await?;
     println!("the last speed of each bus between nine and ten:");
     for bus in page.items() {
         println!("  {}", bus.render(Lossless::Concise));

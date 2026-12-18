@@ -113,7 +113,7 @@ async fn query_registrations_sends_its_parameters_and_walks_every_page() {
         .registrations()
         .query()
         .entity_type("Vehicle")
-        .attrs(vec!["speed".parse().unwrap()])
+        .attrs(["speed"])
         .limit(1)
         .send()
         .await

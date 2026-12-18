@@ -35,7 +35,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
         #[builder(into)] lang: Option<LanguageFilterBuilder>,
         join: Option<InlineJoin>,
         join_level: Option<NonZeroU32>,
-        #[builder(default)] contained_by: Vec<EntityId>,
+        #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
         entity_map: Option<&EntityMapRequest>,
         #[builder(default)] system_attributes: SystemAttributes,
         #[builder(default)] locality: Locality,

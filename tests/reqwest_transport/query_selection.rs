@@ -8,6 +8,7 @@ use iri_rs::iri;
 use ngsi_ld::{
     client::ClientError,
     http::{
+        QueryParameter,
         RequestError,
         headers::NgsiLdEntityMap,
         operation::{ArgumentError, InlineJoin, QueryMethod, RepresentationSpelling},
@@ -129,6 +130,48 @@ async fn a_get_query_of_every_type_sends_a_star_and_refuses_to_be_distributed() 
         error,
         ClientError::Request(RequestError::Argument(ArgumentError::InvalidArgument { .. }))
     ));
+}
+
+#[tokio::test]
+async fn an_invalid_attribute_name_in_a_list_is_refused_before_sending_with_its_parameter_and_position() {
+    let server = MockServer::start().await;
+    let client = client(&server.uri());
+    let id: EntityId = iri!("urn:ngsi-ld:Vehicle:A4567").into();
+    let query = client
+        .entities()
+        .query()
+        .entity_type("Vehicle")
+        .attrs(["speed"])
+        .json_keys(["schedule", "brand name"])
+        .send()
+        .await;
+    assert!(matches!(
+        query,
+        Err(ClientError::Request(RequestError::Argument(ArgumentError::InvalidAttributeName {
+            parameter: QueryParameter::JsonKeys,
+            index: 1,
+            ..
+        })))
+    ));
+    let retrieve = client.temporal().retrieve(&id).attrs(["9lives"]).send().await;
+    assert!(matches!(
+        retrieve,
+        Err(ClientError::Request(RequestError::Argument(ArgumentError::InvalidAttributeName {
+            parameter: QueryParameter::Attrs,
+            index: 0,
+            ..
+        })))
+    ));
+    let purge = client.entities().purge().entity_type("Vehicle").keep(["speed", "location", "a b"]).send().await;
+    assert!(matches!(
+        purge,
+        Err(ClientError::Request(RequestError::Argument(ArgumentError::InvalidAttributeName {
+            parameter: QueryParameter::Keep,
+            index: 2,
+            ..
+        })))
+    ));
+    assert_eq!(server.received_requests().await.map(|requests| requests.len()), Some(0));
 }
 
 #[tokio::test]
