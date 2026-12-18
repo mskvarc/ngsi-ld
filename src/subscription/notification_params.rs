@@ -72,10 +72,10 @@ pub enum SystemAttributeReporting {
     /// `true`: the system attributes are included.
     Include,
     /// `false`: no system attributes.
-    Omit,
+    Exclude,
 }
 
-flag_choice!(SystemAttributeReporting, Include, Omit);
+flag_choice!(SystemAttributeReporting, Include, Exclude);
 
 /// Whether the last notification succeeded.
 ///

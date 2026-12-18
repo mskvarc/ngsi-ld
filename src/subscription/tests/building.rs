@@ -69,7 +69,7 @@ pub(super) fn full_notification() -> NotificationParams<Input> {
         .omit("owner".parse::<Projection>().unwrap())
         .format(Representation::Concise)
         .show_changes(ChangeReporting::WithPrevious)
-        .system_attributes(SystemAttributeReporting::Omit)
+        .system_attributes(SystemAttributeReporting::Exclude)
         .join(Join::Inline)
         .join_level(2)
         .build()

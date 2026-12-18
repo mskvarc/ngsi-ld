@@ -27,14 +27,14 @@ fn written<R: RepresentationFamily>(representation: R, spelling: RepresentationS
 #[test]
 fn the_default_spelling_writes_format_and_leaves_normalized_out() {
     let spelling = RepresentationSpelling::default();
-    assert_eq!(written(Representation::Normalized, spelling, SystemAttributes::Omit), "");
-    assert_eq!(written(Representation::Concise, spelling, SystemAttributes::Omit), "format=concise");
+    assert_eq!(written(Representation::Normalized, spelling, SystemAttributes::Exclude), "");
+    assert_eq!(written(Representation::Concise, spelling, SystemAttributes::Exclude), "format=concise");
     assert_eq!(
         written(Representation::Simplified, spelling, SystemAttributes::Include),
         "format=simplified&options=sysAttrs"
     );
     assert_eq!(
-        written(TemporalRepresentation::Simplified, spelling, SystemAttributes::Omit),
+        written(TemporalRepresentation::Simplified, spelling, SystemAttributes::Exclude),
         "format=temporalValues"
     );
     assert_eq!(
@@ -46,7 +46,7 @@ fn the_default_spelling_writes_format_and_leaves_normalized_out() {
 #[test]
 fn every_spelling_of_tables_6_3_7_1_and_6_3_12_1_is_written() {
     let base = RepresentationSpelling::default();
-    let omit = SystemAttributes::Omit;
+    let omit = SystemAttributes::Exclude;
     assert_eq!(written(Representation::Normalized, base.explicit_normalized(), omit), "format=normalized");
     assert_eq!(written(TemporalRepresentation::Normalized, base.explicit_normalized(), omit), "");
     assert_eq!(written(Representation::Simplified, base.key_values(), omit), "format=keyValues");
@@ -70,7 +70,7 @@ fn every_spelling_of_tables_6_3_7_1_and_6_3_12_1_is_written() {
 fn a_keyword_beside_the_format_is_written_after_it_and_needs_a_format() {
     let aggregated = RepresentationSpelling::default().format_over_options(RepresentationToken::AggregatedValues);
     assert_eq!(
-        written(TemporalRepresentation::Simplified, aggregated, SystemAttributes::Omit),
+        written(TemporalRepresentation::Simplified, aggregated, SystemAttributes::Exclude),
         "format=temporalValues&options=aggregatedValues"
     );
     assert!(matches!(
@@ -86,12 +86,12 @@ fn a_keyword_beside_the_format_is_written_after_it_and_needs_a_format() {
     );
     let values = RepresentationSpelling::default().format_over_options(RepresentationToken::TemporalValues);
     assert_eq!(
-        written(TemporalRepresentation::Aggregated, values, SystemAttributes::Omit),
+        written(TemporalRepresentation::Aggregated, values, SystemAttributes::Exclude),
         "format=aggregatedValues&options=temporalValues"
     );
     let key_values = RepresentationSpelling::default().format_over_options(RepresentationToken::KeyValues);
     assert_eq!(
-        written(Representation::Concise, key_values, SystemAttributes::Omit),
+        written(Representation::Concise, key_values, SystemAttributes::Exclude),
         "format=concise&options=keyValues"
     );
 }

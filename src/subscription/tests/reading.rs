@@ -259,7 +259,7 @@ fn explicit_booleans_are_kept() {
     );
     let subscription = round_trip::<Input>(&text);
     assert_eq!(subscription.notification().show_changes(), ChangeReporting::CurrentOnly);
-    assert_eq!(subscription.notification().system_attributes(), SystemAttributeReporting::Omit);
+    assert_eq!(subscription.notification().system_attributes(), SystemAttributeReporting::Exclude);
     assert_eq!(subscription.activation(), Activation::Active);
     let paused = vehicles_with("").replace(NOTIFICATION, &format!(r#"{NOTIFICATION},"isActive":false"#));
     assert_eq!(round_trip::<Input>(&paused).activation(), Activation::Paused);

@@ -16,7 +16,7 @@ use http::Method;
 pub enum SystemAttributes {
     /// The broker's default: no system attributes.
     #[default]
-    Omit,
+    Exclude,
     /// `options=sysAttrs`.
     Include,
 }
@@ -31,7 +31,7 @@ pub enum SystemAttributes {
 pub enum ResultsCount {
     /// No `count`.
     #[default]
-    Omit,
+    Unspecified,
     /// `count=true`: the total comes back in `NGSILD-Results-Count`.
     Include,
     /// `count=false`: no total, stated.
@@ -42,7 +42,7 @@ impl SystemAttributes {
     /// The `options` parameter value.
     pub(crate) const fn parameter(self) -> Option<&'static str> {
         match self {
-            Self::Omit => None,
+            Self::Exclude => None,
             Self::Include => Some("sysAttrs"),
         }
     }
@@ -111,8 +111,8 @@ impl Details {
 /// without `count`, which clause 6.3.13 answers with a `BadRequest`.
 pub(crate) const fn check_limit(limit: Option<u32>, count: ResultsCount) -> Result<(), ArgumentError> {
     match (limit, count) {
-        (Some(0), ResultsCount::Omit | ResultsCount::Exclude) => Err(ArgumentError::ZeroLimitWithoutCount),
-        (Some(_) | None, ResultsCount::Omit | ResultsCount::Include | ResultsCount::Exclude) => Ok(()),
+        (Some(0), ResultsCount::Unspecified | ResultsCount::Exclude) => Err(ArgumentError::ZeroLimitWithoutCount),
+        (Some(_) | None, ResultsCount::Unspecified | ResultsCount::Include | ResultsCount::Exclude) => Ok(()),
     }
 }
 
@@ -121,7 +121,7 @@ pub(crate) fn push_paging(query: &mut QueryString, limit: Option<u32>, offset: O
     query.push_some(QueryParameter::Limit, limit);
     query.push_some(QueryParameter::Offset, offset);
     match count {
-        ResultsCount::Omit => {}
+        ResultsCount::Unspecified => {}
         ResultsCount::Include => query.push(QueryParameter::Count, true),
         ResultsCount::Exclude => query.push(QueryParameter::Count, false),
     }
