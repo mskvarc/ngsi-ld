@@ -1,10 +1,9 @@
 use crate::{
-    answering::answered,
+    answering::{answered, exchanged_on},
     fixtures::{ROOT, endpoint, fast_vehicles, refused, returned_vehicle, vehicle_id, vehicles},
 };
-use bytes::Bytes;
 use headers::HeaderMapExt;
-use http::{HeaderValue, Request, Response, StatusCode, header::LINK};
+use http::{HeaderValue, StatusCode, header::LINK};
 use iri_rs::IriRefBuf;
 use mediatype::MediaTypeBuf;
 use ngsi_ld::{
@@ -17,7 +16,7 @@ use ngsi_ld::{
         headers::Link,
         operation::{DeleteEntity, Head, Operation, QueryEntities, RetrieveEntity},
     },
-    mock::{Answer, Answerable, Expectation, Script, ScriptError, UncheckedAnswer},
+    mock::{Answer, Expectation, Script, ScriptError, UncheckedAnswer},
     model::{ErrorType, Lossless, ProblemDetails},
 };
 use pretty_assertions::assert_eq;
@@ -171,20 +170,6 @@ fn linking_endpoint() -> Endpoint {
         .unwrap()
 }
 
-/// The response of a script on the default endpoint whose only expectation is `operation` answered with `answer`, to
-/// the request of `operation` built for `sent_to`.
-fn response_to<O: Answerable>(operation: &O, answer: Answer<O::Outcome>, sent_to: &Endpoint) -> (Request<Bytes>, Response<Bytes>) {
-    let script = Script::builder()
-        .endpoint(endpoint())
-        .expectation(Expectation::of(operation).answer(answer))
-        .build()
-        .unwrap();
-    let request = operation.to_request(sent_to).unwrap();
-    let response = script.respond(&request);
-    script.verify().unwrap();
-    (request, response)
-}
-
 /// The `Link` lines of a request or a response.
 fn link_lines(headers: &http::HeaderMap) -> Vec<&HeaderValue> {
     headers.get_all(LINK).iter().collect()
@@ -195,7 +180,7 @@ fn an_answer_with_a_body_carries_the_link_of_the_request_it_answers() {
     let id = vehicle_id();
     let retrieve = RetrieveEntity::builder().id(&id).format(Lossless::Normalized).build();
     let answer = Answer::outcome(Retrieved::builder().body(returned_vehicle(id.as_str(), 80)).build());
-    let (request, response) = response_to(&retrieve, answer, &linking_endpoint());
+    let (request, response) = exchanged_on(linking_endpoint(), &retrieve, answer);
     assert_eq!(response.status(), StatusCode::OK);
     assert!(request.headers().contains_key(LINK));
     assert_eq!(link_lines(response.headers()), link_lines(request.headers()));
@@ -206,7 +191,7 @@ fn an_answer_with_a_body_to_a_request_without_link_carries_the_link_to_the_core_
     let id = vehicle_id();
     let retrieve = RetrieveEntity::builder().id(&id).format(Lossless::Normalized).build();
     let answer = Answer::outcome(Retrieved::builder().body(returned_vehicle(id.as_str(), 80)).build());
-    let (request, response) = response_to(&retrieve, answer, &endpoint());
+    let (request, response) = exchanged_on(endpoint(), &retrieve, answer);
     assert!(!request.headers().contains_key(LINK));
     assert_eq!(response.headers().typed_get::<Link>(), Some(Link::try_core_context().unwrap()));
 }
@@ -215,7 +200,7 @@ fn an_answer_with_a_body_to_a_request_without_link_carries_the_link_to_the_core_
 fn a_page_in_a_json_array_carries_the_link_of_the_request_it_answers() {
     let vehicles = vehicles();
     let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
-    let (request, response) = response_to(&query, Answer::outcome(fast_vehicles(2)), &linking_endpoint());
+    let (request, response) = exchanged_on(linking_endpoint(), &query, Answer::outcome(fast_vehicles(2)));
     assert!(request.headers().contains_key(LINK));
     assert_eq!(link_lines(response.headers()), link_lines(request.headers()));
 }
@@ -225,7 +210,7 @@ fn a_problem_answer_carries_no_link() {
     let id = vehicle_id();
     let retrieve = RetrieveEntity::builder().id(&id).format(Lossless::Normalized).build();
     let answer = Answer::problem(problem(ErrorType::ResourceNotFound, None));
-    let (request, response) = response_to(&retrieve, answer, &linking_endpoint());
+    let (request, response) = exchanged_on(linking_endpoint(), &retrieve, answer);
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(request.headers().contains_key(LINK));
     assert!(!response.headers().contains_key(LINK));
@@ -235,7 +220,7 @@ fn a_problem_answer_carries_no_link() {
 fn a_multi_status_answer_carries_no_link() {
     let id = vehicle_id();
     let delete = DeleteEntity::builder().id(&id).build();
-    let (request, response) = response_to(&delete, Answer::outcome(BatchOutcome::Partial(refused())), &linking_endpoint());
+    let (request, response) = exchanged_on(linking_endpoint(), &delete, Answer::outcome(BatchOutcome::Partial(refused())));
     assert_eq!(response.status(), StatusCode::MULTI_STATUS);
     assert!(request.headers().contains_key(LINK));
     assert!(!response.headers().contains_key(LINK));

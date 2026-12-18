@@ -68,7 +68,6 @@ mod no_content;
 mod page;
 pub(super) mod problem;
 mod rendering;
-mod requested_context;
 mod resource_created;
 mod result_headers;
 mod retrieved;

@@ -2,11 +2,16 @@
 //!
 //! The request of an expectation and a received request are both put in this form, so two spellings of the same
 //! request compare equal: the path is percent-decoded below the root of the endpoint, a value of a query language is
-//! parsed and printed again, a list with no meaningful order is a set, and the body is JSON when it parses as JSON.
+//! parsed and printed again, a list with no meaningful order is a set, the body is JSON when it parses as JSON, and
+//! the `@context` is the one the request names (NGSI-LD clause 6.3.5), the core context when it names none.
 
-use crate::mock::{
-    Strictness,
-    canonical::{body::Body, headers::RequestHeaders, parameters::Parameters, path::Root},
+use crate::{
+    mock::{
+        Strictness,
+        canonical::{body::Body, headers::RequestHeaders, parameters::Parameters, path::Root},
+        requested_context::requested_context,
+    },
+    model::Context,
 };
 use bytes::Bytes;
 use http::{Method, Request};
@@ -26,8 +31,11 @@ pub(super) struct CanonicalRequest {
     path: Option<Vec<Vec<u8>>>,
     /// The parameters of the query string.
     parameters: Parameters,
-    /// The headers compared: `NGSILD-Tenant` and the media type of `Content-Type`.
+    /// The headers compared: `NGSILD-Tenant`, `NGSILD-Snapshot`, `NGSILD-EntityMap` and the media type of
+    /// `Content-Type`.
     headers: RequestHeaders,
+    /// The `@context` the request names, in which its parameters and its body are written.
+    context: Context,
     /// The body.
     body: Body,
 }
@@ -41,15 +49,20 @@ impl CanonicalRequest {
             path: root.below(request.uri().path()),
             parameters: Parameters::read(request.uri().query().unwrap_or_default()),
             headers: RequestHeaders::read(request.headers()),
+            context: requested_context(request),
             body: Body::read(request.body()),
         }
     }
 
     /// Whether `received` matches this request, the request of an expectation, as closely as `strictness` asks.
+    ///
+    /// The `@context` is equal at every strictness: the terms of the parameters and of the body mean what it expands
+    /// them to (clause 6.3.5), so the same text in another `@context` is another request.
     pub(super) fn is_matched_by(&self, received: &CanonicalRequest, strictness: Strictness) -> bool {
         self.method == received.method
             && self.path.is_some()
             && self.path == received.path
+            && self.context == received.context
             && self.parameters.is_matched_by(&received.parameters, strictness)
             && self.headers.is_matched_by(&received.headers, strictness)
             && self.body.is_matched_by(&received.body, strictness)

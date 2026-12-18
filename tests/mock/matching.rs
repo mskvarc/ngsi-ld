@@ -1,6 +1,15 @@
 use crate::fixtures::{endpoint, fast_vehicles, query, returned_vehicle, speed, vehicle_id, vehicles};
 use bytes::Bytes;
-use http::{HeaderValue, Method, Request, StatusCode, Uri, header::CONTENT_TYPE};
+use headers::HeaderMapExt;
+use http::{
+    HeaderValue,
+    Method,
+    Request,
+    StatusCode,
+    Uri,
+    header::{CONTENT_TYPE, LINK},
+};
+use iri_rs::IriRefBuf;
 use ngsi_ld::{
     http::{
         Endpoint,
@@ -9,10 +18,12 @@ use ngsi_ld::{
         ResponseError,
         Retrieved,
         UpdateOutcome,
-        operation::{AppendAttributes, Operation, QueryEntities, RetrieveEntity},
+        headers::{Link, NgsiLdEntityMap},
+        operation::{AppendAttributes, EntityMapRequest, OnSnapshot, Operation, QueryEntities, RetrieveEntity},
     },
     mock::{Answer, Calls, Expectation, Script, Strictness},
-    model::{AttributeName, EntityFragment, ErrorType, Lossless, Tenant},
+    model::{AttributeName, CORE_CONTEXT, Context, EntityFragment, ErrorType, Lossless, Tenant},
+    snapshot::SnapshotId,
 };
 use pretty_assertions::assert_eq;
 
@@ -217,6 +228,109 @@ fn a_tenanted_endpoint_matches_only_requests_to_its_tenant() {
     assert_unmatched(&script, &received.to_request(&endpoint().with_tenant(t2)).unwrap());
     assert_unmatched(&script, &received.to_request(&endpoint()).unwrap());
     assert!(is_answered(&script, &received.to_request(&endpoint().with_tenant(t1)).unwrap()));
+}
+
+#[test]
+fn an_expectation_on_a_snapshot_matches_only_requests_on_that_snapshot() {
+    let (vehicles, fast) = (vehicles(), query("speed>50"));
+    let (aimed, other) = (
+        "urn:ngsi-ld:Snapshot:1".parse::<SnapshotId>().unwrap(),
+        "urn:ngsi-ld:Snapshot:2".parse::<SnapshotId>().unwrap(),
+    );
+    let query = QueryEntities::builder().entity_type(&vehicles).q(&fast).format(Lossless::Normalized).build();
+    for strictness in [Strictness::Partial, Strictness::Exact] {
+        let script = Script::builder()
+            .endpoint(endpoint())
+            .expectation(
+                Expectation::of(&OnSnapshot::new(&aimed, &query))
+                    .answer(Answer::outcome(fast_vehicles(2)))
+                    .calls(Calls::Any)
+                    .strictness(strictness),
+            )
+            .build()
+            .unwrap();
+        assert_unmatched(&script, &query.to_request(&endpoint()).unwrap());
+        assert_unmatched(&script, &OnSnapshot::new(&other, &query).to_request(&endpoint()).unwrap());
+        assert!(is_answered(&script, &OnSnapshot::new(&aimed, &query).to_request(&endpoint()).unwrap()));
+    }
+}
+
+#[test]
+fn an_expectation_on_no_snapshot_matches_a_request_on_one_only_partially() {
+    let (vehicles, fast) = (vehicles(), query("speed>50"));
+    let snapshot = "urn:ngsi-ld:Snapshot:1".parse::<SnapshotId>().unwrap();
+    let query = QueryEntities::builder().entity_type(&vehicles).q(&fast).format(Lossless::Normalized).build();
+    let on_snapshot = OnSnapshot::new(&snapshot, &query).to_request(&endpoint()).unwrap();
+    let partial = fast_vehicles_script(endpoint(), Strictness::Partial);
+    assert!(is_answered(&partial, &on_snapshot));
+    partial.verify().unwrap();
+    assert_unmatched(&fast_vehicles_script(endpoint(), Strictness::Exact), &on_snapshot);
+}
+
+/// The request to use the entity map at `/ngsi-ld/v1/entityMaps/{id}`.
+fn reuse(id: &str) -> EntityMapRequest {
+    let location = IriRefBuf::new(format!("/ngsi-ld/v1/entityMaps/{id}")).unwrap();
+    EntityMapRequest::reuse(NgsiLdEntityMap::try_new(location).unwrap())
+}
+
+#[test]
+fn an_expectation_reusing_an_entity_map_matches_only_requests_naming_that_map() {
+    let vehicles = vehicles();
+    let (named, other) = (reuse("urn:ngsi-ld:EntityMap:1"), reuse("urn:ngsi-ld:EntityMap:2"));
+    let expected = QueryEntities::builder()
+        .entity_type(&vehicles)
+        .entity_map(&named)
+        .format(Lossless::Normalized)
+        .build();
+    let script = Script::builder()
+        .endpoint(endpoint())
+        .expectation(
+            Expectation::of(&expected)
+                .answer(Answer::outcome(Page::builder().items([]).build()))
+                .calls(Calls::Any),
+        )
+        .build()
+        .unwrap();
+    let without_map = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
+    assert_unmatched(&script, &without_map.to_request(&endpoint()).unwrap());
+    let other_map = QueryEntities::builder()
+        .entity_type(&vehicles)
+        .entity_map(&other)
+        .format(Lossless::Normalized)
+        .build();
+    assert_unmatched(&script, &other_map.to_request(&endpoint()).unwrap());
+    assert!(is_answered(&script, &expected.to_request(&endpoint()).unwrap()));
+}
+
+/// The endpoint the scripts answer as, on the default tenant, naming the `@context` at `url`.
+fn endpoint_in(url: &str) -> Endpoint {
+    endpoint().with_context(Context::from(IriRefBuf::new(url.to_owned()).unwrap())).unwrap()
+}
+
+#[test]
+fn a_request_in_another_context_is_unmatched_at_every_strictness() {
+    let (vehicles, fast) = (vehicles(), query("speed>50"));
+    let received = QueryEntities::builder().entity_type(&vehicles).q(&fast).format(Lossless::Normalized).build();
+    for strictness in [Strictness::Partial, Strictness::Exact] {
+        let script = fast_vehicles_script(endpoint_in("https://example.org/fleet.jsonld"), strictness);
+        assert_unmatched(&script, &received.to_request(&endpoint_in("https://example.org/parking.jsonld")).unwrap());
+        assert_unmatched(&script, &received.to_request(&endpoint()).unwrap());
+        assert!(is_answered(
+            &script,
+            &received.to_request(&endpoint_in("https://example.org/fleet.jsonld")).unwrap()
+        ));
+    }
+}
+
+#[test]
+fn a_request_naming_the_core_context_matches_an_expectation_naming_none() {
+    let script = fast_vehicles_script(endpoint(), Strictness::Exact);
+    let mut request = fast_vehicles_query("type=Vehicle&q=speed%3E50");
+    assert!(!request.headers().contains_key(LINK));
+    let core = IriRefBuf::new(CORE_CONTEXT.as_str().to_owned()).unwrap();
+    request.headers_mut().typed_insert(Link::try_json_ld_context(core).unwrap());
+    assert!(is_answered(&script, &request));
+    script.verify().unwrap();
 }
 
 #[test]

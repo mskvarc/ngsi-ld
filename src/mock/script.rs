@@ -46,6 +46,10 @@ pub(super) mod rule;
 /// - the lists `id`, `attrs`, `options` and `aggrMethods` compare as sets of their items;
 /// - every other parameter compares as its decoded text, a representation included: `format=simplified` matches
 ///   neither `format=keyValues` nor `options=keyValues`;
+/// - the `@context` compares as the one the request names, read as [`Script::respond`] reads it, at every
+///   [`Strictness`](crate::mock::Strictness): the same terms in another `@context` mean something else (clause
+///   6.3.5), and a request naming none is in the core context, so it matches a request whose `Link` names the core
+///   context;
 /// - the `Content-Type` compares by its media type, without its parameters;
 /// - a body that is JSON compares as JSON, with the members of an object in any order and every number as written, so
 ///   `80` does not match `80.0`; any other body compares as bytes.

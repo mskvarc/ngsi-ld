@@ -1,8 +1,8 @@
-//! The headers of a request that are compared: `NGSILD-Tenant` (NGSI-LD clause 6.3.14) and the media type of
-//! `Content-Type` (clause 6.3.4).
+//! The headers of a request that are compared: `NGSILD-Tenant` (NGSI-LD clause 6.3.14), `NGSILD-Snapshot` (clause
+//! 6.3.22), `NGSILD-EntityMap` (clause 6.4.3.2) and the media type of `Content-Type` (clause 6.3.4).
 
 use crate::{
-    http::headers::{NgsiLdTenant, OptionalHeader},
+    http::headers::{NgsiLdEntityMap, NgsiLdSnapshot, NgsiLdTenant, OptionalHeader},
     mock::Strictness,
 };
 use http::{HeaderMap, HeaderValue, header::CONTENT_TYPE};
@@ -45,6 +45,10 @@ impl ContentTypeField {
 pub(super) struct RequestHeaders {
     /// The `NGSILD-Tenant`.
     tenant: OptionalHeader<NgsiLdTenant>,
+    /// The `NGSILD-Snapshot`.
+    snapshot: OptionalHeader<NgsiLdSnapshot>,
+    /// The `NGSILD-EntityMap`.
+    entity_map: OptionalHeader<NgsiLdEntityMap>,
     /// The `Content-Type`.
     content_type: ContentTypeField,
 }
@@ -54,18 +58,29 @@ impl RequestHeaders {
     pub(super) fn read(headers: &HeaderMap) -> RequestHeaders {
         RequestHeaders {
             tenant: OptionalHeader::read(headers),
+            snapshot: OptionalHeader::read(headers),
+            entity_map: OptionalHeader::read(headers),
             content_type: ContentTypeField::read(headers),
         }
     }
 
     /// Whether `received` matches these headers, those of an expectation, as closely as `strictness` asks: each
-    /// header of the expectation present and equal, and, when exact, the tenant absent where the expectation has none.
+    /// header of the expectation present and equal, and, when exact, the tenant, the snapshot and the entity map
+    /// absent where the expectation has none.
     pub(super) fn is_matched_by(&self, received: &RequestHeaders, strictness: Strictness) -> bool {
-        let tenant = match strictness {
-            Strictness::Partial => self.tenant.is_absent() || self.tenant == received.tenant,
-            Strictness::Exact => self.tenant == received.tenant,
-        };
-        tenant && (self.content_type.is_absent() || self.content_type == received.content_type)
+        is_named_alike(&self.tenant, &received.tenant, strictness)
+            && is_named_alike(&self.snapshot, &received.snapshot, strictness)
+            && is_named_alike(&self.entity_map, &received.entity_map, strictness)
+            && (self.content_type.is_absent() || self.content_type == received.content_type)
+    }
+}
+
+/// Whether `received` names what `expected`, a header of an expectation, names, as closely as `strictness` asks: the
+/// header present and equal when the expectation carries it, and, when exact, absent when it does not.
+fn is_named_alike<H: PartialEq>(expected: &OptionalHeader<H>, received: &OptionalHeader<H>, strictness: Strictness) -> bool {
+    match strictness {
+        Strictness::Partial => expected.is_absent() || expected == received,
+        Strictness::Exact => expected == received,
     }
 }
 
@@ -95,6 +110,37 @@ mod tests {
         let expected = headers(&[]);
         assert!(expected.is_matched_by(&headers(&[("ngsild-tenant", "t1")]), Strictness::Partial));
         assert!(!expected.is_matched_by(&headers(&[("ngsild-tenant", "t1")]), Strictness::Exact));
+    }
+
+    #[test]
+    fn a_snapshot_or_an_entity_map_of_the_expectation_is_required() {
+        for (name, value, other) in [
+            ("ngsild-snapshot", "urn:ngsi-ld:Snapshot:1", "urn:ngsi-ld:Snapshot:2"),
+            (
+                "ngsild-entitymap",
+                "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1",
+                "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:2",
+            ),
+        ] {
+            let expected = headers(&[(name, value)]);
+            for strictness in [Strictness::Partial, Strictness::Exact] {
+                assert!(expected.is_matched_by(&headers(&[(name, value)]), strictness), "{name}");
+                assert!(!expected.is_matched_by(&headers(&[(name, other)]), strictness), "{name}");
+                assert!(!expected.is_matched_by(&headers(&[]), strictness), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_snapshot_or_an_entity_map_the_expectation_lacks_is_refused_only_when_exact() {
+        let expected = headers(&[]);
+        for received in [
+            headers(&[("ngsild-snapshot", "urn:ngsi-ld:Snapshot:1")]),
+            headers(&[("ngsild-entitymap", "/ngsi-ld/v1/entityMaps/urn:ngsi-ld:EntityMap:1")]),
+        ] {
+            assert!(expected.is_matched_by(&received, Strictness::Partial));
+            assert!(!expected.is_matched_by(&received, Strictness::Exact));
+        }
     }
 
     #[test]

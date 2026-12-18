@@ -1,4 +1,4 @@
-//! The `@context` of a request, which the answer to it carries (NGSI-LD clause 6.3.5).
+//! The `@context` a request names (NGSI-LD clause 6.3.5), in which it is matched and which its answer carries.
 
 use crate::{
     http::headers::{ContentType, LinkValue, link::header::read_line},
@@ -50,7 +50,7 @@ fn linked_context(request: &Request<Bytes>) -> Option<Context> {
 #[cfg(test)]
 mod tests {
     use crate::{
-        mock::answer::requested_context::requested_context,
+        mock::requested_context::requested_context,
         model::{CORE_CONTEXT, Context, ContextEntry, InlineContext},
     };
     use bytes::Bytes;

@@ -3,7 +3,7 @@
 
 use crate::{
     http::headers::{Accept, ContentType, GeoJsonBody, Link, Prefer},
-    mock::answer::{encoded::Unencodable, requested_context::requested_context},
+    mock::{answer::encoded::Unencodable, requested_context::requested_context},
     model::{Context, NgsiLdMediaType, RawJson, keyword::CONTEXT, representation::write::write_context},
 };
 use bytes::Bytes;
