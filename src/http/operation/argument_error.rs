@@ -98,6 +98,9 @@ pub enum ArgumentError {
     /// and clause 5.7.4.3 allow to order a temporal query by, or ordered by distance.
     #[error("a temporal query orders entities by id only")]
     TemporalOrdering,
+    /// A `joinLevel` of 0; Tables 6.4.3.2-1 and 6.5.3.1-1 make it a positive integer.
+    #[error("joinLevel is a positive integer")]
+    ZeroJoinLevel,
     /// A `firstN` of 0; ETSI TS 104 176 Table 6.4.7.3-1 makes it a positive integer.
     #[error("firstN is a positive integer")]
     ZeroFirstN,

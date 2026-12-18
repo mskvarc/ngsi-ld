@@ -14,7 +14,7 @@ use ngsi_ld::{
         operation::{ArgumentError, InlineJoin, QueryMethod, RepresentationSpelling},
     },
     model::{Attribute, AttributeName, EntityId, EntityTypeName, Instances, OneOrMany},
-    query::{EntitySelector, IdPattern, Locality, SelectorType, projection, temporal_query},
+    query::{EntitySelector, IdPattern, Join, Locality, SelectorType, projection, temporal_query},
 };
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -170,6 +170,21 @@ async fn an_invalid_attribute_name_in_a_list_is_refused_before_sending_with_its_
             index: 2,
             ..
         })))
+    ));
+    assert_eq!(server.received_requests().await.map(|requests| requests.len()), Some(0));
+}
+
+#[tokio::test]
+async fn a_join_level_of_zero_is_refused_before_sending() {
+    let server = MockServer::start().await;
+    let client = client(&server.uri());
+    let id: EntityId = iri!("urn:ngsi-ld:Vehicle:A4567").into();
+    let query = client.entities().query().entity_type("Vehicle").join(Join::Flat).join_level(0).send().await;
+    assert!(matches!(query, Err(ClientError::Request(RequestError::Argument(ArgumentError::ZeroJoinLevel)))));
+    let retrieve = client.entities().retrieve(&id).join(InlineJoin::Inline).join_level(0).send().await;
+    assert!(matches!(
+        retrieve,
+        Err(ClientError::Request(RequestError::Argument(ArgumentError::ZeroJoinLevel)))
     ));
     assert_eq!(server.received_requests().await.map(|requests| requests.len()), Some(0));
 }

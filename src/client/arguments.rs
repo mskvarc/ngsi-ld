@@ -23,6 +23,7 @@ use crate::{
     },
     seal::Seal,
 };
+use std::num::NonZeroU32;
 
 /// Builds a query-language argument, reporting its problems as a refused request.
 pub(super) fn build<B: TryInto<V, Error = BuildError<Problem>>, V, E>(builder: B) -> Result<V, ClientError<E>> {
@@ -50,6 +51,13 @@ pub(super) fn names<D: Draft<Error = NameError>, E>(parameter: QueryParameter, d
                 .map_err(|source| ClientError::Request(ArgumentError::InvalidAttributeName { parameter, index, source }.into()))
         })
         .collect()
+}
+
+/// `joinLevel` as the client takes it: a level of 0 is refused, since it is a positive integer.
+pub(super) fn positive_join_level<E>(level: Option<u32>) -> Result<Option<NonZeroU32>, ClientError<E>> {
+    level
+        .map(|level| NonZeroU32::new(level).ok_or(ClientError::Request(ArgumentError::ZeroJoinLevel.into())))
+        .transpose()
 }
 
 /// Builds an optional query-language argument, reporting its problems as a refused request.

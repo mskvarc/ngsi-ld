@@ -7,7 +7,7 @@ use crate::{
         ClientError,
         OutcomeOnly,
         Transport,
-        arguments::{SelectionBuilders, build, names, selectors_built},
+        arguments::{SelectionBuilders, build, names, positive_join_level, selectors_built},
     },
     http::{
         QueryParameter,
@@ -32,7 +32,6 @@ use crate::{
     registration::{EntityMap, EntityMapFragment, EntityMapId},
 };
 use bon::bon;
-use std::num::NonZeroU32;
 
 /// The entity map operations of a [`Client`], from [`Client::entity_maps`].
 ///
@@ -181,7 +180,7 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
         #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
         #[builder(into)] lang: Option<LanguageFilterBuilder>,
         join: Option<Join>,
-        join_level: Option<NonZeroU32>,
+        join_level: Option<u32>,
         #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
         lifetime: Option<EntityMapLifetime>,
         #[builder(default)] split_entities: EntitySplitting,
@@ -221,7 +220,7 @@ impl<T: Transport, M: Answering> EntityMaps<'_, T, M> {
             .dataset_ids(&dataset_ids)
             .maybe_lang(selection.lang.as_ref())
             .maybe_join(join)
-            .maybe_join_level(join_level)
+            .maybe_join_level(positive_join_level(join_level)?)
             .contained_by(&contained_by)
             .maybe_lifetime(lifetime)
             .split_entities(split_entities)

@@ -6,7 +6,7 @@ use crate::{
         ClientError,
         Entities,
         Transport,
-        arguments::{SelectionBuilders, built, names, selectors_built},
+        arguments::{SelectionBuilders, built, names, positive_join_level, selectors_built},
     },
     http::{
         Page,
@@ -30,7 +30,6 @@ use crate::{
     },
 };
 use bon::bon;
-use std::num::NonZeroU32;
 
 /// Generates the Query Entities method for one representation and one completeness.
 macro_rules! query_method {
@@ -70,7 +69,7 @@ macro_rules! query_method {
                 #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 join: Option<Join>,
-                join_level: Option<NonZeroU32>,
+                join_level: Option<u32>,
                 #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
                 #[builder(into)] ordering: Option<EntityOrderingBuilder>,
                 #[builder(default)] split_entities: EntitySplitting,
@@ -119,7 +118,7 @@ macro_rules! query_method {
                     dataset_ids: &dataset_ids,
                     lang: selection.lang.as_ref(),
                     join,
-                    join_level,
+                    join_level: positive_join_level(join_level)?,
                     contained_by: &contained_by,
                     ordering: ordering.as_ref(),
                     split_entities,

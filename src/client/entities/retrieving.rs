@@ -6,7 +6,7 @@ use crate::{
         ClientError,
         Entities,
         Transport,
-        arguments::{built, names},
+        arguments::{built, names, positive_join_level},
     },
     http::{
         QueryParameter,
@@ -22,7 +22,6 @@ use crate::{
     },
 };
 use bon::bon;
-use std::num::NonZeroU32;
 
 /// Generates the Retrieve Entity method for one representation, one join shape and one completeness.
 macro_rules! retrieve_method {
@@ -54,7 +53,7 @@ macro_rules! retrieve_method {
                 #[builder(default, with = |ids: impl IntoIterator<Item = DatasetId>| ids.into_iter().collect())] dataset_ids: Vec<DatasetId>,
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 $($join_parameter)*
-                join_level: Option<NonZeroU32>,
+                join_level: Option<u32>,
                 #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
                 entity_map: Option<&EntityMapRequest>,
                 #[builder(default)] system_attributes: SystemAttributes,
@@ -78,7 +77,7 @@ macro_rules! retrieve_method {
                     dataset_ids: &dataset_ids,
                     lang: lang.as_ref(),
                     join: $join_value,
-                    join_level,
+                    join_level: positive_join_level(join_level)?,
                     contained_by: &contained_by,
                     entity_map,
                     system_attributes,

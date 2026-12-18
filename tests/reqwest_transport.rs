@@ -24,7 +24,7 @@ use ngsi_ld::{
 };
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use std::{net::TcpListener, num::NonZeroU32};
+use std::net::TcpListener;
 use url::Url;
 use wiremock::{
     Mock,
@@ -576,7 +576,7 @@ async fn a_query_sends_its_language_filter_ordering_and_join() {
         .lang(language_filter::language("fr").weighted_language("en", Quality::try_from_thousandths(500).unwrap()))
         .ordering(ordering::descending("speed"))
         .join(Join::Inline)
-        .join_level(NonZeroU32::new(2).unwrap())
+        .join_level(2)
         .send()
         .await
         .unwrap();
@@ -634,7 +634,7 @@ async fn jl_01_the_least_join_level_is_sent_as_one() {
         .entities()
         .retrieve(&id)
         .join(InlineJoin::Inline)
-        .join_level(NonZeroU32::MIN)
+        .join_level(1)
         .send()
         .await
         .unwrap();

@@ -1,7 +1,13 @@
 //! Retrieve Attribute and Retrieve Attribute Value (ETSI TS 104 176 clauses 7.5.3.1 and 7.6.3.1).
 
 use crate::{
-    client::{Answering, ClientError, Entities, Transport, arguments::built},
+    client::{
+        Answering,
+        ClientError,
+        Entities,
+        Transport,
+        arguments::{built, positive_join_level},
+    },
     http::{
         Retrieved,
         operation::{EntityMapRequest, InlineJoin, RetrieveAttribute, RetrieveAttributeValue, SystemAttributes},
@@ -14,7 +20,6 @@ use crate::{
     },
 };
 use bon::bon;
-use std::num::NonZeroU32;
 
 #[bon]
 impl<T: Transport, M: Answering> Entities<'_, T, M> {
@@ -34,7 +39,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
         dataset_id: Option<&DatasetId>,
         #[builder(into)] lang: Option<LanguageFilterBuilder>,
         join: Option<InlineJoin>,
-        join_level: Option<NonZeroU32>,
+        join_level: Option<u32>,
         #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
         entity_map: Option<&EntityMapRequest>,
         #[builder(default)] system_attributes: SystemAttributes,
@@ -50,7 +55,7 @@ impl<T: Transport, M: Answering> Entities<'_, T, M> {
             dataset_id,
             lang: lang.as_ref(),
             join,
-            join_level,
+            join_level: positive_join_level(join_level)?,
             contained_by: &contained_by,
             entity_map,
             system_attributes,
