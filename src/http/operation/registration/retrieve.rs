@@ -74,8 +74,8 @@ impl Sealed for RetrieveRegistration<'_> {}
 impl Operation for RetrieveRegistration<'_> {
     type Outcome = CSourceRegistration<Output>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<CSourceRegistration<Output>, ResponseError> {
-        READER.decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<CSourceRegistration<Output>, ResponseError> {
+        READER.decode_one(context, response)
     }
 }
 

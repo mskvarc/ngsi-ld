@@ -115,18 +115,22 @@ impl<C: ProjectionRule> EntityFormat<C> for Simplified {
 }
 
 /// Reads a body that is one entity.
-pub(crate) fn read_one<C: Completeness, F: EntityFormat<C>>(response: &Success, format: F) -> Result<F::Item, ResponseError> {
-    format.read(response.json()?).map_err(|source| response.body_error(source))
+pub(crate) fn read_one<C: Completeness, F: EntityFormat<C>>(context: &ResponseContext, response: &Success, format: F) -> Result<F::Item, ResponseError> {
+    format.read(response.document(context)?).map_err(|source| response.body_error(source))
 }
 
 /// Reads a body that is a list of entities, without the `@context` of the list as a whole.
-pub(crate) fn read_many<C: Completeness, F: EntityFormat<C>>(response: &Success, format: F) -> Result<Vec<F::Item>, ResponseError> {
-    read_list(response, format).map(|(items, _)| items)
+pub(crate) fn read_many<C: Completeness, F: EntityFormat<C>>(context: &ResponseContext, response: &Success, format: F) -> Result<Vec<F::Item>, ResponseError> {
+    read_list(context, response, format).map(|(items, _)| items)
 }
 
 /// Reads a body that is a list of entities, and the `@context` of the list as a whole.
-fn read_list<C: Completeness, F: EntityFormat<C>>(response: &Success, format: F) -> Result<(Vec<F::Item>, Option<Context>), ResponseError> {
-    format.read_list(response.json()?).map_err(|source| response.body_error(source))
+fn read_list<C: Completeness, F: EntityFormat<C>>(
+    context: &ResponseContext,
+    response: &Success,
+    format: F,
+) -> Result<(Vec<F::Item>, Option<Context>), ResponseError> {
+    format.read_list(response.document(context)?).map_err(|source| response.body_error(source))
 }
 
 /// Reads a page: 200, 201 when an entity map was created, or 203 when the broker amended the entities to another
@@ -140,6 +144,6 @@ pub(crate) fn decode_page<C: Completeness, F: EntityFormat<C>>(
         context,
         response,
         &[StatusCode::OK, StatusCode::CREATED, StatusCode::NON_AUTHORITATIVE_INFORMATION],
-        |response| read_list(response, format),
+        |response| read_list(context, response, format),
     )
 }

@@ -175,15 +175,15 @@ impl<T> Notification<T> {
     }
 
     /// Reads a notification, reading `data` with `read`.
-    fn read<P: Error>(text: &str, read: impl FnOnce(Json) -> Result<T, DocumentError<ReadErrorKind<P>>>) -> Result<Self, DocumentError<ReadErrorKind<P>>> {
-        Self::read_document(text, DocumentType::Notification, read, |_, json| Ok(Some(json)))
+    fn read<P: Error>(json: Json, read: impl FnOnce(Json) -> Result<T, DocumentError<ReadErrorKind<P>>>) -> Result<Self, DocumentError<ReadErrorKind<P>>> {
+        Self::read_document(json, DocumentType::Notification, read, |_, json| Ok(Some(json)))
     }
 
     /// Reads a notification document whose `type` is `document_type`, reading `data` with `read`. Every member the
     /// notification does not define goes to `extra`, which reads it as a member of its own document or gives it
     /// back, unread, for the reader to refuse.
     pub(crate) fn read_document<P: Error>(
-        text: &str,
+        json: Json,
         document_type: DocumentType,
         read: impl FnOnce(Json) -> Result<T, DocumentError<ReadErrorKind<P>>>,
         mut extra: impl FnMut(&str, Json) -> Result<Option<Json>, DocumentError<ReadErrorKind<P>>>,
@@ -195,7 +195,7 @@ impl<T> Notification<T> {
         let mut data = None;
         let mut notification_context = None;
         let mut read = Some(read);
-        for Entry { key, value } in object(parse_json(text)?)? {
+        for Entry { key, value } in object(json)? {
             let key = key.as_str();
             match key {
                 "id" => once(&mut id, key, within(key, identifier(value, "id"))?)?,
@@ -275,7 +275,12 @@ impl<C: Completeness> Notification<Vec<Entity<Output, C>>> {
     ///
     /// Returns [`DocumentError`] naming the member at fault, an entity's error under `data` and its index.
     pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
-        Self::read(text, |data| entities(data, |entity| read_entity(entity, form)))
+        Self::from_json(parse_json(text)?, form)
+    }
+
+    /// Reads the notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json, form: Lossless) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
+        Self::read(json, |data| entities(data, |entity| read_entity(entity, form)))
     }
 
     /// Writes the notification with its entities in `form`.
@@ -293,7 +298,12 @@ impl<C: Completeness> Notification<Vec<SimplifiedEntity<C>>> {
     ///
     /// Returns [`DocumentError`] naming the member at fault, an entity's error under `data` and its index.
     pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
-        Self::read(text, |data| entities(data, SimplifiedEntity::from_json))
+        Self::from_json(parse_json(text)?)
+    }
+
+    /// Reads the notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
+        Self::read(json, |data| entities(data, SimplifiedEntity::from_json))
     }
 
     /// Writes the notification.
@@ -311,7 +321,12 @@ impl Notification<FeatureCollection<Entity<Output>>> {
     ///
     /// Returns [`DocumentError`] naming the member at fault, a `FeatureCollection` error under `data`.
     pub fn parse(text: &str, form: Lossless) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
-        Self::read(text, |data| collection(data, |entity| read_entity::<Output, Complete>(entity, form)))
+        Self::from_json(parse_json(text)?, form)
+    }
+
+    /// Reads the notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json, form: Lossless) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
+        Self::read(json, |data| collection(data, |entity| read_entity::<Output, Complete>(entity, form)))
     }
 
     /// Writes the notification with its entities in `form`.
@@ -329,7 +344,12 @@ impl Notification<FeatureCollection<SimplifiedEntity>> {
     ///
     /// Returns [`DocumentError`] naming the member at fault, a `FeatureCollection` error under `data`.
     pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
-        Self::read(text, |data| collection(data, SimplifiedEntity::from_json))
+        Self::from_json(parse_json(text)?)
+    }
+
+    /// Reads the notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Infallible>>> {
+        Self::read(json, |data| collection(data, SimplifiedEntity::from_json))
     }
 
     /// Writes the notification.

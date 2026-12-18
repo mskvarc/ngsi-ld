@@ -1,14 +1,18 @@
 //! A listener: the socket a broker sends notifications to, read as one kind of notification.
 
+#[cfg(feature = "linked-data")]
+use crate::linked_data::ActiveContext;
 use crate::{
+    http::respelling::ReadingContext,
     listener::Socket,
-    model::{Entity, FeatureCollection, Lossless, Output, Projected, SimplifiedEntity},
+    model::{DocumentError, Entity, FeatureCollection, Lossless, MemberError, Output, Projected, SimplifiedEntity, reader::parse_json},
     receiver::{ListenerError, Notifications, ReceiveError, Reply, Serving, courier::Courier, notifications::queue, reply::Replies},
     registration::CSourceNotification,
     shareable::shareable,
     snapshot::SnapshotNotification,
     subscription::Notification,
 };
+use jstrict::Value as Json;
 use std::{
     net::{SocketAddr, TcpListener},
     num::NonZeroUsize,
@@ -50,6 +54,10 @@ type ProjectedNotification = Notification<Vec<Entity<Output, Projected>>>;
 /// - any other method is answered with 405 Method Not Allowed, and nothing is queued;
 /// - a body over 16 MiB is answered with 413 Payload Too Large, and nothing is queued.
 ///
+/// A notification is read in the spelling of the core `@context`. With the `linked-data` feature,
+/// `Listener::active_context` reads it under the active context of the `@context` the subscription names for its
+/// notifications (its `jsonldContext`, clause 5.2.15), which the broker compacts them against.
+///
 /// ```
 /// # #[tokio::main(flavor = "current_thread")]
 /// # async fn main() -> anyhow::Result<()> {
@@ -78,6 +86,8 @@ pub struct Listener {
     replies: Replies,
     /// How many notifications wait to be taken before it holds back its answers; none holds them back.
     capacity: Option<NonZeroUsize>,
+    /// How the notifications are read.
+    reading: ReadingContext,
 }
 
 impl Listener {
@@ -105,6 +115,7 @@ impl Listener {
             url,
             replies: Replies::default(),
             capacity: None,
+            reading: ReadingContext::default(),
         })
     }
 
@@ -140,68 +151,93 @@ impl Listener {
         self
     }
 
+    /// Reads every notification under `active`: the active context of the `@context` the subscription names for its
+    /// notifications, which the broker compacts them against (clauses 5.2.15 and 5.5.7). Every member and value is read
+    /// through it, keyword aliases, other terms for the IRIs of core terms, a default language or base direction and
+    /// type and container mappings included (see [`ActiveContext::core_spelling`]).
+    #[cfg(feature = "linked-data")]
+    #[must_use]
+    pub fn active_context(mut self, active: ActiveContext) -> Listener {
+        self.reading = ReadingContext::new(Arc::new(active));
+        self
+    }
+
     /// Reads the notifications of a subscription to entities in the normalized or concise representation `form`, the
     /// subscription's `notification.format` (clause 5.2.14), and returns the future serving the socket with the
     /// notifications it fills.
     pub fn entities(self, form: Lossless) -> (Serving, Notifications<Notification<Vec<Entity<Output>>>>) {
-        self.reading(move |text| Notification::<Vec<Entity<Output>>>::parse(text, form).map_err(ReceiveError::Notification))
+        self.reading(
+            move |json| Notification::<Vec<Entity<Output>>>::from_json(json, form),
+            ReceiveError::Notification,
+        )
     }
 
     /// Reads the notifications of a subscription to entities in the simplified representation, the subscription's
     /// `notification.format` `keyValues` (clauses 4.5.4 and 5.2.14), and returns the future serving the socket with
     /// the notifications it fills.
     pub fn simplified(self) -> (Serving, Notifications<Notification<Vec<SimplifiedEntity>>>) {
-        self.reading(|text| Notification::<Vec<SimplifiedEntity>>::parse(text).map_err(ReceiveError::Notification))
+        self.reading(Notification::<Vec<SimplifiedEntity>>::from_json, ReceiveError::Notification)
     }
 
     /// Reads the notifications of a subscription to entities in the normalized or concise representation `form` whose
     /// `pick` or `omit` may remove the `id` or the `type` of an entity (NGSI-LD Table 6.4.3.2-1), and returns the
     /// future serving the socket with the notifications it fills.
     pub fn projected(self, form: Lossless) -> (Serving, Notifications<ProjectedNotification>) {
-        self.reading(move |text| ProjectedNotification::parse(text, form).map_err(ReceiveError::Notification))
+        self.reading(move |json| ProjectedNotification::from_json(json, form), ReceiveError::Notification)
     }
 
     /// Reads the notifications of a subscription to entities in the simplified representation whose `pick` or `omit`
     /// may remove the `id` or the `type` of an entity (NGSI-LD Table 6.4.3.2-1), and returns the future serving the
     /// socket with the notifications it fills.
     pub fn projected_simplified(self) -> (Serving, Notifications<Notification<Vec<SimplifiedEntity<Projected>>>>) {
-        self.reading(|text| Notification::<Vec<SimplifiedEntity<Projected>>>::parse(text).map_err(ReceiveError::Notification))
+        self.reading(Notification::<Vec<SimplifiedEntity<Projected>>>::from_json, ReceiveError::Notification)
     }
 
     /// Reads the notifications of a subscription to entities in the normalized or concise representation `form` whose
     /// endpoint accepts `application/geo+json`, whose `data` is a `FeatureCollection` (clauses 4.5.16 and 5.3.1), and
     /// returns the future serving the socket with the notifications it fills.
     pub fn geo_json(self, form: Lossless) -> (Serving, Notifications<Notification<FeatureCollection<Entity<Output>>>>) {
-        self.reading(move |text| Notification::<FeatureCollection<Entity<Output>>>::parse(text, form).map_err(ReceiveError::Notification))
+        self.reading(
+            move |json| Notification::<FeatureCollection<Entity<Output>>>::from_json(json, form),
+            ReceiveError::Notification,
+        )
     }
 
     /// Reads the notifications of a subscription to entities in the simplified representation whose endpoint accepts
     /// `application/geo+json`, whose `data` is a `FeatureCollection` (clauses 4.5.16 and 5.3.1), and returns the future
     /// serving the socket with the notifications it fills.
     pub fn geo_json_simplified(self) -> (Serving, Notifications<Notification<FeatureCollection<SimplifiedEntity>>>) {
-        self.reading(|text| Notification::<FeatureCollection<SimplifiedEntity>>::parse(text).map_err(ReceiveError::Notification))
+        self.reading(Notification::<FeatureCollection<SimplifiedEntity>>::from_json, ReceiveError::Notification)
     }
 
     /// Reads the context source notifications of a subscription to context source registrations (clause 5.3.2), and
     /// returns the future serving the socket with the notifications it fills.
     pub fn registrations(self) -> (Serving, Notifications<CSourceNotification>) {
-        self.reading(|text| CSourceNotification::parse(text).map_err(ReceiveError::CSourceNotification))
+        self.reading(CSourceNotification::from_json, ReceiveError::CSourceNotification)
     }
 
     /// Reads the notifications a snapshot sends to its endpoint when its status changes (clauses 5.3.4 and 5.16.6),
     /// and returns the future serving the socket with the notifications it fills.
     pub fn snapshots(self) -> (Serving, Notifications<SnapshotNotification>) {
-        self.reading(|text| SnapshotNotification::parse(text).map_err(ReceiveError::SnapshotNotification))
+        self.reading(SnapshotNotification::from_json, ReceiveError::SnapshotNotification)
     }
 
-    /// Reads each notification with `parse`, and returns the future serving the socket with the notifications it
-    /// fills.
-    fn reading<N, F>(self, parse: F) -> (Serving, Notifications<N>)
+    /// Reads each notification with `read`, in the spelling the listener reads notifications in, an error being the
+    /// `ReceiveError` `error` makes of it, and returns the future serving the socket with the notifications it fills.
+    fn reading<N, K, F>(self, read: F, error: fn(DocumentError<K>) -> ReceiveError) -> (Serving, Notifications<N>)
     where
         N: Send + 'static,
-        F: Fn(&str) -> Result<N, ReceiveError> + Send + Sync + 'static,
+        K: From<MemberError> + 'static,
+        F: Fn(Json) -> Result<N, DocumentError<K>> + Send + Sync + 'static,
     {
-        let Listener { socket, replies, capacity, .. } = self;
+        let Listener {
+            socket,
+            replies,
+            capacity,
+            reading,
+            ..
+        } = self;
+        let parse = move |text: &str| parse_json(text).and_then(|json| reading.document(json)).and_then(&read).map_err(error);
         let (sender, notifications) = queue(capacity);
         let courier = Arc::new(Courier::new(sender, parse, replies));
         let watched = Arc::clone(&courier);

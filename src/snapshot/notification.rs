@@ -201,6 +201,11 @@ impl SnapshotNotification {
     /// Returns [`DocumentError`] naming the member at fault: a missing or unexpected member, a member written twice or
     /// out of its type, a status the table does not list.
     pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
+        Self::from_json(parse_json(text)?)
+    }
+
+    /// Reads the snapshot notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
         let mut id = None;
         let mut typed = None;
         let mut expires_at = None;
@@ -211,7 +216,7 @@ impl SnapshotNotification {
         let mut status = None;
         let mut temporal_queries_details = None;
         let mut notification_context = None;
-        for Entry { key, value } in object(parse_json(text)?)? {
+        for Entry { key, value } in object(json)? {
             let key = key.as_str();
             match key {
                 "id" => once(&mut id, key, within(key, identifier(value, "id"))?)?,

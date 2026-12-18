@@ -230,6 +230,6 @@ pub(super) fn push_lifetime_query(query: &mut QueryString, lifetime: Option<&Ent
 /// of a 203 in `Preference-Applied`, when the status is one of `statuses`.
 pub(super) fn decode_created(context: &ResponseContext, response: Response<Bytes>, statuses: &[StatusCode]) -> Result<Retrieved<EntityMap>, ResponseError> {
     Retrieved::decode(context, response, statuses, |response| {
-        DocumentReader::document(EntityMap::from_json).one(response)
+        DocumentReader::document(EntityMap::from_json).one(context, response)
     })
 }

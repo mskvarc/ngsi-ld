@@ -64,8 +64,8 @@ impl Sealed for RetrieveEntityTypes {}
 impl Operation for RetrieveEntityTypes {
     type Outcome = EntityTypeList;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<EntityTypeList, ResponseError> {
-        DocumentReader::document(EntityTypeList::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<EntityTypeList, ResponseError> {
+        DocumentReader::document(EntityTypeList::from_json).decode_one(context, response)
     }
 }
 

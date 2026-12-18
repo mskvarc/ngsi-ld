@@ -65,8 +65,8 @@ impl Sealed for RetrieveEntityTypeInfo<'_> {}
 impl Operation for RetrieveEntityTypeInfo<'_> {
     type Outcome = EntityTypeInfo;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<EntityTypeInfo, ResponseError> {
-        DocumentReader::document(EntityTypeInfo::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<EntityTypeInfo, ResponseError> {
+        DocumentReader::document(EntityTypeInfo::from_json).decode_one(context, response)
     }
 }
 

@@ -3,7 +3,10 @@
 //! operation, and how their responses are read.
 
 use crate::{
-    http::{BodyError, operation::stored_document::DocumentReader},
+    http::{
+        BodyError,
+        operation::stored_document::{BodySyntax, DocumentReader},
+    },
     model::Output,
     registration::{CSourceRegistration, Problem},
     subscription::ReadErrorKind,
@@ -19,4 +22,5 @@ pub(super) mod update;
 const READER: DocumentReader<CSourceRegistration<Output>, ReadErrorKind<Problem>> = DocumentReader {
     read: CSourceRegistration::from_json,
     error: BodyError::Registration,
+    syntax: BodySyntax::JsonLd,
 };

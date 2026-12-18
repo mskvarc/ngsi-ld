@@ -60,8 +60,8 @@ impl Sealed for RetrieveSnapshot<'_> {}
 impl Operation for RetrieveSnapshot<'_> {
     type Outcome = Snapshot<Output>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Snapshot<Output>, ResponseError> {
-        READER.decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Snapshot<Output>, ResponseError> {
+        READER.decode_one(context, response)
     }
 }
 

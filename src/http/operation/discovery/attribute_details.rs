@@ -59,8 +59,8 @@ impl Sealed for RetrieveAttributeDetails {}
 impl Operation for RetrieveAttributeDetails {
     type Outcome = Vec<AttributeDetails>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Vec<AttributeDetails>, ResponseError> {
-        DocumentReader::document(AttributeDetails::from_json).decode_list(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Vec<AttributeDetails>, ResponseError> {
+        DocumentReader::document(AttributeDetails::from_json).decode_list(context, response)
     }
 }
 

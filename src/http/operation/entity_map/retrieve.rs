@@ -59,8 +59,8 @@ impl Sealed for RetrieveEntityMap<'_> {}
 impl Operation for RetrieveEntityMap<'_> {
     type Outcome = EntityMap;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<EntityMap, ResponseError> {
-        DocumentReader::document(EntityMap::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<EntityMap, ResponseError> {
+        DocumentReader::document(EntityMap::from_json).decode_one(context, response)
     }
 }
 

@@ -148,6 +148,12 @@ pub enum MemberError {
         #[source]
         source: ContextError,
     },
+    /// The values of a member, read under the `@context` of a document, do not fit the container of the Core term
+    /// the member stands for: values that form no list for a term whose values form one, values other than strings
+    /// for a term whose values form a language map, or a language map that holds a value other than a string (W3C
+    /// JSON-LD 1.1 section 4.3).
+    #[error("the values of the member do not fit the container of its term")]
+    ContainerMismatch,
 }
 
 /// The JSON type a member's value must have.

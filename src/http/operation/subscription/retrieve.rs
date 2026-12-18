@@ -75,8 +75,8 @@ impl<K: SubscriptionKind> Sealed for RetrieveSubscription<'_, K> {}
 impl<K: SubscriptionResource> Operation for RetrieveSubscription<'_, K> {
     type Outcome = Subscription<Output, K>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Subscription<Output, K>, ResponseError> {
-        reader().decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Subscription<Output, K>, ResponseError> {
+        reader().decode_one(context, response)
     }
 }
 

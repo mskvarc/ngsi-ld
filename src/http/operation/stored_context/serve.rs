@@ -163,8 +163,8 @@ impl Sealed for ServeContext<'_> {}
 impl Operation for ServeContext<'_> {
     type Outcome = Context;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Context, ResponseError> {
-        DocumentReader::document(read_context).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Context, ResponseError> {
+        DocumentReader::json(read_context).decode_one(context, response)
     }
 }
 
@@ -179,8 +179,8 @@ impl Sealed for ServeContextDetails<'_> {}
 impl Operation for ServeContextDetails<'_> {
     type Outcome = ContextMetadata;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<ContextMetadata, ResponseError> {
-        DocumentReader::document(ContextMetadata::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<ContextMetadata, ResponseError> {
+        DocumentReader::json(ContextMetadata::from_json).decode_one(context, response)
     }
 }
 
@@ -195,8 +195,8 @@ impl Sealed for ServeContextWithCore<'_> {}
 impl Operation for ServeContextWithCore<'_> {
     type Outcome = Context;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Context, ResponseError> {
-        DocumentReader::document(read_context).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Context, ResponseError> {
+        DocumentReader::json(read_context).decode_one(context, response)
     }
 }
 

@@ -188,7 +188,7 @@ macro_rules! retrieve_operation {
             type Outcome = Retrieved<$body>;
 
             fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Retrieved<$body>, ResponseError> {
-                decode(context, response, |success| $read::<$completeness, _>(success, self.format))
+                decode(context, response, |success| $read::<$completeness, _>(context, success, self.format))
             }
         }
 

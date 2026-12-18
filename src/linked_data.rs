@@ -55,6 +55,13 @@
 //! [`ActiveContext::recontextualize`] rewrites a document, query-language members (`q`, `scopeQ`, `csf`, `pick`,
 //! `omit`, ...) included, from one context to another (clause 5.5.7).
 //!
+//! [`ActiveContext::core_spelling`] rewrites a document a broker compacted against a user context in the spelling of the
+//! core context, which every reader of the crate reads: keyword aliases, other terms for the IRIs of core terms, a
+//! default language or base direction, and type and container mappings read as JSON-LD reads them (clause 5.5.7). A
+//! client reads the answers of a broker that way with `Client::with_active_context`, a response decoded by hand with
+//! `ResponseContext::with_active_context`, and a notification receiver its notifications with
+//! `Listener::active_context`.
+//!
 //! [`Recontextualize`], [`NameMappingError`].
 //!
 //! # Errors
@@ -74,6 +81,7 @@ pub use crate::linked_data::{
 mod active_context;
 mod context_processor;
 mod core_context;
+mod core_spelling;
 #[cfg(test)]
 mod fixtures;
 mod json_ld_error;

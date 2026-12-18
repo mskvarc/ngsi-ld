@@ -409,3 +409,62 @@ async fn a_notification_held_back_and_woken_as_serving_is_aborted_is_not_queued(
     assert_end_with_those_queued(notifications, held_back).await;
     assert!(serving.await.unwrap_err().is_cancelled());
 }
+
+/// Notifications compacted against the `@context` a subscription names for them, read under its active context.
+#[cfg(feature = "linked-data")]
+mod user_contexts {
+    use crate::{LOOPBACK, PATIENCE, assert_bad_request_data, notification, send, serve_on};
+    use http::StatusCode;
+    use ngsi_ld::{
+        linked_data::{ActiveContext, ContextProcessor},
+        model::{Attribute, Context, ContextEntry, DocumentError, InlineContext, Lossless, MemberError, TaggedString, Value},
+        receiver::{Listener, ReceiveError},
+        subscription::ReadErrorKind,
+    };
+    use pretty_assertions::assert_eq;
+    use tokio::time::timeout;
+
+    /// The active context of the inline `@context` `json`.
+    async fn active(json: &str) -> ActiveContext {
+        let context = Context::Single(ContextEntry::Inline(json.parse::<InlineContext>().unwrap()));
+        ContextProcessor::try_new().unwrap().process_offline(&context).await.unwrap()
+    }
+
+    /// A notification of a vehicle whose one attribute, `a`, is `attribute`, its types named by the alias `t`.
+    fn aliased(attribute: &str) -> String {
+        format!(
+            r#"{{"id":"urn:ngsi-ld:Notification:1","t":"Notification","subscriptionId":"urn:ngsi-ld:Subscription:1","notifiedAt":"2024-05-01T10:00:00Z","data":[{{"id":"urn:ngsi-ld:Vehicle:A4567","t":"Vehicle","a":{attribute}}}]}}"#
+        )
+    }
+
+    #[tokio::test]
+    async fn a_listener_with_an_active_context_reads_each_notification_under_it() {
+        let listener = Listener::bind(LOOPBACK)
+            .unwrap()
+            .active_context(active(r#"{"t": "@type", "@language": "de"}"#).await);
+        let (url, _serving, mut notifications) = serve_on(listener, |listener| listener.entities(Lossless::Normalized));
+        let body = aliased(r#"{"t":"Property","value":"Mercedes"}"#);
+        assert_eq!(send(notification(&url, &[], &body)).await.status(), StatusCode::NO_CONTENT);
+        let delivered = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap().unwrap();
+        let Attribute::Property(brand) = delivered.notification().data()[0].attribute(&"a".parse().unwrap()).unwrap().first() else {
+            panic!("expected a Property")
+        };
+        assert_eq!(brand.value(), &Value::from(TaggedString::new("Mercedes", "de".parse().unwrap())));
+    }
+
+    #[tokio::test]
+    async fn values_the_core_term_cannot_hold_are_answered_with_bad_request_data_and_yielded_as_the_notification_error() {
+        let listener = Listener::bind(LOOPBACK)
+            .unwrap()
+            .active_context(active(r#"{"t": "@type", "vals": "https://uri.etsi.org/ngsi-ld/hasValueList"}"#).await);
+        let (url, _serving, mut notifications) = serve_on(listener, |listener| listener.entities(Lossless::Normalized));
+        let body = aliased(r#"{"t":"ListProperty","vals":[1,2]}"#);
+        assert_bad_request_data(&send(notification(&url, &[], &body)).await);
+        let yielded = timeout(PATIENCE, notifications.next()).await.unwrap().unwrap();
+        let Err(ReceiveError::Notification(DocumentError { path, kind })) = yielded else {
+            panic!("expected the error of the notification, found {yielded:?}")
+        };
+        assert!(matches!(kind, ReadErrorKind::Member(MemberError::ContainerMismatch)), "{kind:?}");
+        assert_eq!(path.to_string(), "data.0.a.vals");
+    }
+}

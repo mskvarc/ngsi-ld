@@ -1,12 +1,19 @@
 //! What decoding a response needs to know about the request it answers.
 
+#[cfg(feature = "linked-data")]
+use crate::linked_data::ActiveContext;
 use crate::{
-    http::headers::{NgsiLdEntityMap, NgsiLdSnapshot, NgsiLdTenant},
+    http::{
+        headers::{NgsiLdEntityMap, NgsiLdSnapshot, NgsiLdTenant},
+        respelling::ReadingContext,
+    },
     model::Tenant,
     snapshot::SnapshotId,
 };
 use headers::HeaderMapExt;
 use http::Request;
+#[cfg(feature = "linked-data")]
+use std::sync::Arc;
 use url::Url;
 
 /// The request a response answers, as far as decoding the response depends on it.
@@ -21,6 +28,10 @@ use url::Url;
 /// It is read from the request that was sent, so it states what reached the broker rather than what the caller
 /// meant to send.
 ///
+/// The documents of the response are read in the spelling of the Core `@context`. With the `linked-data` feature,
+/// [`with_active_context`](ResponseContext::with_active_context) reads them under the active context of the
+/// `@context` the request named instead, which the broker compacted them against (clause 5.5.7).
+///
 /// ```
 /// use bytes::Bytes;
 /// use http::Request;
@@ -32,7 +43,7 @@ use url::Url;
 /// # let _ = context;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct ResponseContext {
     /// The request URL; `None` when the request URI is not an absolute URL, so that only absolute link targets
     /// resolve.
@@ -43,6 +54,8 @@ pub struct ResponseContext {
     snapshot: Option<SnapshotId>,
     /// The entity map of the `NGSILD-EntityMap` header, if the request named one.
     entity_map: Option<NgsiLdEntityMap>,
+    /// How the documents of the response are read.
+    reading: ReadingContext,
 }
 
 impl ResponseContext {
@@ -55,7 +68,30 @@ impl ResponseContext {
             tenant: request.headers().typed_get::<NgsiLdTenant>().map(NgsiLdTenant::into_tenant),
             snapshot: request.headers().typed_get::<NgsiLdSnapshot>().map(NgsiLdSnapshot::into_snapshot),
             entity_map: request.headers().typed_get::<NgsiLdEntityMap>(),
+            reading: ReadingContext::default(),
         }
+    }
+
+    /// The same context, reading the documents of the response under `active`: the active context of the `@context`
+    /// the request named, which the broker compacted the response against (clause 5.5.7). Every member and value is
+    /// read through it, keyword aliases, other terms for the IRIs of Core terms, a default language or base direction
+    /// and type and container mappings included (see
+    /// [`ActiveContext::core_spelling`](crate::linked_data::ActiveContext::core_spelling)).
+    #[cfg(feature = "linked-data")]
+    #[must_use]
+    pub fn with_active_context(self, active: ActiveContext) -> ResponseContext {
+        self.with_reading(ReadingContext::new(Arc::new(active)))
+    }
+
+    /// The same context, reading the documents of the response as `reading` says.
+    pub(crate) fn with_reading(mut self, reading: ReadingContext) -> ResponseContext {
+        self.reading = reading;
+        self
+    }
+
+    /// How the documents of the response are read.
+    pub(crate) const fn reading(&self) -> &ReadingContext {
+        &self.reading
     }
 
     /// Resolves a link target against the request URL (RFC 8288 section 3.2, RFC 3986 section 5).

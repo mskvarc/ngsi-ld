@@ -310,7 +310,7 @@ fn decode_retrieved<C: Completeness, F: TemporalFormat<C>>(
         context,
         response,
         &[StatusCode::OK, StatusCode::NON_AUTHORITATIVE_INFORMATION, StatusCode::PARTIAL_CONTENT],
-        |response| format.read(response.json()?).map_err(|source| response.body_error(source)),
+        |response| format.read(response.document(context)?).map_err(|source| response.body_error(source)),
     )
 }
 
@@ -326,11 +326,11 @@ fn decode_page<C: Completeness, F: TemporalFormat<C>>(context: &ResponseContext,
             StatusCode::NON_AUTHORITATIVE_INFORMATION,
             StatusCode::PARTIAL_CONTENT,
         ],
-        |response| Ok((read_list(response, format)?, None)),
+        |response| Ok((read_list(context, response, format)?, None)),
     )
 }
 
 /// Reads a body that is a list of temporal entities; an error names the index of the entity at fault.
-fn read_list<C: Completeness, F: TemporalFormat<C>>(response: &Success, format: F) -> Result<Vec<F::Item>, ResponseError> {
-    read_array(response.json()?, |item| format.read(item), BodyError::Document).map_err(|source| response.body_error(source))
+fn read_list<C: Completeness, F: TemporalFormat<C>>(context: &ResponseContext, response: &Success, format: F) -> Result<Vec<F::Item>, ResponseError> {
+    read_array(response.document(context)?, |item| format.read(item), BodyError::Document).map_err(|source| response.body_error(source))
 }

@@ -5,6 +5,7 @@
 use crate::{http::headers::ContentType, model::NgsiLdMediaType};
 use crate::{
     http::{
+        ResponseContext,
         ResponseHead,
         headers::{Location, OptionalHeader},
     },
@@ -209,6 +210,15 @@ impl Success {
     /// Reads the body as JSON.
     pub(crate) fn json(&self) -> Result<Json, ResponseError> {
         body_json(self.0.body()).map_err(|source| self.body_error(source))
+    }
+
+    /// Reads the body as a compacted JSON-LD document, in the spelling `context` reads the documents of the response
+    /// in.
+    pub(crate) fn document(&self, context: &ResponseContext) -> Result<Json, ResponseError> {
+        context
+            .reading()
+            .document(self.json()?)
+            .map_err(|source| self.body_error(BodyError::Document(source)))
     }
 
     /// Reads the body as a typed value.

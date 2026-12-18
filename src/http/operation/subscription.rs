@@ -6,7 +6,10 @@
 //! the two resources list the same requests and the same responses.
 
 use crate::{
-    http::{BodyError, operation::stored_document::DocumentReader},
+    http::{
+        BodyError,
+        operation::stored_document::{BodySyntax, DocumentReader},
+    },
     model::Output,
     subscription::{Problem, ReadErrorKind, Subscription, SubscriptionKind},
 };
@@ -46,5 +49,6 @@ fn reader<K: SubscriptionKind>() -> DocumentReader<Subscription<Output, K>, Read
     DocumentReader {
         read: Subscription::from_json,
         error: BodyError::Subscription,
+        syntax: BodySyntax::JsonLd,
     }
 }

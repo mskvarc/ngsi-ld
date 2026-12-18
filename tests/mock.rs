@@ -275,6 +275,11 @@ mod received;
 #[path = "mock/transport.rs"]
 mod transport;
 
+/// A client reading the answers of a script under the active context of its `@context`.
+#[cfg(feature = "linked-data")]
+#[path = "mock/user_contexts.rs"]
+mod user_contexts;
+
 /// The scripts a builder refuses.
 #[path = "mock/building.rs"]
 mod building;

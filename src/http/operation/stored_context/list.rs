@@ -136,8 +136,8 @@ impl Sealed for ListContexts {}
 impl Operation for ListContexts {
     type Outcome = Vec<Url>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Vec<Url>, ResponseError> {
-        DocumentReader::document(read_url).decode_list(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Vec<Url>, ResponseError> {
+        DocumentReader::json(read_url).decode_list(context, response)
     }
 }
 
@@ -152,8 +152,8 @@ impl Sealed for ListContextDetails {}
 impl Operation for ListContextDetails {
     type Outcome = Vec<ContextMetadata>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Vec<ContextMetadata>, ResponseError> {
-        DocumentReader::document(ContextMetadata::from_json).decode_list(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Vec<ContextMetadata>, ResponseError> {
+        DocumentReader::json(ContextMetadata::from_json).decode_list(context, response)
     }
 }
 

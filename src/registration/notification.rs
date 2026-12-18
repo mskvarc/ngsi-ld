@@ -13,7 +13,7 @@ use crate::{
         DocumentError,
         Output,
         RawJson,
-        reader::{array, core_token, once, required, within},
+        reader::{array, core_token, once, parse_json, required, within},
     },
     registration::{CSourceRegistration, Problem, writer::registration_object},
     subscription::{DocumentType, Notification, NotificationId, ReadErrorKind, SubscriptionId},
@@ -192,8 +192,13 @@ impl CSourceNotification {
     ///
     /// Returns [`DocumentError`] naming the member at fault, a registration's error under `data` and its index.
     pub fn parse(text: &str) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
+        Self::from_json(parse_json(text)?)
+    }
+
+    /// Reads the context source notification `json` holds, as [`parse`](Self::parse) reads its text.
+    pub(crate) fn from_json(json: Json) -> Result<Self, DocumentError<ReadErrorKind<Problem>>> {
         let mut trigger_reason = None;
-        let notification = Notification::read_document(text, DocumentType::ContextSourceNotification, registrations, |member, json| {
+        let notification = Notification::read_document(json, DocumentType::ContextSourceNotification, registrations, |member, json| {
             if member != "triggerReason" {
                 return Ok(Some(json));
             }

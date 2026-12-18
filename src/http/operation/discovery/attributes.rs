@@ -60,8 +60,8 @@ impl Sealed for RetrieveAttributes {}
 impl Operation for RetrieveAttributes {
     type Outcome = AttributeList;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<AttributeList, ResponseError> {
-        DocumentReader::document(AttributeList::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<AttributeList, ResponseError> {
+        DocumentReader::document(AttributeList::from_json).decode_one(context, response)
     }
 }
 

@@ -54,8 +54,8 @@ impl Sealed for RetrieveSourceIdentity {}
 impl Operation for RetrieveSourceIdentity {
     type Outcome = ContextSourceIdentity;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<ContextSourceIdentity, ResponseError> {
-        DocumentReader::document(ContextSourceIdentity::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<ContextSourceIdentity, ResponseError> {
+        DocumentReader::document(ContextSourceIdentity::from_json).decode_one(context, response)
     }
 }
 

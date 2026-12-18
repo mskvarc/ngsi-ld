@@ -59,8 +59,8 @@ impl Sealed for RetrieveEntityTypeDetails {}
 impl Operation for RetrieveEntityTypeDetails {
     type Outcome = Vec<EntityTypeDetails>;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<Vec<EntityTypeDetails>, ResponseError> {
-        DocumentReader::document(EntityTypeDetails::from_json).decode_list(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<Vec<EntityTypeDetails>, ResponseError> {
+        DocumentReader::document(EntityTypeDetails::from_json).decode_list(context, response)
     }
 }
 

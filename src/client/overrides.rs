@@ -1,5 +1,7 @@
 //! Clients derived from another, which state something else on every request.
 
+#[cfg(feature = "linked-data")]
+use crate::linked_data::ActiveContext;
 use crate::{
     client::{Answering, Client, Transport, WithHead, WithResponse},
     http::{
@@ -7,12 +9,15 @@ use crate::{
         Endpoint,
         EndpointError,
         headers::{Accept, Link, Prefer},
+        respelling::ReadingContext,
     },
     model::{Context, Tenant},
 };
 use headers::Header;
 use http::{HeaderName, HeaderValue};
 use iri_rs::IriBuf;
+#[cfg(feature = "linked-data")]
+use std::sync::Arc;
 
 impl<T: Transport + Clone, M: Answering> Client<T, M> {
     /// A client stating `context` on every request (clause 6.3.5): any `@context`, a single reference sent in the
@@ -58,14 +63,79 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     /// [`EndpointError::ProfileWithoutContextLink`] when this client states a context profile and the context is not a
     /// single reference, and
     /// [`EndpointError::Context`] when the context reference cannot be carried in a `Link` header.
+    ///
+    /// The client reads the documents of its responses in the spelling of the Core `@context`, as written; a client
+    /// from `with_active_context` that reads them under an active context reads them so again.
     pub fn with_context(&self, context: impl Into<Context>) -> Result<Client<T, M>, EndpointError> {
-        self.try_derive(|endpoint| endpoint.with_context(context.into()))
+        // The derived client owns its endpoint, and this client keeps its own.
+        let endpoint = self.endpoint.clone().with_context(context.into())?;
+        Ok(self.derive_reading(endpoint, ReadingContext::default()))
     }
 
     /// A client stating no `@context` of its own, so every term expands under the core context (clause 4.3.4).
     #[must_use]
     pub fn without_context(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_context)
+        // The derived client owns its endpoint, and this client keeps its own.
+        self.derive_reading(self.endpoint.clone().without_context(), ReadingContext::default())
+    }
+
+    /// A client stating the `@context` `active` was processed from on every request (clause 6.3.5), or none for the
+    /// core context alone, and reading the documents of every response under `active`, which the broker compacts them
+    /// against (clause 5.5.7).
+    ///
+    /// Every member and value of a response is read through `active`: keyword aliases, other terms for the IRIs of
+    /// Core terms, a default language or base direction, and type and container mappings (see
+    /// [`ActiveContext::core_spelling`]). A [`ContextLoader`](crate::client::ContextLoader) over this client loads the
+    /// remote contexts the `@context` references.
+    ///
+    /// ```
+    /// # use bytes::Bytes;
+    /// # use http::{Request, Response};
+    /// # use std::convert::Infallible;
+    /// # #[derive(Clone)]
+    /// # struct Offline;
+    /// # impl ngsi_ld::client::Transport for Offline {
+    /// #     type Error = Infallible;
+    /// #     async fn send(&self, _: Request<Bytes>) -> Result<Response<Bytes>, Infallible> {
+    /// #         Ok(Response::new(Bytes::new()))
+    /// #     }
+    /// # }
+    /// use ngsi_ld::{
+    ///     client::Client,
+    ///     linked_data::ContextProcessor,
+    ///     model::{Context, ContextEntry, InlineContext},
+    /// };
+    /// use url::Url;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() -> anyhow::Result<()> {
+    /// let client = Client::builder()
+    ///     .base_url(Url::parse("http://localhost:9090/ngsi-ld/v1/")?)
+    ///     .transport(Offline)
+    ///     .build()?;
+    /// let fleet = Context::Single(ContextEntry::Inline(
+    ///     r#"{"@language": "fr", "speed": "https://example.org/speed"}"#.parse::<InlineContext>()?,
+    /// ));
+    /// let active = ContextProcessor::try_new()?.process_offline(&fleet).await?;
+    /// let client = client.with_active_context(active)?;
+    /// assert_eq!(client.endpoint().context(), Some(&fleet));
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`with_context`](Self::with_context) for the `@context` `active` was processed from.
+    #[cfg(feature = "linked-data")]
+    pub fn with_active_context(&self, active: ActiveContext) -> Result<Client<T, M>, EndpointError> {
+        // The derived client owns its endpoint, and this client keeps its own.
+        let endpoint = self.endpoint.clone();
+        let endpoint = match active.source() {
+            // Clone: the client states the context, and the active context keeps the one it was processed from.
+            Some(context) => endpoint.with_context(context.clone())?,
+            None => endpoint.without_context(),
+        };
+        Ok(self.derive_reading(endpoint, ReadingContext::new(Arc::new(active))))
     }
 
     /// A client delivering the `@context` of request bodies as `delivery` says (clause 6.3.5).
@@ -173,6 +243,8 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
             // The derived client owns its transport; a transport clone shares what the transport pools.
             transport: self.transport.clone(),
             answering: WithHead,
+            // The derived client reads as this one does.
+            reading: self.reading.clone(),
         }
     }
 
@@ -186,6 +258,8 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
             // The derived client owns its transport; a transport clone shares what the transport pools.
             transport: self.transport.clone(),
             answering: WithResponse,
+            // The derived client reads as this one does.
+            reading: self.reading.clone(),
         }
     }
 
@@ -202,13 +276,21 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
         Ok(self.derive_for(change(self.endpoint.clone())?))
     }
 
-    /// A client on a clone of this client's transport, with `endpoint`.
+    /// A client on a clone of this client's transport, with `endpoint`, reading as this one does.
     fn derive_for(&self, endpoint: Endpoint) -> Client<T, M> {
+        // The derived client reads as this one does.
+        self.derive_reading(endpoint, self.reading.clone())
+    }
+
+    /// A client on a clone of this client's transport, with `endpoint`, reading the documents of its responses as
+    /// `reading` says.
+    fn derive_reading(&self, endpoint: Endpoint, reading: ReadingContext) -> Client<T, M> {
         Client {
             endpoint,
             // The derived client owns its transport; a transport clone shares what the transport pools.
             transport: self.transport.clone(),
             answering: self.answering,
+            reading,
         }
     }
 }
@@ -223,6 +305,8 @@ impl<T: Transport, M: Answering> Client<T, M> {
             endpoint: self.endpoint.clone(),
             transport: &self.transport,
             answering: self.answering,
+            // The borrowed client reads as this one does.
+            reading: self.reading.clone(),
         }
     }
 }

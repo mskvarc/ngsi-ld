@@ -70,8 +70,8 @@ impl Sealed for RetrieveAttributeInfo<'_> {}
 impl Operation for RetrieveAttributeInfo<'_> {
     type Outcome = AttributeInfo;
 
-    fn decode(&self, _: &ResponseContext, response: Response<Bytes>) -> Result<AttributeInfo, ResponseError> {
-        DocumentReader::document(AttributeInfo::from_json).decode_one(response)
+    fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<AttributeInfo, ResponseError> {
+        DocumentReader::document(AttributeInfo::from_json).decode_one(context, response)
     }
 }
 

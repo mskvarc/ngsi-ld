@@ -399,6 +399,12 @@ mod value_objects;
 #[path = "binding/json_literals.rs"]
 mod json_literals;
 
+/// Documents compacted against a user `@context` whose keyword aliases, terms for Core IRIs, default language and type
+/// and container mappings spell them otherwise than the Core `@context`, read under its active context.
+#[cfg(all(test, feature = "linked-data"))]
+#[path = "binding/user_contexts.rs"]
+mod user_contexts;
+
 /// Retrieves the entity `id` in `format`, as complete entities, with no other parameter.
 fn retrieve_entity<F>(id: &EntityId, format: F) -> RetrieveEntity<'_, F> {
     RetrieveEntity::builder().id(id).format(format).build()

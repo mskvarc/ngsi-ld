@@ -1,13 +1,16 @@
 //! Active contexts: a document's `@context`, processed, with the NGSI-LD core context applied last (NGSI-LD
 //! clauses 4.4 and 5.5.7).
 
+#[cfg(feature = "http")]
+use crate::http::respelling::Respelling;
 use crate::{
     linked_data::{
         JsonLdError,
         RemoteContextLoader,
         core_context::{BundledContexts, CoreContextLoader},
+        core_spelling::CoreSpelling,
     },
-    model::Context,
+    model::{Context, DocumentError, DocumentErrorKind, MemberError, reader::parse_json},
 };
 use iri_rs::IriBuf;
 use jsonld::{
@@ -21,6 +24,8 @@ use jsonld::{
     syntax::{Context as SyntaxContext, ContextEntry, TryFromJson, context::definition::Key},
     warning::WarningBuf,
 };
+use jstrict::{Print, Value as Json};
+use std::sync::Arc;
 
 /// A term of a JSON-LD context.
 ///
@@ -73,7 +78,7 @@ pub enum ProcessingError<E> {
     reason = "the processor's errors are #[non_exhaustive]: a variant a later release adds is reported by its code, \
               as the known ones are"
 )]
-fn processing_error<E>(error: ContextProcessingError<E>) -> ProcessingError<E> {
+pub(in crate::linked_data) fn processing_error<E>(error: ContextProcessingError<E>) -> ProcessingError<E> {
     let code = error.code();
     match error {
         // The term whose definition failed is not part of the crate's error; the failure is.
@@ -155,6 +160,10 @@ pub struct ActiveContext {
     /// The processed context, whose term definitions the source already shows.
     #[debug(skip)]
     processed: jsonld::Context<IriBuf, BlankIdBuf>,
+    /// How a document compacted against the context is written in the spelling of the core context, shared by every
+    /// clone.
+    #[debug(skip)]
+    spelling: Arc<CoreSpelling>,
 }
 
 impl ActiveContext {
@@ -205,11 +214,96 @@ impl ActiveContext {
             .await
             .map_err(processing_error)?
             .into_processed();
+        let core_alone = match user {
+            Some(_) => core
+                .process_full(
+                    vocabulary::no_vocabulary_mut(),
+                    &jsonld::Context::new(None),
+                    &loader,
+                    None,
+                    Options::default().with_override(),
+                    &mut warnings,
+                )
+                .await
+                .map_err(processing_error)?
+                .into_processed(),
+            // Clone: without a user context, the core context alone is the context, kept twice.
+            None => processed.clone(),
+        };
+        let spelling = Arc::new(CoreSpelling::build(&processed, &core_alone, &loader).await?);
         Ok(Self {
             // Clone: the active context keeps the user context it shows, while the caller keeps theirs.
             source: user.cloned(),
             processed,
+            spelling,
         })
+    }
+
+    /// The document `text`, compacted against this context, in the spelling of the core context, which every reader of
+    /// the crate reads.
+    ///
+    /// A broker compacts what it answers against the `@context` of the request (clause 5.5.7), and a user `@context`
+    /// can spell the members and values of a document otherwise than the core context: an alias of a keyword such as
+    /// `@value`, another term for the IRI of a core term, a default language or base direction that tags every string,
+    /// or a term whose type or container mapping writes its values its own way (W3C JSON-LD 1.1 API section 6). Each
+    /// member is read as JSON-LD expansion reads it under this context, and written as compaction under the core context
+    /// writes it: named by the core term of its IRI, `@type` values and `@id` values the same way, and each value bare or
+    /// as a value object, in the container of the core term. The structure of the document is kept: the order of its
+    /// members, arrays nested in arrays and `null`, which the readers judge. Every `@context` member is kept as written,
+    /// and this context alone decides how the document is read.
+    ///
+    /// A client reads the answers of a broker under the active context of the `@context` it sends with
+    /// `Client::with_active_context`, and a notification receiver under the one of its subscriptions with
+    /// `Listener::active_context`.
+    ///
+    /// ```
+    /// use ngsi_ld::{
+    ///     linked_data::ContextProcessor,
+    ///     model::{Context, ContextEntry, Entity, InlineContext, Lossless, Output},
+    /// };
+    ///
+    /// # #[tokio::main(flavor = "current_thread")]
+    /// # async fn main() -> anyhow::Result<()> {
+    /// let context = Context::Single(ContextEntry::Inline(
+    ///     r#"{"@language": "fr", "v": "@value"}"#.parse::<InlineContext>()?,
+    /// ));
+    /// let active = ContextProcessor::try_new()?.process_offline(&context).await?;
+    /// let text = r#"{"id": "urn:ngsi-ld:Vehicle:A4567", "type": "Vehicle", "brand": {"type": "Property", "value": "Mercedes", "unitCode": {"v": "CEL"}}}"#;
+    /// let spelled = active.core_spelling(text)?;
+    /// assert_eq!(
+    ///     spelled,
+    ///     concat!(
+    ///         r#"{"id":"urn:ngsi-ld:Vehicle:A4567","type":"Vehicle","brand":{"type":"Property","#,
+    ///         r#""value":{"@value":"Mercedes","@language":"fr"},"unitCode":"CEL"}}"#
+    ///     )
+    /// );
+    /// let vehicle = Entity::<Output>::parse(&spelled, Lossless::Normalized)?;
+    /// # let _ = vehicle;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError`] with [`MemberError::NotJson`] when `text` is not JSON,
+    /// [`MemberError::ContainerMismatch`] for values the core term a member stands for cannot hold, and
+    /// [`MemberError::NotAnObject`] for a nesting member that holds something other than an object.
+    pub fn core_spelling(&self, text: &str) -> Result<String, DocumentError> {
+        let json = parse_json(text)?;
+        let spelled = self.spell(json).map_err(|error| error.map_kind(DocumentErrorKind::from))?;
+        Ok(spelled.compact_print().to_string())
+    }
+
+    /// `json`, a document compacted against this context, in the spelling of the core context.
+    pub(crate) fn spell(&self, json: Json) -> Result<Json, DocumentError<MemberError>> {
+        self.spelling.spell(json)
+    }
+}
+
+#[cfg(feature = "http")]
+impl Respelling for ActiveContext {
+    fn respell(&self, json: Json) -> Result<Json, DocumentError<MemberError>> {
+        self.spell(json)
     }
 }
 

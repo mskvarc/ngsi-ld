@@ -29,6 +29,7 @@ use crate::{
         headers::{Accept, Prefer},
         operation::Operation,
         request::scope::RequestScope,
+        respelling::ReadingContext,
         response::classify,
     },
     model::{Context, Tenant},
@@ -84,6 +85,8 @@ pub struct Client<T, M = OutcomeOnly> {
     pub(super) transport: T,
     /// What a call answers: the outcome alone, or with the head of the response.
     pub(super) answering: M,
+    /// How the documents of the responses are read.
+    pub(super) reading: ReadingContext,
 }
 
 #[bon]
@@ -118,6 +121,7 @@ impl<T: Transport> Client<T> {
             endpoint,
             transport,
             answering: OutcomeOnly,
+            reading: ReadingContext::default(),
         })
     }
 }
@@ -169,7 +173,8 @@ impl<T: Transport, M: Answering> Client<T, M> {
     ) -> Result<M::Answer<O::Outcome>, ClientError<T::Error>> {
         let scope = RequestScope::on_tenant(tenant.or(self.endpoint.tenant())).on_snapshot(snapshot);
         let request = operation.scoped_request(&self.endpoint, scope).map_err(ClientError::Request)?;
-        let context = ResponseContext::new(&request);
+        // Clone: every response context holds the reading context, which shares the active context it reads under.
+        let context = ResponseContext::new(&request).with_reading(self.reading.clone());
         let response = self.transport.send(request).await.map_err(ClientError::Transport)?;
         let capture = M::capture(Seal::new(), &response);
         let outcome = operation.decode(&context, response).map_err(ClientError::Response)?;

@@ -3,7 +3,10 @@
 //! are read.
 
 use crate::{
-    http::{BodyError, operation::stored_document::DocumentReader},
+    http::{
+        BodyError,
+        operation::stored_document::{BodySyntax, DocumentReader},
+    },
     model::Output,
     snapshot::{Problem, Snapshot},
     subscription::ReadErrorKind,
@@ -20,4 +23,5 @@ pub(super) mod update;
 const READER: DocumentReader<Snapshot<Output>, ReadErrorKind<Problem>> = DocumentReader {
     read: Snapshot::from_json,
     error: BodyError::Snapshot,
+    syntax: BodySyntax::JsonLd,
 };
