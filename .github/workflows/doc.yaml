@@ -2,7 +2,7 @@ name: doc
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -22,10 +22,66 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install pinned toolchain
         run: rustup toolchain install --profile minimal
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo doc --workspace --no-deps --all-features --locked
+
+  # Links to items behind a feature must resolve without it, so the docs are built with each feature alone too, as
+  # clippy checks the code.
+  doc-features:
+    name: cargo doc (${{ matrix.name }})
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no features
+            features: ""
+          - name: chrono
+            features: chrono
+          - name: geo-types
+            features: geo-types
+          - name: geojson
+            features: geojson
+          - name: http
+            features: http
+          - name: linked-data
+            features: linked-data
+          - name: mqtt
+            features: mqtt
+          - name: notification-receiver
+            features: notification-receiver
+          - name: reqwest
+            features: reqwest
+          - name: reqwest-http2
+            features: reqwest-http2
+          - name: reqwest-rustls
+            features: reqwest-rustls
+          - name: reqwest-native-tls
+            features: reqwest-native-tls
+          - name: reqwest-system-proxy
+            features: reqwest-system-proxy
+          - name: rumqttc
+            features: rumqttc
+          - name: rumqttc-rustls
+            features: rumqttc-rustls
+          - name: rumqttc-native-tls
+            features: rumqttc-native-tls
+          - name: scripted
+            features: scripted
+          - name: scripted-server
+            features: scripted-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install pinned toolchain
+        run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo doc --no-deps --no-default-features --features "${{ matrix.features }}" --locked

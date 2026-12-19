@@ -38,8 +38,11 @@ impl<N> Delivered<N> {
 
     /// The MQTT notification message the payload holds: the metadata standing for the header fields of the HTTP
     /// binding, among them the `Content-Type`, the `Link` and the `receiverInfo` entries, and the text of the
-    /// notification. [`receiver::Delivered::delivery`](crate::receiver::Delivered::delivery) is its HTTP
-    /// counterpart.
+    /// notification.
+    #[cfg_attr(
+        feature = "notification-receiver",
+        doc = "[`receiver::Delivered::delivery`](crate::receiver::Delivered::delivery) is its HTTP counterpart."
+    )]
     #[must_use]
     pub const fn delivery(&self) -> &MqttNotification {
         &self.delivery

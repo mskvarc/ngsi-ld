@@ -26,7 +26,7 @@ body = """
 {% if version %}\
 ## [{{ version | trim_start_matches(pat="v") }}]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...{{ version }}{% else %}releases/tag/{{ version }}{% endif %}){% if version is containing("-alpha.") %} 🌱{% elif version is containing("-beta.") %} 🌿{% elif version is containing("-rc.") %} 🏁{% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
-## [Unreleased]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...HEAD{% else %}commits/master{% endif %})
+## [Unreleased]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...HEAD{% else %}commits/main{% endif %})
 {% endif %}
 {% if version and version is containing("-") %}\
 > [!WARNING]

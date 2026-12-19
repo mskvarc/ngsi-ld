@@ -28,9 +28,13 @@ use url::Url;
 /// It is read from the request that was sent, so it states what reached the broker rather than what the caller
 /// meant to send.
 ///
-/// The documents of the response are read in the spelling of the Core `@context`. With the `linked-data` feature,
-/// [`with_active_context`](ResponseContext::with_active_context) reads them under the active context of the
-/// `@context` the request named instead, which the broker compacted them against (clause 5.5.7).
+/// The documents of the response are read in the spelling of the Core `@context`.
+#[cfg_attr(
+    feature = "linked-data",
+    doc = "With the `linked-data` feature, [`with_active_context`](ResponseContext::with_active_context) reads them \
+           under the active context of the `@context` the request named instead, which the broker compacted them \
+           against (clause 5.5.7)."
+)]
 ///
 /// ```
 /// use bytes::Bytes;
