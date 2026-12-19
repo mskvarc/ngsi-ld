@@ -90,18 +90,16 @@
 //! |---|---|---|
 //! | `http` | yes | The HTTP binding and the client, with no transport |
 //! | `reqwest` | yes | A transport over `reqwest`, with no TLS |
-//! | `reqwest-rustls` | yes | TLS through rustls |
+//! | `rustls` | yes | TLS through rustls, for the `reqwest` and `rumqttc` transports |
 //! | `reqwest-http2` | yes | HTTP/2 |
 //! | `reqwest-system-proxy` | yes | The system proxy settings |
-//! | `reqwest-native-tls` | no | TLS through the platform's native library |
+//! | `native-tls` | no | TLS through the platform's native library, for the `reqwest` and `rumqttc` transports |
 //! | `linked-data` | no | JSON-LD processing of the `@context` |
 //! | `scripted` | no | A scripted endpoint, which answers as a broker or as a static context source, and remote contexts that serve context documents |
 //! | `scripted-server` | no | The scripted endpoint and remote contexts on a socket, served over HTTP/1.1 and HTTP/2 with `hyper` and `tokio` |
-//! | `notification-receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
+//! | `receiver` | no | A receiver of notifications on a socket, served with `hyper` and `tokio` |
 //! | `mqtt` | no | A receiver of notifications over MQTT, through any MQTT client |
 //! | `rumqttc` | no | Transports over the MQTT 5.0 and MQTT 3.1.1 clients of `rumqttc` |
-//! | `rumqttc-rustls` | no | TLS for the `rumqttc` transports through rustls |
-//! | `rumqttc-native-tls` | no | TLS for the `rumqttc` transports through the platform's native library |
 //! | `chrono` | no | Conversions to and from `chrono` types |
 //! | `geo-types` | no | Conversions to and from `geo-types` geometries |
 //! | `geojson` | no | Conversions to and from `geojson` geometries |
@@ -118,12 +116,12 @@
 mod delegated_iterator;
 #[macro_use]
 mod flag_choice;
-#[cfg(any(feature = "scripted-server", feature = "notification-receiver"))]
+#[cfg(any(feature = "scripted-server", feature = "receiver"))]
 mod listener;
-#[cfg(any(feature = "mqtt", feature = "notification-receiver"))]
+#[cfg(any(feature = "mqtt", feature = "receiver"))]
 mod notification_queue;
 mod seal;
-#[cfg(any(feature = "scripted", feature = "notification-receiver"))]
+#[cfg(any(feature = "scripted", feature = "receiver"))]
 mod shareable;
 #[macro_use]
 mod uri_identifier;
@@ -140,7 +138,7 @@ pub mod mqtt;
 #[macro_use]
 pub mod model;
 pub mod query;
-#[cfg(feature = "notification-receiver")]
+#[cfg(feature = "receiver")]
 pub mod receiver;
 pub mod registration;
 #[cfg(feature = "scripted")]

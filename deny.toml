@@ -28,7 +28,7 @@ unmaintained = "all"
 # chrono is unmaintained, not vulnerable. The temporal types are built on jiff; chrono stays supported through the
 # optional `chrono` feature, off by default, because so many crates use it. The optional `linked-data` feature also
 # reaches it through jsonld's xsd-rs.
-# The rest come with rumqttc 0.25.1, the newest release, under the optional `rumqttc-rustls` feature: the MQTT
+# The rest come with rumqttc 0.25.1, the newest release, under the optional `rumqttc` and `rustls` features: the MQTT
 # transports connect with the MqttOptions a caller builds, and the crate builds no TLS configuration of its own.
 # rumqttc calls rustls-pemfile only to read the PEM certificates and key of a TlsConfiguration::Simple a caller puts in
 # those options; unmaintained, not vulnerable. rumqttc requires rustls-webpki ^0.102 but names it only in the source of

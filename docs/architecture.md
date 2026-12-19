@@ -38,13 +38,13 @@ A `scripted::Script` lists the requests it expects and the answers it gives them
 
 ## Receiving Notifications
 
-`http::NotificationDelivery` reads a notification request that the caller's own HTTP server received. With `notification-receiver`, a `receiver::Listener` serves a socket itself and yields each notification it reads, with the tenant, the `@context` and the `receiverInfo` headers of the request that carried it.
+`http::NotificationDelivery` reads a notification request that the caller's own HTTP server received. With `receiver`, a `receiver::Listener` serves a socket itself and yields each notification it reads, with the tenant, the `@context` and the `receiverInfo` headers of the request that carried it.
 
 A subscription whose endpoint is an `mqtt` or `mqtts` URI gets its notifications through an MQTT server, each the body of an MQTT notification message, `subscription::MqttNotification`, whose metadata stands for the header fields and reads as `http::NotificationDelivery` does; it needs `http`, as its metadata has the syntax of HTTP header fields. With `mqtt`, a `mqtt::Receiver` subscribes to the topic through an `mqtt::Transport` and yields each notification it reads, with the message that carried it and its metadata. A transport is any MQTT client: it subscribes, waits for the acknowledgement and moves messages, and owns the connection and the version of MQTT, so the receiver reads the same whatever client sends them; `rumqttc` provides transports over its MQTT 5.0 and MQTT 3.1.1 clients. The `MQTT-QoS` and `MQTT-Version` settings of an endpoint are typed on `subscription::Endpoint` and need no feature.
 
 ## Layers
 
-`model` is the data model, and `query` adds the query languages. `subscription`, `registration` and `snapshot` hold those documents. The `http` feature adds the HTTP binding and the client, `linked-data` adds JSON-LD processing, `scripted` and `scripted-server` add the scripted endpoint and remote contexts and their server, `notification-receiver` adds the receiver of notifications, and `mqtt` and `rumqttc` add the receiver of notifications over MQTT and its transports. Lower layers never depend on higher ones, so the data model knows nothing about HTTP.
+`model` is the data model, and `query` adds the query languages. `subscription`, `registration` and `snapshot` hold those documents. The `http` feature adds the HTTP binding and the client, `linked-data` adds JSON-LD processing, `scripted` and `scripted-server` add the scripted endpoint and remote contexts and their server, `receiver` adds the receiver of notifications, and `mqtt` and `rumqttc` add the receiver of notifications over MQTT and its transports. Lower layers never depend on higher ones, so the data model knows nothing about HTTP.
 
 All headers are set in one request pipeline. Every public item has exactly one path, `<module>::Item` or `<module>::builders::Item`, and the crate root re-exports nothing.
 

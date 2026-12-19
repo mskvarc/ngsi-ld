@@ -55,7 +55,7 @@
 //!
 //! [`NotificationDelivery`], [`DeliveryError`].
 //!
-//! They read a notification request that a receiver's own HTTP server got. The `notification-receiver` feature gives a
+//! They read a notification request that a receiver's own HTTP server got. The `receiver` feature gives a
 //! ready-made listener, in the `receiver` namespace.
 //!
 //! # Unchecked documents

@@ -20,9 +20,9 @@ pub struct ReqwestBuildError(#[source] reqwest::Error);
 /// Sends requests with a `reqwest::Client`.
 ///
 /// [`try_default`](ReqwestTransport::try_default) builds a client with `reqwest`'s default settings;
-/// [`new`](ReqwestTransport::new) takes one the caller configured. The crate's `reqwest-rustls` or `reqwest-native-tls`
+/// [`new`](ReqwestTransport::new) takes one the caller configured. The crate's `rustls` or `native-tls`
 /// feature picks the TLS backend, and `reqwest-http2` and `reqwest-system-proxy` turn on `reqwest`'s `http2` and
-/// `system-proxy`; the default features are `reqwest-rustls`, `reqwest-http2` and `reqwest-system-proxy`. Without a
+/// `system-proxy`; the default features are `rustls`, `reqwest-http2` and `reqwest-system-proxy`. Without a
 /// TLS backend, the transport can only reach `http` URLs. The response keeps `reqwest`'s extensions, so what the
 /// caller enabled there stays readable from the response head: for instance the peer certificate, with
 /// `reqwest::ClientBuilder::tls_info(true)`, as `reqwest::tls::TlsInfo`.

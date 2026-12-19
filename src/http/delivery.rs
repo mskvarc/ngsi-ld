@@ -47,7 +47,7 @@ pub enum DeliveryError {
 /// A receiver that got a request from its own HTTP server reads it with [`NotificationDelivery::read`], then the body
 /// with the parse method of the notification it subscribed to: [`Notification`](crate::subscription::Notification) in
 /// the representation the subscription asked for, [`CSourceNotification`](crate::registration::CSourceNotification)
-/// or [`SnapshotNotification`](crate::snapshot::SnapshotNotification). With the `notification-receiver` feature, the
+/// or [`SnapshotNotification`](crate::snapshot::SnapshotNotification). With the `receiver` feature, the
 /// listener of the `receiver` namespace serves the socket and reads each request this way.
 ///
 /// ```

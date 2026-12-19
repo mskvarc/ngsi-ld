@@ -1,7 +1,7 @@
 //! Receives the notifications a broker sends: one change to a vehicle in the normalized, concise and simplified forms,
 //! a deleted attribute and the deleted vehicle, and the notifications of a context source registered and removed.
 //!
-//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --features notification-receiver --example notifications_live`.
+//! Run it with `NGSI_LD_BROKER_URL=http://localhost:9090/ngsi-ld/v1/ NGSI_LD_CALLBACK_HOST=host.docker.internal cargo run --features receiver --example notifications_live`.
 
 use anyhow::Context;
 use iri_rs::iri;

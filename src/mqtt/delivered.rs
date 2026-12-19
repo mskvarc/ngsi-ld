@@ -40,7 +40,7 @@ impl<N> Delivered<N> {
     /// binding, among them the `Content-Type`, the `Link` and the `receiverInfo` entries, and the text of the
     /// notification.
     #[cfg_attr(
-        feature = "notification-receiver",
+        feature = "receiver",
         doc = "[`receiver::Delivered::delivery`](crate::receiver::Delivered::delivery) is its HTTP counterpart."
     )]
     #[must_use]

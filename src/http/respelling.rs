@@ -5,7 +5,7 @@
 //! otherwise: through keyword aliases, other terms for the same IRIs, a default language or base direction, or type
 //! and container mappings. A [`Respelling`] turns such a document into the Core spelling before it is read.
 
-#[cfg(any(feature = "mqtt", feature = "notification-receiver"))]
+#[cfg(any(feature = "mqtt", feature = "receiver"))]
 use crate::model::reader::parse_json;
 use crate::model::{DocumentError, MemberError};
 use jstrict::Value as Json;
@@ -51,7 +51,7 @@ impl ReadingContext {
     ///
     /// Returns [`MemberError::NotJson`] when `text` is not JSON, the errors of [`ReadingContext::document`], and those
     /// of `read`.
-    #[cfg(any(feature = "mqtt", feature = "notification-receiver"))]
+    #[cfg(any(feature = "mqtt", feature = "receiver"))]
     pub(crate) fn read<N, K: From<MemberError>>(&self, text: &str, read: impl FnOnce(Json) -> Result<N, DocumentError<K>>) -> Result<N, DocumentError<K>> {
         parse_json(text).and_then(|json| self.document(json)).and_then(read)
     }

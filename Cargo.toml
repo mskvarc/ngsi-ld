@@ -59,22 +59,20 @@ winnow = { version = "1.0.5", default-features = false, features = ["std", "pars
 libc = { version = "0.2.191", default-features = false, optional = true }
 
 [features]
-default = ["reqwest", "reqwest-rustls", "reqwest-http2", "reqwest-system-proxy"]
+default = ["reqwest", "rustls", "reqwest-http2", "reqwest-system-proxy"]
 chrono = ["dep:chrono"]
 geo-types = ["dep:geo-types"]
 geojson = ["dep:geojson"]
 http = ["dep:bytes", "dep:headers", "dep:http", "dep:percent-encoding"]
 linked-data = ["dep:jsonld"]
 mqtt = ["http", "dep:tokio"]
-notification-receiver = ["http", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
+native-tls = ["reqwest?/native-tls", "rumqttc?/use-native-tls"]
+receiver = ["http", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
 reqwest = ["http", "dep:reqwest"]
 reqwest-http2 = ["reqwest", "reqwest/http2"]
-reqwest-native-tls = ["reqwest", "reqwest/native-tls"]
-reqwest-rustls = ["reqwest", "reqwest/rustls"]
 reqwest-system-proxy = ["reqwest", "reqwest/system-proxy"]
 rumqttc = ["mqtt", "dep:rumqttc"]
-rumqttc-native-tls = ["rumqttc", "rumqttc/use-native-tls"]
-rumqttc-rustls = ["rumqttc", "rumqttc/use-rustls"]
+rustls = ["reqwest?/rustls", "rumqttc?/use-rustls"]
 scripted = ["http"]
 scripted-server = ["scripted", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:libc", "dep:pin-project-lite", "dep:tokio", "tokio/net", "tokio/rt", "tokio/time"]
 
@@ -215,7 +213,7 @@ required-features = ["http"]
 
 [[example]]
 name = "notifications_live"
-required-features = ["notification-receiver", "reqwest"]
+required-features = ["receiver", "reqwest"]
 
 [[example]]
 name = "linked_data"
@@ -252,7 +250,7 @@ required-features = ["chrono", "geo-types", "geojson", "reqwest"]
 [[test]]
 name = "live"
 path = "tests/live.rs"
-required-features = ["notification-receiver", "reqwest"]
+required-features = ["receiver", "reqwest"]
 
 [[test]]
 name = "mqtt"
@@ -260,9 +258,9 @@ path = "tests/mqtt.rs"
 required-features = ["mqtt"]
 
 [[test]]
-name = "notification_receiver"
-path = "tests/notification_receiver.rs"
-required-features = ["notification-receiver", "reqwest-http2"]
+name = "receiver"
+path = "tests/receiver.rs"
+required-features = ["receiver", "reqwest-http2"]
 
 [[test]]
 name = "scripted"

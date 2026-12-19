@@ -32,7 +32,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   # A caller can build with any subset of the features, so a warning that only a build without some feature shows
-  # reaches some caller.
+  # reaches some caller. `rustls` and `native-tls` only pick the TLS backend of a transport, so each is built with
+  # one.
   clippy-features:
     name: cargo clippy (${{ matrix.name }})
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -55,24 +56,24 @@ jobs:
             features: linked-data
           - name: mqtt
             features: mqtt
-          - name: notification-receiver
-            features: notification-receiver
+          - name: receiver
+            features: receiver
           - name: reqwest
             features: reqwest
           - name: reqwest-http2
             features: reqwest-http2
-          - name: reqwest-rustls
-            features: reqwest-rustls
-          - name: reqwest-native-tls
-            features: reqwest-native-tls
           - name: reqwest-system-proxy
             features: reqwest-system-proxy
           - name: rumqttc
             features: rumqttc
-          - name: rumqttc-rustls
-            features: rumqttc-rustls
-          - name: rumqttc-native-tls
-            features: rumqttc-native-tls
+          - name: reqwest, rustls
+            features: reqwest,rustls
+          - name: reqwest, native-tls
+            features: reqwest,native-tls
+          - name: rumqttc, rustls
+            features: rumqttc,rustls
+          - name: rumqttc, native-tls
+            features: rumqttc,native-tls
           - name: scripted
             features: scripted
           - name: scripted-server

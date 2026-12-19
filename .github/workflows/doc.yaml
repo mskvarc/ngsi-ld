@@ -31,7 +31,7 @@ jobs:
       - run: cargo doc --workspace --no-deps --all-features --locked
 
   # Links to items behind a feature must resolve without it, so the docs are built with each feature alone too, as
-  # clippy checks the code.
+  # clippy checks the code, and `rustls` and `native-tls` with a transport.
   doc-features:
     name: cargo doc (${{ matrix.name }})
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -54,24 +54,24 @@ jobs:
             features: linked-data
           - name: mqtt
             features: mqtt
-          - name: notification-receiver
-            features: notification-receiver
+          - name: receiver
+            features: receiver
           - name: reqwest
             features: reqwest
           - name: reqwest-http2
             features: reqwest-http2
-          - name: reqwest-rustls
-            features: reqwest-rustls
-          - name: reqwest-native-tls
-            features: reqwest-native-tls
           - name: reqwest-system-proxy
             features: reqwest-system-proxy
           - name: rumqttc
             features: rumqttc
-          - name: rumqttc-rustls
-            features: rumqttc-rustls
-          - name: rumqttc-native-tls
-            features: rumqttc-native-tls
+          - name: reqwest, rustls
+            features: reqwest,rustls
+          - name: reqwest, native-tls
+            features: reqwest,native-tls
+          - name: rumqttc, rustls
+            features: rumqttc,rustls
+          - name: rumqttc, native-tls
+            features: rumqttc,native-tls
           - name: scripted
             features: scripted
           - name: scripted-server

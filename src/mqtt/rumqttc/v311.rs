@@ -15,8 +15,8 @@ use rumqttc::{AsyncClient, Event, EventLoop, MqttOptions, Packet, Publish, QoS, 
 /// Receives the messages of an MQTT server with the MQTT 3.1.1 client of `rumqttc` (feature `rumqttc`).
 ///
 /// [`new`](RumqttcV311Transport::new) takes the `rumqttc::MqttOptions` of `rumqttc` 0.25 for the connection: the address of the server,
-/// the client identifier, the credentials, the keep-alive, the largest packet, and TLS, which the `rumqttc-rustls` or
-/// `rumqttc-native-tls` feature turns on for an `mqtts` endpoint (NGSI-LD clause 7.2). The transport connects once it is first used, and acknowledges
+/// the client identifier, the credentials, the keep-alive, the largest packet, and TLS, which the `rustls` or
+/// `native-tls` feature turns on for an `mqtts` endpoint (NGSI-LD clause 7.2). The transport connects once it is first used, and acknowledges
 /// each message as `rumqttc` does; options asking for manual acknowledgements leave the messages unacknowledged.
 /// After its connection failed, the [`Serving`](crate::mqtt::Serving) future of its receiver completes with the error,
 /// and the subscriptions not acknowledged yet are dropped; a new receiver connects again. Dropping the transport closes
