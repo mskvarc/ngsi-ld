@@ -44,7 +44,8 @@ jobs:
 
       # Pre-releases are left out of the changelog (cliff.toml folds alpha, beta and rc tags into the stable release that
       # follows them), so only a stable tag regenerates it. The version matches the one CHANGELOG.md is generated with
-      # locally, so both render the same text; the template's commit_groups filter needs git-cliff 2.14.
+      # locally, so both render the same text; the template's commit_groups filter needs git-cliff 2.14. It is written
+      # outside the checkout, which `cargo package` refuses to package with an uncommitted file in it.
       - name: Regenerate the changelog
         if: ${{ !contains(github.ref_name, '-') }}
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
@@ -53,7 +54,7 @@ jobs:
           config: cliff.toml
           args: --verbose
         env:
-          OUTPUT: git-cliff/CHANGELOG.md
+          OUTPUT: ${{ runner.temp }}/git-cliff/CHANGELOG.md
 
       # Generated before the tag existed, the committed file dates the tag's section by the day it was generated; here
       # it is dated by the tagged commit. Only that one date may differ.
@@ -63,7 +64,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           heading="^(## \[${version//./\\.}\]\([^)]*\)) - [0-9]{4}-[0-9]{2}-[0-9]{2}$"
-          if ! diff -u <(sed -E "s/${heading}/\1/" CHANGELOG.md) <(sed -E "s/${heading}/\1/" git-cliff/CHANGELOG.md); then
+          if ! diff -u <(sed -E "s/${heading}/\1/" CHANGELOG.md) <(sed -E "s/${heading}/\1/" "${RUNNER_TEMP}/git-cliff/CHANGELOG.md"); then
             echo "CHANGELOG.md is not what git cliff generates for ${GITHUB_REF_NAME}; run git cliff --tag ${GITHUB_REF_NAME} --with-tag-message with the tag message, -o CHANGELOG.md, and commit it before tagging" >&2
             exit 1
           fi
