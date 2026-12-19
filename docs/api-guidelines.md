@@ -9,6 +9,8 @@ The common case reads in a few lines: build an entity, query entities, subscribe
 - A type with more than three or four fields, or with optional fields, gets a builder. Builders are generated with `bon`, operations included: an operation's builder ends with `.send()`.
 - A builder takes `impl Into<T>` or `impl TryInto<T>` where that removes ceremony without hiding a conversion that can fail.
 - A builder takes names and other validated values as plain strings, so the common case reads in one line. It never panics on an invalid one: it collects every problem it finds and `build()` reports them together.
+- A member or argument written in a query language is taken as its builder (`impl Into<QueryBuilder>` and the like), which `build()` or `send()` builds, so a caller never builds a query just to hand it over.
+- A choice the specification writes as an optional boolean names its absent case `Unspecified`, and its `true` and `false` cases `Include` and `Exclude` or names of their own, never `Omit`.
 - An optional setter takes the value, not an `Option`. A caller who has an `Option` uses the builder's `maybe_` setter.
 
 ## Invalid Documents
