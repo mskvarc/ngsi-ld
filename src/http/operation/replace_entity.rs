@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -51,14 +51,14 @@ pub enum EntityIdMember {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, ReplaceEntity},
 ///     },
 ///     model::Entity,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicle = Entity::builder()
@@ -103,7 +103,7 @@ impl Operation for ReplaceEntity<'_> {
 }
 
 impl BuildsRequest for ReplaceEntity<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         query.push_type_selection(QueryParameter::Type, self.entity_type);
         let mut body = write_entity(self.entity, self.form);

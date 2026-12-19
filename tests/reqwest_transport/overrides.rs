@@ -12,8 +12,8 @@ use mediatype::MediaTypeBuf;
 use ngsi_ld::{
     client::ClientError,
     http::{
+        ApiEndpointError,
         ContextDelivery,
-        EndpointError,
         ResponseError,
         ResponseHead,
         headers::{
@@ -193,7 +193,7 @@ async fn a_derived_client_sends_a_header_field_no_typed_header_models() {
     assert!(client.entities().delete(&id).send().await.unwrap().is_done());
     assert!(matches!(
         client.with_header_field(header::LINK, HeaderValue::from_static("<x>")),
-        Err(EndpointError::ReservedHeader { .. })
+        Err(ApiEndpointError::ReservedHeader { .. })
     ));
 }
 

@@ -15,8 +15,8 @@ use crate::{
 };
 use ngsi_ld::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         ResultStatus,
         Retrieved,
         headers::{NgsiLdWarning, NgsiLdWarnings, SpecVersion, WarningCode},
@@ -52,7 +52,7 @@ const B: &str = "urn:ngsi-ld:Vehicle:B9211";
 /// Asserts that `operation` reads back `body` answered by a script on the endpoint `endpoint` builds, 200 with no
 /// header, and 203 with the entity map, the version it was amended to and a warning.
 fn assert_retrievals_read_back_on<T: Clone + Debug + PartialEq>(
-    endpoint: fn() -> Endpoint,
+    endpoint: fn() -> ApiEndpoint,
     operation: &impl Answerable<Outcome = Retrieved<T>>,
     body: impl Fn() -> T,
 ) {

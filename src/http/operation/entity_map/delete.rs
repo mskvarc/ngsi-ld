@@ -12,14 +12,14 @@ use crate::{http::path::ResourcePath, registration::EntityMapId};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{DeleteEntityMap, Operation},
 ///     },
 ///     registration::EntityMapId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityMapId::from(iri!("urn:ngsi-ld:EntityMap:1"));

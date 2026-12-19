@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         RequestError,
         ResponseContext,
@@ -59,14 +59,14 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, QueryRegistrations},
 ///     },
 ///     query::type_selection::TypeSelection,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles: TypeSelection = "Vehicle".parse()?;
@@ -160,7 +160,7 @@ impl Operation for QueryRegistrations<'_> {
 }
 
 impl BuildsRequest for QueryRegistrations<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.check()?;
         let mut query = QueryString::default();
         self.selection().push_query(&mut query);

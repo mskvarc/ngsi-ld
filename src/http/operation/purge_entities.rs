@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -44,7 +44,7 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, PurgeEntities},
 ///     },
 ///     model::AttributeName,
@@ -52,7 +52,7 @@ use http::{Method, Request, Response};
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles: SelectorType = "Vehicle".parse()?;
@@ -112,11 +112,11 @@ impl Operation for PurgeEntities<'_> {
 }
 
 impl BuildsRequest for PurgeEntities<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.request(endpoint, scope, Reach::Stated)
     }
 
-    fn scoped_snapshot_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_snapshot_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.request(endpoint, scope, Reach::Snapshot)
     }
 }
@@ -126,7 +126,7 @@ impl SnapshotOperation for PurgeEntities<'_> {}
 impl PurgeEntities<'_> {
     /// The request, refused when the purge names no type, `q` or geoquery and is neither local nor on a snapshot,
     /// which is local by itself (clause 5.5.15), and when it names every type with `local=false`.
-    fn request(&self, endpoint: &Endpoint, scope: RequestScope<'_>, reach: Reach) -> Result<Request<Bytes>, RequestError> {
+    fn request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>, reach: Reach) -> Result<Request<Bytes>, RequestError> {
         let selection = EntitySelection::<AttributeName> {
             q: self.q,
             geo_q: self.geo_q,

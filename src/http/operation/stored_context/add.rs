@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResourceCreated,
         ResponseContext,
@@ -38,14 +38,14 @@ use indexmap::IndexMap;
 /// use iri_rs::IriRefBuf;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{AddContext, Operation},
 ///     },
 ///     model::{Context, RawJson},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let context = Context::from(IriRefBuf::new("https://example.org/context.jsonld")?);
@@ -86,7 +86,7 @@ impl Operation for AddContext<'_> {
 }
 
 impl BuildsRequest for AddContext<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::contexts(), QueryString::default())
             .with_local_context(LocalContext::object(self.context, self.extra_members.into_iter().flatten()))
             .into_request(endpoint, scope)

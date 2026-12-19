@@ -10,7 +10,7 @@ use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
     client::{Client, Transport},
     http::{
-        Endpoint,
+        ApiEndpoint,
         ResponseContext,
         headers::{ContentType, Link, Location},
         operation::{DeleteEntity, Operation, RetrieveEntity},
@@ -149,7 +149,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let held: RawJson = CONCISE_VEHICLE.parse()?;
-    let endpoint = Endpoint::builder().base_url(Url::parse(ROOT)?).build()?;
+    let endpoint = ApiEndpoint::builder().base_url(Url::parse(ROOT)?).build()?;
     let without_brand: Projection = "brandName".parse()?;
     let retrieve = RetrieveEntity::builder().id(&vehicle.id).omit(&without_brand).format(Lossless::Concise).build();
     let request = retrieve.to_request(&endpoint)?;

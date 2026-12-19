@@ -1,6 +1,6 @@
 //! Why a server could not listen, name its endpoint, or go on serving.
 
-use crate::http::EndpointError;
+use crate::http::ApiEndpointError;
 use std::{io, net::SocketAddr};
 use url::Url;
 
@@ -35,7 +35,7 @@ pub enum ServerError {
     },
     /// The URL of the server cannot be the API root of an endpoint.
     #[error("the URL of the server cannot be an API root")]
-    Endpoint(#[source] EndpointError),
+    ApiEndpoint(#[source] ApiEndpointError),
     /// Two of the scripts and remote contexts served answer below the same root, so no request could tell them apart.
     #[error("another script or remote contexts already answer below the root of {base_url}")]
     SharedRoot {

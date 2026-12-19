@@ -100,7 +100,7 @@ impl FromStr for EntityMapLifetime {
 /// use iri_rs::IriRefBuf;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         headers::NgsiLdEntityMap,
 ///         operation::{EntityMapRequest, Operation, QueryEntities},
 ///     },
@@ -109,7 +109,7 @@ impl FromStr for EntityMapLifetime {
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let map = NgsiLdEntityMap::try_new(IriRefBuf::new(

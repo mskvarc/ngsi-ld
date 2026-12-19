@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResourceCreated,
         ResponseContext,
@@ -35,14 +35,14 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateSnapshot, Operation},
 ///     },
 ///     snapshot::{QueryDocument, Snapshot},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles = QueryDocument::builder().entities(["Vehicle"]).build()?;
@@ -72,7 +72,7 @@ impl Operation for CreateSnapshot<'_> {
 }
 
 impl BuildsRequest for CreateSnapshot<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::snapshots(), QueryString::default())
             .with_body(self.snapshot.to_object())
             .into_request(endpoint, scope)

@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -37,14 +37,14 @@ use http::{Method, Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateOrUpdateTemporalEvolution, Operation},
 ///     },
 ///     model::{Property, evolution::TemporalEntity},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicle = TemporalEntity::builder()
@@ -90,7 +90,7 @@ impl Operation for CreateOrUpdateTemporalEvolution<'_> {
 }
 
 impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::temporal_entities(), QueryString::default())
             .with_body(temporal_entity_object(self.entity, self.form, self.spelling))
             .into_request(endpoint, scope)
@@ -110,7 +110,7 @@ impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateOrUpdateSimplifiedTemporalEvolution, Operation},
 ///     },
 ///     model::{
@@ -120,7 +120,7 @@ impl BuildsRequest for CreateOrUpdateTemporalEvolution<'_> {
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let speed = TemporalValues::Property(vec![TemporalValue {
@@ -165,7 +165,7 @@ impl Operation for CreateOrUpdateSimplifiedTemporalEvolution<'_> {
 }
 
 impl BuildsRequest for CreateOrUpdateSimplifiedTemporalEvolution<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::temporal_entities(), QueryString::default())
             .with_body(self.entity.to_object())
             .into_request(endpoint, scope)

@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         CreateOutcome,
-        Endpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -31,14 +31,14 @@ use http::{Method, Request, Response, StatusCode};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateEntity, Operation},
 ///     },
 ///     model::Entity,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicle = Entity::builder()
@@ -84,7 +84,7 @@ impl Operation for CreateEntity<'_> {
 }
 
 impl BuildsRequest for CreateEntity<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::entities(), QueryString::default())
             .with_body(write_entity(self.entity, self.form))
             .into_request(endpoint, scope)

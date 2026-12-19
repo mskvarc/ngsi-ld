@@ -20,7 +20,7 @@ macro_rules! delete_resource {
         impl $crate::http::operation::sealed::BuildsRequest for $operation<'_> {
             fn scoped_request(
                 &self,
-                endpoint: &$crate::http::Endpoint,
+                endpoint: &$crate::http::ApiEndpoint,
                 scope: $crate::http::request::scope::RequestScope<'_>,
             ) -> Result<::http::Request<::bytes::Bytes>, $crate::http::RequestError> {
                 $crate::http::request::RequestParts::resource(

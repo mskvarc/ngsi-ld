@@ -59,15 +59,15 @@ mod fixtures {
     use iri_rs::IriRefBuf;
     use jstrict::Value as Json;
     use ngsi_ld::{
-        http::{ContextDelivery, Endpoint, ResponseContext},
+        http::{ApiEndpoint, ContextDelivery, ResponseContext},
         model::{AttributeName, EntityId},
     };
     use std::str;
     use url::Url;
 
     /// The test endpoint.
-    pub(crate) fn endpoint() -> Endpoint {
-        Endpoint::builder()
+    pub(crate) fn endpoint() -> ApiEndpoint {
+        ApiEndpoint::builder()
             .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
             .context(IriRefBuf::new("https://example.org/context.jsonld").unwrap())
             .build()
@@ -75,8 +75,8 @@ mod fixtures {
     }
 
     /// The test endpoint, delivering its context as `delivery`.
-    pub(crate) fn endpoint_with(delivery: ContextDelivery) -> Endpoint {
-        Endpoint::builder()
+    pub(crate) fn endpoint_with(delivery: ContextDelivery) -> ApiEndpoint {
+        ApiEndpoint::builder()
             .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
             .context(IriRefBuf::new("https://example.org/context.jsonld").unwrap())
             .context_delivery(delivery)

@@ -12,14 +12,14 @@ use crate::{http::path::ResourcePath, model::EntityId};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{DeleteTemporalEvolution, Operation},
 ///     },
 ///     model::EntityId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));

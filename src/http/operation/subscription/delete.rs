@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -34,14 +34,14 @@ use http::{Method, Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{DeleteSubscription, Operation},
 ///     },
 ///     subscription::{RegistrationSubscription, SubscriptionId},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = SubscriptionId::from(iri!("urn:ngsi-ld:Subscription:registrations"));
@@ -80,7 +80,7 @@ impl<K: SubscriptionResource> Operation for DeleteSubscription<'_, K> {
 }
 
 impl<K: SubscriptionResource> BuildsRequest for DeleteSubscription<'_, K> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::DELETE, ResourcePath::subscription(K::COLLECTION, self.id), QueryString::default()).into_request(endpoint, scope)
     }
 }

@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -35,14 +35,14 @@ use http::{Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{BatchUpdate, Operation, Overwrite},
 ///     },
 ///     model::EntityFragment,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let stopped = [
@@ -86,7 +86,7 @@ impl Operation for BatchUpdate<'_> {
 }
 
 impl BuildsRequest for BatchUpdate<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         self.overwrite.push_query(&mut query);
         documents(BatchResource::Update, query, self.fragments, |fragment| write_fragment(fragment, self.form))?.into_request(endpoint, scope)

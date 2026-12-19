@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -35,14 +35,14 @@ use jstrict::{Object, Value as Json};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{ModifyAttributeInstance, Operation},
 ///     },
 ///     model::{Attribute, AttributeName, EntityId, InstanceId, Property},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
@@ -99,7 +99,7 @@ impl Operation for ModifyAttributeInstance<'_> {
 }
 
 impl BuildsRequest for ModifyAttributeInstance<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut body = Object::new();
         let instance = write_attribute_object(self.instance, self.form);
         body.push(self.name.as_ref().into(), Json::Array(vec![Json::Object(instance)].into()));

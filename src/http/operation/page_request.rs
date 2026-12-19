@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         RequestError,
         headers::NgsiLdEntityMap,
@@ -41,14 +41,14 @@ use url::Url;
 /// use bytes::Bytes;
 /// use http::Request;
 /// use ngsi_ld::{
-///     http::{Endpoint, Page, operation::Operation},
+///     http::{ApiEndpoint, Page, operation::Operation},
 ///     model::SimplifiedEntity,
 /// };
 ///
 /// /// The request for the page after `page`, if there is one.
 /// fn next_request(
 ///     page: &Page<SimplifiedEntity>,
-///     endpoint: &Endpoint,
+///     endpoint: &ApiEndpoint,
 /// ) -> anyhow::Result<Option<Request<Bytes>>> {
 ///     let Some(next) = page.next_page() else {
 ///         return Ok(None);
@@ -163,7 +163,7 @@ macro_rules! page_operation {
             /// Builds the request on the page's own tenant; the tenant of `scope` is not used.
             fn scoped_request(
                 &self,
-                endpoint: &$crate::http::Endpoint,
+                endpoint: &$crate::http::ApiEndpoint,
                 scope: $crate::http::request::scope::RequestScope<'_>,
             ) -> Result<::http::Request<::bytes::Bytes>, $crate::http::RequestError> {
                 self.request_accepting(endpoint, scope, $media_type)
@@ -207,7 +207,12 @@ entity_page!(
 impl<T> PageRequest<'_, T> {
     /// The HTTP request for the page, asking for `media_type`, on the page's own tenant, and aimed at the snapshot of
     /// `scope` or else at the page's own.
-    pub(crate) fn request_accepting(&self, endpoint: &Endpoint, scope: RequestScope<'_>, media_type: NgsiLdMediaType) -> Result<Request<Bytes>, RequestError> {
+    pub(crate) fn request_accepting(
+        &self,
+        endpoint: &ApiEndpoint,
+        scope: RequestScope<'_>,
+        media_type: NgsiLdMediaType,
+    ) -> Result<Request<Bytes>, RequestError> {
         let scope = RequestScope::on_tenant(self.tenant).on_snapshot(self.snapshot).on_snapshot(scope.snapshot());
         self.parts(media_type).into_request(endpoint, scope)
     }

@@ -7,8 +7,8 @@ use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
     client::Client,
     http::{
+        ApiEndpoint,
         CreateOutcome,
-        Endpoint,
         Page,
         headers::OptionalHeader,
         operation::{CreateEntity, QueryEntities, RetrieveEntity},
@@ -52,7 +52,7 @@ async fn main() -> anyhow::Result<()> {
         .build();
 
     let script = Script::builder()
-        .endpoint(Endpoint::builder().base_url(root.clone()).build()?)
+        .endpoint(ApiEndpoint::builder().base_url(root.clone()).build()?)
         .expectation(Expectation::of(&create).answer(Answer::outcome(created)).calls(Calls::Exactly(1)))
         .expectation(Expectation::of(&query).answer(Answer::outcome(page)))
         .expectation(Expectation::of(&retrieve).answer(Answer::problem(not_found)))

@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -77,7 +77,7 @@ pub trait SnapshotOperation: Operation {
     /// # Errors
     ///
     /// Returns [`RequestError`] when the parameters are a combination the specification refuses.
-    fn snapshot_request(&self, endpoint: &Endpoint, tenant: Option<&Tenant>) -> Result<Request<Bytes>, RequestError> {
+    fn snapshot_request(&self, endpoint: &ApiEndpoint, tenant: Option<&Tenant>) -> Result<Request<Bytes>, RequestError> {
         self.scoped_snapshot_request(endpoint, RequestScope::on_tenant(tenant))
     }
 }
@@ -138,7 +138,7 @@ impl<F, C> SnapshotOperation for RetrieveTemporalEvolution<'_, F, C> where Self:
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         headers::NgsiLdSnapshot,
 ///         operation::{DeleteEntity, OnSnapshot, Operation},
 ///     },
@@ -147,7 +147,7 @@ impl<F, C> SnapshotOperation for RetrieveTemporalEvolution<'_, F, C> where Self:
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -179,7 +179,7 @@ impl<'a, O: SnapshotOperation> OnSnapshot<'a, O> {
 impl<O: SnapshotOperation> Sealed for OnSnapshot<'_, O> {}
 
 impl<O: SnapshotOperation> BuildsRequest for OnSnapshot<'_, O> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.operation.scoped_snapshot_request(endpoint, scope.on_snapshot(Some(self.snapshot)))
     }
 }

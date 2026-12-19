@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -64,14 +64,14 @@ use std::num::NonZeroU32;
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateEntityMap, Operation},
 ///     },
 ///     query::SelectorType,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let every = SelectorType::All;
@@ -163,7 +163,7 @@ impl Operation for CreateEntityMap<'_> {
 }
 
 impl BuildsRequest for CreateEntityMap<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.parts()?.into_request(endpoint, scope)
     }
 }

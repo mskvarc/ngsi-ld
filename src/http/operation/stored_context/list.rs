@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -64,12 +64,12 @@ pub enum ContextKindFilter {
 ///
 /// ```
 /// use ngsi_ld::http::{
-///     Endpoint,
+///     ApiEndpoint,
 ///     operation::{ContextKindFilter, ListContexts, Operation},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let hosted = ListContexts::builder()
@@ -100,12 +100,12 @@ pub struct ListContexts {
 ///
 /// ```
 /// use ngsi_ld::http::{
-///     Endpoint,
+///     ApiEndpoint,
 ///     operation::{ContextKindFilter, ListContextDetails, Operation},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let cached = ListContextDetails::builder()
@@ -126,7 +126,7 @@ pub struct ListContextDetails {
 }
 
 /// Builds the GET of `jsonldContexts` in the representation `details` names, for contexts of `kind`.
-fn request(details: Details, kind: Option<ContextKindFilter>, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+fn request(details: Details, kind: Option<ContextKindFilter>, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
     details
         .get(ResourcePath::contexts(), |query| query.push_some(QueryParameter::Kind, kind))
         .into_request(endpoint, scope)
@@ -148,7 +148,7 @@ impl Operation for ListContexts {
 }
 
 impl BuildsRequest for ListContexts {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         request(Details::Summary(self.details), self.kind, endpoint, scope)
     }
 }
@@ -164,7 +164,7 @@ impl Operation for ListContextDetails {
 }
 
 impl BuildsRequest for ListContextDetails {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         request(Details::Detailed, self.kind, endpoint, scope)
     }
 }

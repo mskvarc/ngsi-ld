@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -39,14 +39,14 @@ use jstrict::{Object, Value as Json};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, UpdateSubscription},
 ///     },
 ///     subscription::{Activation, SubscriptionFragment, SubscriptionId},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = SubscriptionId::from(iri!("urn:ngsi-ld:Subscription:mySubscription"));
@@ -85,7 +85,7 @@ impl<K: SubscriptionResource> Operation for UpdateSubscription<'_, K> {
 }
 
 impl<K: SubscriptionResource> BuildsRequest for UpdateSubscription<'_, K> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut body = Object::new();
         body.push("id".into(), Json::from(self.id.as_str()));
         body.extend(self.fragment.to_object());

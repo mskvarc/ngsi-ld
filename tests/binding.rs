@@ -28,7 +28,7 @@ mod fixtures {
     use iri_rs::IriRefBuf;
     use jstrict::Value as Json;
     use ngsi_ld::{
-        http::{ContextDelivery, Endpoint, ResponseContext, headers::Link},
+        http::{ApiEndpoint, ContextDelivery, ResponseContext, headers::Link},
         model::{Attribute, AttributeName, Context, DocumentError, Entity, EntityId, Input, Lossless, Output},
         query::EntitySelector,
         subscription::{Endpoint as NotificationEndpoint, NotificationParams, Subscription, SubscriptionId},
@@ -37,13 +37,13 @@ mod fixtures {
     use url::Url;
 
     /// The test endpoint, delivering the context in a `Link` header.
-    pub(crate) fn endpoint() -> Endpoint {
+    pub(crate) fn endpoint() -> ApiEndpoint {
         endpoint_with(ContextDelivery::JsonWithLink)
     }
 
     /// The test endpoint with a chosen context delivery.
-    pub(crate) fn endpoint_with(delivery: ContextDelivery) -> Endpoint {
-        Endpoint::builder()
+    pub(crate) fn endpoint_with(delivery: ContextDelivery) -> ApiEndpoint {
+        ApiEndpoint::builder()
             .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
             .context(IriRefBuf::new(CONTEXT).unwrap())
             .context_delivery(delivery)

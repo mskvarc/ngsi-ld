@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -59,14 +59,14 @@ use std::num::NonZeroU32;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, RetrieveEntity, SystemAttributes},
 ///     },
 ///     model::{EntityId, Lossless},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -196,7 +196,7 @@ macro_rules! retrieve_operation {
         }
 
         impl BuildsRequest for RetrieveEntity<'_, $format, $join, $completeness> {
-            fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 parts(self)?.into_request(endpoint, scope)
             }
         }

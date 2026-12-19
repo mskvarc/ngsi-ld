@@ -3,7 +3,7 @@
 //! and how their responses are read.
 
 use crate::{
-    http::{Endpoint, QueryParameter, RequestError, operation::parameters::Details, path::ResourcePath, request::scope::RequestScope},
+    http::{ApiEndpoint, QueryParameter, RequestError, operation::parameters::Details, path::ResourcePath, request::scope::RequestScope},
     query::Locality,
 };
 use bytes::Bytes;
@@ -22,7 +22,7 @@ pub(crate) fn request(
     path: ResourcePath,
     details: Details,
     locality: Locality,
-    endpoint: &Endpoint,
+    endpoint: &ApiEndpoint,
     scope: RequestScope<'_>,
 ) -> Result<Request<Bytes>, RequestError> {
     details

@@ -6,9 +6,9 @@ pub(crate) mod scope;
 
 use crate::{
     http::{
+        ApiEndpoint,
         ContextDelivery,
         ContextDeliveryError,
-        Endpoint,
         QueryParameter,
         RequestError,
         endpoint::profiled_context_link,
@@ -75,7 +75,7 @@ impl RequestBody {
     }
 
     /// The body as sent, with the context in every document when `delivery` puts it in the body.
-    fn into_json(self, endpoint: &Endpoint, delivery: ContextDelivery) -> Json {
+    fn into_json(self, endpoint: &ApiEndpoint, delivery: ContextDelivery) -> Json {
         match self {
             Self::Document(body) => with_context(body, endpoint, delivery),
             Self::Documents(bodies) => Json::Array(bodies.into_iter().map(|body| with_context(body, endpoint, delivery)).collect()),
@@ -161,7 +161,7 @@ impl RequestParts {
     /// `NGSILD-Tenant` (clause 6.3.14) and `NGSILD-Snapshot` (clause 6.3.22) of `scope`, `NGSILD-EntityMap` (clause
     /// 6.4.3.2), the endpoint's `Prefer` (clause 6.3.6), `Content-Length` (clause 6.3.4) and the endpoint's further
     /// headers.
-    pub(crate) fn into_request(self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    pub(crate) fn into_request(self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let uri = request_uri(self.target, endpoint, scope.locality())?;
         let delivery = self
             .body
@@ -239,7 +239,7 @@ impl RequestParts {
 /// The body of Add @context sends neither the client's context nor a profile stated for it: the body is the context
 /// being stored, so no `Link` header may travel beside it (clause 6.3.5), and it holds no NGSI-LD datatype the
 /// profile of clause 6.3.21 would let a broker fall back on.
-fn context_link(endpoint: &Endpoint, body: Option<&RequestBody>, delivery: ContextDelivery) -> Result<Option<Link>, ContextDeliveryError> {
+fn context_link(endpoint: &ApiEndpoint, body: Option<&RequestBody>, delivery: ContextDelivery) -> Result<Option<Link>, ContextDeliveryError> {
     if let Some(RequestBody::LocalContext(_)) = body {
         return Ok(None);
     }
@@ -266,7 +266,7 @@ fn context_link(endpoint: &Endpoint, body: Option<&RequestBody>, delivery: Conte
 /// Refuses a body that would carry a relative context reference: the client's context goes into a document under
 /// `application/ld+json` (clause 6.3.5), and a JSON-LD processor at the broker has no base to resolve it against,
 /// unlike the target of a `Link` header (IETF RFC 8288 section 3.2).
-fn check_body_context(endpoint: &Endpoint, body: &RequestBody, delivery: ContextDelivery) -> Result<(), ContextDeliveryError> {
+fn check_body_context(endpoint: &ApiEndpoint, body: &RequestBody, delivery: ContextDelivery) -> Result<(), ContextDeliveryError> {
     let carried = match body {
         RequestBody::Document(_) | RequestBody::Documents(_) => delivery == ContextDelivery::LdJsonBody,
         RequestBody::EntityIds(_) | RequestBody::LocalContext(_) | RequestBody::ValueOnly(_) => false,
@@ -285,7 +285,7 @@ fn check_body_context(endpoint: &Endpoint, body: &RequestBody, delivery: Context
 
 /// The absolute request URI, with the `local` parameter of clause 6.3.18 that `locality` adds after the target's
 /// own parameters; [`Locality::Unspecified`] adds none.
-fn request_uri(target: Target, endpoint: &Endpoint, locality: Locality) -> Result<Uri, RequestError> {
+fn request_uri(target: Target, endpoint: &ApiEndpoint, locality: Locality) -> Result<Uri, RequestError> {
     let text = match target {
         Target::Resource { path, mut query } => {
             query.push_some(QueryParameter::Local, locality.flag());
@@ -307,7 +307,7 @@ fn request_uri(target: Target, endpoint: &Endpoint, locality: Locality) -> Resul
 
 /// A document as sent: with `application/ld+json` the context goes into the document (clause 6.3.5), the client's
 /// own or the core context, since such a body without one is rejected.
-fn with_context(mut body: Object, endpoint: &Endpoint, delivery: ContextDelivery) -> Json {
+fn with_context(mut body: Object, endpoint: &ApiEndpoint, delivery: ContextDelivery) -> Json {
     if delivery == ContextDelivery::LdJsonBody {
         let context = endpoint.context().map_or_else(|| Json::from(CORE_CONTEXT.as_str()), Context::to_json);
         body.push(CONTEXT.into(), context);

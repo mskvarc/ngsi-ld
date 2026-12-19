@@ -2,7 +2,7 @@
 //!
 //! A [`Script`] is a list of [`Expectation`]s, each an operation of [`http::operation`](crate::http::operation) and the
 //! answers it is given. The script renders every expectation through the request pipeline, against the
-//! [`Endpoint`](crate::http::Endpoint) it answers as, and answers each request it receives with the first expectation
+//! [`ApiEndpoint`](crate::http::ApiEndpoint) it answers as, and answers each request it receives with the first expectation
 //! whose request it matches. It serves two uses with the same matching:
 //!
 //! - a scripted broker, for testing the code of a client without a socket: it is a
@@ -52,8 +52,8 @@
 //! use iri_rs::{IriRefBuf, iri};
 //! use ngsi_ld::{
 //!     http::{
+//!         ApiEndpoint,
 //!         CreateOutcome,
-//!         Endpoint,
 //!         ResponseContext,
 //!         headers::OptionalHeader,
 //!         operation::{CreateEntity, Operation},
@@ -63,7 +63,7 @@
 //! };
 //! use url::Url;
 //!
-//! let endpoint = Endpoint::builder()
+//! let endpoint = ApiEndpoint::builder()
 //!     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 //!     .build()?;
 //! let vehicle = Entity::builder()

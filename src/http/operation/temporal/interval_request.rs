@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -46,14 +46,14 @@ use url::Url;
 /// use bytes::Bytes;
 /// use http::Request;
 /// use ngsi_ld::{
-///     http::{Endpoint, Retrieved, operation::Operation},
+///     http::{ApiEndpoint, Retrieved, operation::Operation},
 ///     model::{Output, evolution::TemporalEntity},
 /// };
 ///
 /// /// The request for the instances after those of `answer`, if the broker linked them.
 /// fn later_instances(
 ///     answer: &Retrieved<TemporalEntity<Output>>,
-///     endpoint: &Endpoint,
+///     endpoint: &ApiEndpoint,
 /// ) -> anyhow::Result<Option<Request<Bytes>>> {
 ///     let Some(later) = answer.interval_after_request() else {
 ///         return Ok(None);
@@ -132,7 +132,7 @@ macro_rules! interval_operation {
         }
 
         impl BuildsRequest for IntervalRequest<'_, $item> {
-            fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 self.parts().into_request(endpoint, scope)
             }
         }

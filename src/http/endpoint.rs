@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpointError,
         ContextDelivery,
-        EndpointError,
         headers::{Accept, Link, LinkBuildError, LinkValue, NgsiLdEntityMap, NgsiLdSnapshot, NgsiLdTenant, Prefer},
     },
     model::{Context, Tenant, context::core_context_reference},
@@ -21,7 +21,7 @@ use url::Url;
 
 pub(super) mod error;
 
-/// Where and how a client reaches a broker.
+/// Where and how a client reaches the NGSI-LD API of a broker.
 ///
 /// It holds the API root of a broker (the URL that the resource paths of NGSI-LD clause 6.2 are relative to, such as
 /// `http://localhost:9090/ngsi-ld/v1/`), the `@context` the client's documents use, where requests carry that context
@@ -40,10 +40,10 @@ pub(super) mod error;
 ///
 /// ```
 /// use iri_rs::IriRefBuf;
-/// use ngsi_ld::http::{ContextDelivery, Endpoint};
+/// use ngsi_ld::http::{ApiEndpoint, ContextDelivery};
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://localhost:9090/ngsi-ld/v1")?)
 ///     .context(IriRefBuf::new("https://example.org/context.jsonld")?)
 ///     .context_delivery(ContextDelivery::LdJsonBody)
@@ -55,7 +55,7 @@ pub(super) mod error;
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Endpoint {
+pub struct ApiEndpoint {
     /// The API root, always ending in `/`.
     base_url: Url,
     /// The context of the client's documents.
@@ -80,14 +80,14 @@ pub struct Endpoint {
 }
 
 #[bon]
-impl Endpoint {
+impl ApiEndpoint {
     /// Checks and stores an API root. A missing trailing `/` is added, so `http://host/ngsi-ld/v1` and
     /// `http://host/ngsi-ld/v1/` name the same root.
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError`] when the URL cannot be an API root, the context holds a relative reference and is not
-    /// a single reference ([`EndpointError::RelativeContextReference`]), or the context reference cannot be carried
+    /// Returns [`ApiEndpointError`] when the URL cannot be an API root, the context holds a relative reference and is not
+    /// a single reference ([`ApiEndpointError::RelativeContextReference`]), or the context reference cannot be carried
     /// in a `Link` header.
     #[builder]
     pub fn new(
@@ -97,18 +97,18 @@ impl Endpoint {
         prefer: Option<Prefer>,
         accept: Option<Accept>,
         tenant: Option<Tenant>,
-    ) -> Result<Endpoint, EndpointError> {
+    ) -> Result<ApiEndpoint, ApiEndpointError> {
         if base_url.cannot_be_a_base() {
-            return Err(EndpointError::NotABase);
+            return Err(ApiEndpointError::NotABase);
         }
         if base_url.query().is_some() || base_url.fragment().is_some() {
-            return Err(EndpointError::QueryOrFragment);
+            return Err(ApiEndpointError::QueryOrFragment);
         }
         if !base_url.path().ends_with('/') {
             let path = format!("{}/", base_url.path());
             base_url.set_path(&path);
         }
-        Ok(Endpoint {
+        Ok(ApiEndpoint {
             base_url,
             context_link: context_link(context.as_ref())?,
             context_profile: None,
@@ -123,7 +123,7 @@ impl Endpoint {
     }
 }
 
-impl Endpoint {
+impl ApiEndpoint {
     /// The API root, ending in `/`.
     #[must_use]
     pub const fn base_url(&self) -> &Url {
@@ -184,7 +184,7 @@ impl Endpoint {
     /// use iri_rs::iri;
     /// use ngsi_ld::{
     ///     http::{
-    ///         Endpoint,
+    ///         ApiEndpoint,
     ///         headers::NgsiLdTenant,
     ///         operation::{DeleteEntity, Operation},
     ///     },
@@ -192,7 +192,7 @@ impl Endpoint {
     /// };
     /// use url::Url;
     ///
-    /// let madrid = Endpoint::builder()
+    /// let madrid = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
     ///     .build()?
     ///     .with_tenant("city-of-madrid".parse()?);
@@ -205,21 +205,21 @@ impl Endpoint {
     /// # Ok::<(), anyhow::Error>(())
     /// ```
     #[must_use]
-    pub fn with_tenant(mut self, tenant: Tenant) -> Endpoint {
+    pub fn with_tenant(mut self, tenant: Tenant) -> ApiEndpoint {
         self.tenant = Some(tenant);
         self
     }
 
     /// The same endpoint addressing the default tenant (clause 4.14).
     #[must_use]
-    pub fn without_tenant(mut self) -> Endpoint {
+    pub fn without_tenant(mut self) -> ApiEndpoint {
         self.tenant = None;
         self
     }
 
     /// The same endpoint without a further `Link`.
     #[must_use]
-    pub fn without_link(mut self) -> Endpoint {
+    pub fn without_link(mut self) -> ApiEndpoint {
         self.link = None;
         self
     }
@@ -228,11 +228,11 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::RelativeContextReference`] when the context holds a relative reference and is not a
-    /// single reference, [`EndpointError::ProfileWithoutContextLink`] when the endpoint states a context profile and
-    /// the context is not a single reference, and [`EndpointError::Context`] when the context reference cannot be
+    /// Returns [`ApiEndpointError::RelativeContextReference`] when the context holds a relative reference and is not a
+    /// single reference, [`ApiEndpointError::ProfileWithoutContextLink`] when the endpoint states a context profile and
+    /// the context is not a single reference, and [`ApiEndpointError::Context`] when the context reference cannot be
     /// carried in a `Link` header.
-    pub fn with_context(mut self, context: Context) -> Result<Endpoint, EndpointError> {
+    pub fn with_context(mut self, context: Context) -> Result<ApiEndpoint, ApiEndpointError> {
         check_profile(Some(&context), self.context_profile.as_ref())?;
         self.context_link = context_link(Some(&context))?;
         self.context = Some(context);
@@ -241,7 +241,7 @@ impl Endpoint {
 
     /// The same endpoint with the default context.
     #[must_use]
-    pub fn without_context(mut self) -> Endpoint {
+    pub fn without_context(mut self) -> ApiEndpoint {
         self.context = None;
         self.context_link = None;
         self
@@ -249,21 +249,21 @@ impl Endpoint {
 
     /// The same endpoint delivering the context of request bodies as `delivery` says.
     #[must_use]
-    pub const fn with_context_delivery(mut self, delivery: ContextDelivery) -> Endpoint {
+    pub const fn with_context_delivery(mut self, delivery: ContextDelivery) -> ApiEndpoint {
         self.context_delivery = delivery;
         self
     }
 
     /// The same endpoint stating `prefer` on every request.
     #[must_use]
-    pub fn with_prefer(mut self, prefer: Prefer) -> Endpoint {
+    pub fn with_prefer(mut self, prefer: Prefer) -> ApiEndpoint {
         self.prefer = Some(prefer);
         self
     }
 
     /// The same endpoint stating no preference.
     #[must_use]
-    pub fn without_prefer(mut self) -> Endpoint {
+    pub fn without_prefer(mut self) -> ApiEndpoint {
         self.prefer = None;
         self
     }
@@ -275,14 +275,14 @@ impl Endpoint {
     /// the operation's own (for instance `application/json` to a `GeoJSON` query) fails to decode, as a negative test
     /// expects.
     #[must_use]
-    pub fn with_accept(mut self, accept: impl Into<Accept>) -> Endpoint {
+    pub fn with_accept(mut self, accept: impl Into<Accept>) -> ApiEndpoint {
         self.accept = Some(accept.into());
         self
     }
 
     /// The same endpoint accepting the representation each operation asks for.
     #[must_use]
-    pub fn without_accept(mut self) -> Endpoint {
+    pub fn without_accept(mut self) -> ApiEndpoint {
         self.accept = None;
         self
     }
@@ -292,10 +292,10 @@ impl Endpoint {
     /// ```
     /// use headers::IfNoneMatch;
     /// use http::header;
-    /// use ngsi_ld::http::Endpoint;
+    /// use ngsi_ld::http::ApiEndpoint;
     /// use url::Url;
     ///
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://localhost:9090/ngsi-ld/v1/")?)
     ///     .build()?
     ///     .with_header(IfNoneMatch::any())?;
@@ -305,11 +305,11 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ReservedHeader`] for a header the request pipeline sets itself.
-    pub fn with_header<H: Header>(mut self, header: H) -> Result<Endpoint, EndpointError> {
+    /// Returns [`ApiEndpointError::ReservedHeader`] for a header the request pipeline sets itself.
+    pub fn with_header<H: Header>(mut self, header: H) -> Result<ApiEndpoint, ApiEndpointError> {
         if is_reserved(H::name()) {
             // The error owns the name; a header name is a static or shared value, so cloning it is cheap.
-            return Err(EndpointError::ReservedHeader { name: H::name().clone() });
+            return Err(ApiEndpointError::ReservedHeader { name: H::name().clone() });
         }
         self.headers.typed_insert(header);
         Ok(self)
@@ -321,12 +321,12 @@ impl Endpoint {
     ///
     /// ```
     /// use http::{HeaderName, HeaderValue};
-    /// use ngsi_ld::http::Endpoint;
+    /// use ngsi_ld::http::ApiEndpoint;
     /// use url::Url;
     ///
     /// // A header of the client's own, which no NGSI-LD rule names.
     /// const USER: HeaderName = HeaderName::from_static("x-user");
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://localhost:9090/ngsi-ld/v1/")?)
     ///     .build()?
     ///     .with_header_field(USER, HeaderValue::from_static("fleet-operator"))?;
@@ -336,17 +336,17 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ReservedHeader`] for a header the request pipeline sets itself.
-    pub fn with_header_field(mut self, name: HeaderName, value: HeaderValue) -> Result<Endpoint, EndpointError> {
+    /// Returns [`ApiEndpointError::ReservedHeader`] for a header the request pipeline sets itself.
+    pub fn with_header_field(mut self, name: HeaderName, value: HeaderValue) -> Result<ApiEndpoint, ApiEndpointError> {
         if is_reserved(&name) {
-            return Err(EndpointError::ReservedHeader { name });
+            return Err(ApiEndpointError::ReservedHeader { name });
         }
         self.headers.insert(name, value);
         Ok(self)
     }
 }
 
-impl Endpoint {
+impl ApiEndpoint {
     /// The same endpoint naming `profile` in the `profile` parameter of the link to its context, such as
     /// `https://uri.etsi.org/ngsi-ld/profile/version` (clause 6.3.21). Without a context of its own, the profile rides
     /// on a link to the core context. A request whose body carries the context (`application/ld+json`) carries no
@@ -355,8 +355,8 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ProfileWithoutContextLink`] when the context is not a single reference.
-    pub fn with_context_profile(mut self, profile: IriBuf) -> Result<Endpoint, EndpointError> {
+    /// Returns [`ApiEndpointError::ProfileWithoutContextLink`] when the context is not a single reference.
+    pub fn with_context_profile(mut self, profile: IriBuf) -> Result<ApiEndpoint, ApiEndpointError> {
         check_profile(self.context.as_ref(), Some(&profile))?;
         self.context_profile = Some(profile);
         Ok(self)
@@ -364,7 +364,7 @@ impl Endpoint {
 
     /// The same endpoint naming no profile in the link to its context.
     #[must_use]
-    pub fn without_context_profile(mut self) -> Endpoint {
+    pub fn without_context_profile(mut self) -> ApiEndpoint {
         self.context_profile = None;
         self
     }
@@ -382,10 +382,10 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ContextLink`] when a link-value of `link` names a JSON-LD context.
-    pub fn with_link(mut self, link: Link) -> Result<Endpoint, EndpointError> {
+    /// Returns [`ApiEndpointError::ContextLink`] when a link-value of `link` names a JSON-LD context.
+    pub fn with_link(mut self, link: Link) -> Result<ApiEndpoint, ApiEndpointError> {
         if link.values().iter().any(LinkValue::is_context_link) {
-            return Err(EndpointError::ContextLink);
+            return Err(ApiEndpointError::ContextLink);
         }
         self.link = Some(link);
         Ok(self)
@@ -398,7 +398,7 @@ impl Endpoint {
 /// section 3.2), so `</ngsi-ld/v1/jsonldContexts/fleet>` names a context the broker stores. Any other context
 /// travels whole in a body, where nothing resolves a relative reference for the broker, so every reference it holds
 /// must be absolute.
-fn context_link(context: Option<&Context>) -> Result<Option<Link>, EndpointError> {
+fn context_link(context: Option<&Context>) -> Result<Option<Link>, ApiEndpointError> {
     if let Some(reference) = context
         .filter(|context| context.link_target().is_none())
         .into_iter()
@@ -406,14 +406,14 @@ fn context_link(context: Option<&Context>) -> Result<Option<Link>, EndpointError
         .find(|reference| !reference.is_absolute())
     {
         // The error owns the reference it names.
-        return Err(EndpointError::RelativeContextReference { reference: reference.clone() });
+        return Err(ApiEndpointError::RelativeContextReference { reference: reference.clone() });
     }
     context
         .and_then(Context::link_target)
         // The header owns its target, and the endpoint keeps the context it renders.
         .map(|target| Link::try_json_ld_context(target.clone()))
         .transpose()
-        .map_err(EndpointError::Context)
+        .map_err(ApiEndpointError::Context)
 }
 
 /// The link to the context with `profile` as its `profile` parameter (clause 6.3.21): to the endpoint's context when
@@ -426,9 +426,9 @@ pub(crate) fn profiled_context_link(context: Option<&Context>, profile: &IriBuf)
 }
 
 /// Refuses `profile` beside `context` when the context is not a single reference, which no `Link` header carries.
-const fn check_profile(context: Option<&Context>, profile: Option<&IriBuf>) -> Result<(), EndpointError> {
+const fn check_profile(context: Option<&Context>, profile: Option<&IriBuf>) -> Result<(), ApiEndpointError> {
     match (context, profile) {
-        (Some(context), Some(_)) if context.link_target().is_none() => Err(EndpointError::ProfileWithoutContextLink),
+        (Some(context), Some(_)) if context.link_target().is_none() => Err(ApiEndpointError::ProfileWithoutContextLink),
         (Some(_) | None, Some(_) | None) => Ok(()),
     }
 }
@@ -455,8 +455,8 @@ fn is_reserved(name: &HeaderName) -> bool {
 mod tests {
     use crate::{
         http::{
-            Endpoint,
-            EndpointError,
+            ApiEndpoint,
+            ApiEndpointError,
             endpoint::{is_reserved, profiled_context_link},
             headers::{Accept, Link, LinkValue, NgsiLdEntityMap, NgsiLdSnapshot, NgsiLdTenant, Prefer, RelationType},
         },
@@ -468,8 +468,8 @@ mod tests {
     use pretty_assertions::assert_eq;
     use url::Url;
 
-    fn endpoint() -> Endpoint {
-        Endpoint::builder()
+    fn endpoint() -> ApiEndpoint {
+        ApiEndpoint::builder()
             .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
             .build()
             .unwrap()
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn a_root_without_a_trailing_slash_gets_one() {
-        let endpoint = Endpoint::builder()
+        let endpoint = ApiEndpoint::builder()
             .base_url(Url::parse("http://broker.test/ngsi-ld/v1").unwrap())
             .build()
             .unwrap();
@@ -488,8 +488,8 @@ mod tests {
     fn a_root_with_a_query_or_fragment_is_rejected() {
         for url in ["http://broker.test/ngsi-ld/v1/?x=1", "http://broker.test/ngsi-ld/v1/#x"] {
             assert!(matches!(
-                Endpoint::builder().base_url(Url::parse(url).unwrap()).build(),
-                Err(EndpointError::QueryOrFragment)
+                ApiEndpoint::builder().base_url(Url::parse(url).unwrap()).build(),
+                Err(ApiEndpointError::QueryOrFragment)
             ));
         }
     }
@@ -497,8 +497,8 @@ mod tests {
     #[test]
     fn a_url_that_cannot_be_a_base_is_rejected() {
         assert!(matches!(
-            Endpoint::builder().base_url(Url::parse("mailto:broker@example.org").unwrap()).build(),
-            Err(EndpointError::NotABase)
+            ApiEndpoint::builder().base_url(Url::parse("mailto:broker@example.org").unwrap()).build(),
+            Err(ApiEndpointError::NotABase)
         ));
     }
 
@@ -534,7 +534,10 @@ mod tests {
                 ContextEntry::from(IriRefBuf::new("../b.jsonld").unwrap()),
             ]),
         ] {
-            assert!(matches!(endpoint().with_context(context), Err(EndpointError::RelativeContextReference { .. })));
+            assert!(matches!(
+                endpoint().with_context(context),
+                Err(ApiEndpointError::RelativeContextReference { .. })
+            ));
         }
     }
 
@@ -544,7 +547,7 @@ mod tests {
         assert_eq!(endpoint.headers()[&header::IF_NONE_MATCH], "*");
         assert!(matches!(
             endpoint.with_header(ContentType::json()),
-            Err(EndpointError::ReservedHeader { name }) if name == header::CONTENT_TYPE
+            Err(ApiEndpointError::ReservedHeader { name }) if name == header::CONTENT_TYPE
         ));
     }
 
@@ -561,7 +564,7 @@ mod tests {
             assert!(matches!(
                 // The endpoint takes the name it refuses; the loop keeps comparing against its own.
                 endpoint.clone().with_header_field(name.clone(), HeaderValue::from_static("x")),
-                Err(EndpointError::ReservedHeader { name: refused }) if refused == name
+                Err(ApiEndpointError::ReservedHeader { name: refused }) if refused == name
             ));
         }
     }
@@ -587,7 +590,7 @@ mod tests {
         }
         assert!(!is_reserved(&header::VIA));
         assert!(!is_reserved(&header::IF_NONE_MATCH));
-        assert!(matches!(endpoint.with_header(ContentLength(1)), Err(EndpointError::ReservedHeader { .. })));
+        assert!(matches!(endpoint.with_header(ContentLength(1)), Err(ApiEndpointError::ReservedHeader { .. })));
     }
 
     #[test]
@@ -611,16 +614,16 @@ mod tests {
         let array = Context::from(vec![ContextEntry::from(IriRefBuf::new("https://example.org/a.jsonld").unwrap())]);
         assert!(matches!(
             endpoint.clone().with_context(array.clone()),
-            Err(EndpointError::ProfileWithoutContextLink)
+            Err(ApiEndpointError::ProfileWithoutContextLink)
         ));
         assert!(matches!(
-            Endpoint::builder()
+            ApiEndpoint::builder()
                 .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
                 .context(array)
                 .build()
                 .unwrap()
                 .with_context_profile(profile),
-            Err(EndpointError::ProfileWithoutContextLink)
+            Err(ApiEndpointError::ProfileWithoutContextLink)
         ));
         assert_eq!(endpoint.without_context_profile().context_profile(), None);
     }
@@ -633,7 +636,7 @@ mod tests {
         let endpoint = endpoint().with_link(Link::try_new(profile).unwrap()).unwrap();
         assert!(endpoint.link().is_some());
         let context = Link::try_json_ld_context(IriRefBuf::new("https://example.org/context.jsonld").unwrap()).unwrap();
-        assert!(matches!(endpoint.with_link(context), Err(EndpointError::ContextLink)));
+        assert!(matches!(endpoint.with_link(context), Err(ApiEndpointError::ContextLink)));
     }
 
     #[test]

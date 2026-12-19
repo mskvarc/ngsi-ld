@@ -9,8 +9,8 @@ use http::{HeaderValue, Response, header::LINK};
 use iri_rs::IriRefBuf;
 use ngsi_ld::{
     http::{
+        ApiEndpoint,
         ContextDelivery,
-        Endpoint,
         Page,
         ResponseContext,
         Retrieved,
@@ -33,8 +33,8 @@ const B: &str = "urn:ngsi-ld:Vehicle:B9211";
 
 /// The endpoint asking for `accept` and naming `context` as the `@context` of the client, which a request with a body
 /// carries in it, as `application/ld+json`.
-fn json_ld_body_endpoint(accept: NgsiLdMediaType, context: Context) -> Endpoint {
-    Endpoint::builder()
+fn json_ld_body_endpoint(accept: NgsiLdMediaType, context: Context) -> ApiEndpoint {
+    ApiEndpoint::builder()
         .base_url(Url::parse(ROOT).unwrap())
         .context(context)
         .context_delivery(ContextDelivery::LdJsonBody)
@@ -212,7 +212,7 @@ fn a_request_with_a_profile_link_is_answered_with_a_link_naming_its_context_alon
     let id = vehicle_id();
     let retrieve = RetrieveEntity::builder().id(&id).format(Lossless::Normalized).build();
     for (context, named) in [(None, CORE_CONTEXT.as_str()), (Some(reference(CONTEXT)), CONTEXT)] {
-        let endpoint = Endpoint::builder()
+        let endpoint = ApiEndpoint::builder()
             .base_url(Url::parse(ROOT).unwrap())
             .maybe_context(context)
             .build()
@@ -237,7 +237,7 @@ fn a_malformed_context_link_is_answered_as_no_link_in_either_placement() {
         let answer = Answer::outcome(Retrieved::builder().body(returned_vehicle(id.as_str(), 80)).build());
         let script = Script::builder()
             .endpoint(
-                Endpoint::builder()
+                ApiEndpoint::builder()
                     .base_url(Url::parse(ROOT).unwrap())
                     .accept(Accept::new(accept))
                     .build()

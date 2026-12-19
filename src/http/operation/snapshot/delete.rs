@@ -13,14 +13,14 @@ use crate::{http::path::ResourcePath, snapshot::SnapshotId};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{DeleteSnapshot, Operation},
 ///     },
 ///     snapshot::SnapshotId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = SnapshotId::from(iri!("urn:ngsi-ld:Snapshot:1"));

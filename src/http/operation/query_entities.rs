@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         QueryParameter,
         RequestError,
@@ -72,7 +72,7 @@ mod body;
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, QueryEntities},
 ///     },
 ///     model::Lossless,
@@ -80,7 +80,7 @@ mod body;
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles: SelectorType = "Vehicle".parse()?;
@@ -217,11 +217,11 @@ macro_rules! query_operation {
         }
 
         impl BuildsRequest for QueryEntities<'_, $format, $completeness> {
-            fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 parts(self, Reach::Stated)?.into_request(endpoint, scope)
             }
 
-            fn scoped_snapshot_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_snapshot_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 parts(self, Reach::Snapshot)?.into_request(endpoint, scope)
             }
         }

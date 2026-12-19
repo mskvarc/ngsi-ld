@@ -54,7 +54,7 @@ pub(super) mod selection;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{
 ///             NormalizedTemporal,
 ///             Operation,
@@ -67,7 +67,7 @@ pub(super) mod selection;
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
@@ -100,7 +100,7 @@ pub struct NormalizedTemporal;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{
 ///             Operation,
 ///             RetrieveTemporalEvolution,
@@ -113,7 +113,7 @@ pub struct NormalizedTemporal;
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
@@ -150,7 +150,7 @@ pub struct SimplifiedTemporal;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Aggregated, Operation, RetrieveTemporalEvolution, TemporalSelection},
 ///     },
 ///     model::{EntityId, evolution::AggregationMethod},
@@ -158,7 +158,7 @@ pub struct SimplifiedTemporal;
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));

@@ -3,8 +3,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -38,14 +38,14 @@ use http::{Method, Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{MergeEntity, Operation},
 ///     },
 ///     model::{EntityFragment, EntityId},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -91,7 +91,7 @@ impl<C: Completeness> Operation for MergeEntity<'_, C> {
 }
 
 impl<C: Completeness> BuildsRequest for MergeEntity<'_, C> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         check_fragment_target(self.id, C::get(Seal::new(), &self.fragment.id))?;
         let query = merge_query(self.entity_type, self.observed_at);
         RequestParts::resource(Method::PATCH, ResourcePath::entity(self.id), query)
@@ -111,14 +111,14 @@ impl<C: Completeness> BuildsRequest for MergeEntity<'_, C> {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{MergeSimplifiedEntity, Operation},
 ///     },
 ///     model::{EntityId, SimplifiedFragment},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -164,7 +164,7 @@ impl Operation for MergeSimplifiedEntity<'_> {
 }
 
 impl BuildsRequest for MergeSimplifiedEntity<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         check_fragment_target(self.id, self.fragment.id())?;
         let mut query = merge_query(self.entity_type, self.observed_at);
         // `format` is the parameter Table 6.5.3.4-1 defines for this; `options=keyValues` is its deprecated synonym.

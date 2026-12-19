@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -35,14 +35,14 @@ use http::{Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{BatchUpsert, Operation, UpsertMode},
 ///     },
 ///     model::Entity,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles = [Entity::builder()
@@ -86,7 +86,7 @@ impl Operation for BatchUpsert<'_> {
 }
 
 impl BuildsRequest for BatchUpsert<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         self.mode.push_query(&mut query);
         documents(BatchResource::Upsert, query, self.entities, |entity| write_entity(entity, self.form))?

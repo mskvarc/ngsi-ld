@@ -5,7 +5,7 @@
 //! Every type implements [`Operation`]: it builds its HTTP request through the crate's one request pipeline and reads
 //! the response into the outcomes its table lists.
 //!
-//! The binding is sans-IO: an operation turns into an `http::Request` against an [`Endpoint`](crate::http::Endpoint),
+//! The binding is sans-IO: an operation turns into an `http::Request` against an [`ApiEndpoint`](crate::http::ApiEndpoint),
 //! and an `http::Response`, however it was obtained, turns into the operation's outcome.
 //!
 //! ```
@@ -14,8 +14,8 @@
 //! use iri_rs::iri;
 //! use ngsi_ld::{
 //!     http::{
+//!         ApiEndpoint,
 //!         CreateOutcome,
-//!         Endpoint,
 //!         ResponseContext,
 //!         operation::{CreateEntity, Operation},
 //!     },
@@ -23,7 +23,7 @@
 //! };
 //! use url::Url;
 //!
-//! let endpoint = Endpoint::builder()
+//! let endpoint = ApiEndpoint::builder()
 //!     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 //!     .build()?;
 //! let vehicle = Entity::builder()

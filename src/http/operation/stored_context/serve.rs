@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -41,14 +41,14 @@ use jstrict::Value as Json;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, ServeContext},
 ///     },
 ///     model::ContextId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
@@ -82,14 +82,14 @@ pub struct ServeContext<'a> {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, ServeContextDetails},
 ///     },
 ///     model::ContextId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
@@ -129,14 +129,14 @@ pub struct ServeContextDetails<'a> {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, ServeContextWithCore},
 ///     },
 ///     model::{ConformanceVersion, ContextId},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
@@ -161,7 +161,7 @@ pub struct ServeContextWithCore<'a> {
 }
 
 /// Builds the GET of the stored context `id` in the representation `details` names.
-fn request(id: &ContextId, details: Details, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+fn request(id: &ContextId, details: Details, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
     details.get(ResourcePath::stored_context(id), |_| ()).into_request(endpoint, scope)
 }
 
@@ -181,7 +181,7 @@ impl Operation for ServeContext<'_> {
 }
 
 impl BuildsRequest for ServeContext<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         request(self.id, Details::Summary(self.details), endpoint, scope)
     }
 }
@@ -197,7 +197,7 @@ impl Operation for ServeContextDetails<'_> {
 }
 
 impl BuildsRequest for ServeContextDetails<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         request(self.id, Details::Detailed, endpoint, scope)
     }
 }
@@ -213,7 +213,7 @@ impl Operation for ServeContextWithCore<'_> {
 }
 
 impl BuildsRequest for ServeContextWithCore<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         query.push(QueryParameter::Core, self.core);
         RequestParts::resource(Method::GET, ResourcePath::stored_context(self.id), query)

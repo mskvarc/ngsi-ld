@@ -11,8 +11,8 @@ use iri_rs::{IriRefBuf, iri};
 use ngsi_ld::{
     client::{Client, ReqwestTransport, Transport},
     http::{
+        ApiEndpoint,
         CreateOutcome,
-        Endpoint,
         Page,
         ResponseContext,
         headers::OptionalHeader,
@@ -72,7 +72,7 @@ fn assert_fast_vehicles(page: &Page<Entity<Output>>) {
 }
 
 /// A script answering as `endpoint` the query of the vehicles, `calls` times, with [`fast_vehicles`].
-fn query_script(endpoint: Endpoint, calls: Calls) -> Arc<Script> {
+fn query_script(endpoint: ApiEndpoint, calls: Calls) -> Arc<Script> {
     let vehicles = vehicles();
     let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
     let expectation = Expectation::of(&query).answer(Answer::outcome(fast_vehicles())).calls(calls);
@@ -80,7 +80,7 @@ fn query_script(endpoint: Endpoint, calls: Calls) -> Arc<Script> {
 }
 
 /// A client sending to `endpoint` over `reqwest` with its default settings.
-fn client(endpoint: &Endpoint) -> Client<ReqwestTransport> {
+fn client(endpoint: &ApiEndpoint) -> Client<ReqwestTransport> {
     Client::builder()
         .base_url(endpoint.base_url().clone())
         .transport(ReqwestTransport::try_default().unwrap())
@@ -183,13 +183,13 @@ async fn a_server_taking_over_a_socket_that_refused_connections_serves_on_its_po
 }
 
 /// The endpoint whose API root is `/{prefix}/ngsi-ld/v1/` under the address of `server`.
-fn endpoint_under(server: &Server, prefix: &str) -> Endpoint {
+fn endpoint_under(server: &Server, prefix: &str) -> ApiEndpoint {
     let base_url = Url::parse(&format!("http://{}/{prefix}/ngsi-ld/v1/", server.local_addr())).unwrap();
-    Endpoint::builder().base_url(base_url).build().unwrap()
+    ApiEndpoint::builder().base_url(base_url).build().unwrap()
 }
 
 /// A script answering as `endpoint` the query of the vehicles with the page of the one vehicle `id`.
-fn one_vehicle_script(endpoint: Endpoint, id: &str) -> Arc<Script> {
+fn one_vehicle_script(endpoint: ApiEndpoint, id: &str) -> Arc<Script> {
     let vehicles = vehicles();
     let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
     let page = Page::builder().items([returned_vehicle(id.parse().unwrap(), 80)]).total(1).build();
@@ -198,7 +198,7 @@ fn one_vehicle_script(endpoint: Endpoint, id: &str) -> Arc<Script> {
 }
 
 /// The ids of the vehicles a query sent to `endpoint` returns.
-async fn queried_ids(endpoint: &Endpoint) -> Vec<String> {
+async fn queried_ids(endpoint: &ApiEndpoint) -> Vec<String> {
     let page = client(endpoint).entities().query().entity_type("Vehicle").send().await.unwrap();
     page.items().iter().map(|vehicle| vehicle.id.to_string()).collect()
 }
@@ -233,7 +233,7 @@ async fn a_request_below_no_root_is_answered_with_404_and_reaches_no_script() {
 async fn the_script_whose_root_is_the_longest_a_path_is_below_answers_it() {
     let server = Server::bind(LOOPBACK).unwrap();
     let address = server.local_addr();
-    let everywhere = Endpoint::builder()
+    let everywhere = ApiEndpoint::builder()
         .base_url(Url::parse(&format!("http://{address}/")).unwrap())
         .build()
         .unwrap();
@@ -254,7 +254,7 @@ async fn the_script_whose_root_is_the_longest_a_path_is_below_answers_it() {
 async fn two_scripts_answering_below_the_same_root_are_refused() {
     let server = Server::bind(LOOPBACK).unwrap();
     let first = one_vehicle_script(endpoint_under(&server, "east"), "urn:ngsi-ld:Vehicle:E1");
-    let elsewhere = Endpoint::builder()
+    let elsewhere = ApiEndpoint::builder()
         .base_url(Url::parse("http://source.test/east/ngsi-ld/v1/").unwrap())
         .build()
         .unwrap();
@@ -270,7 +270,7 @@ async fn two_scripts_answering_below_the_same_root_are_refused() {
 
 /// A script answering as `endpoint` the query of the vehicles with [`fast_vehicles`], the first time once `delay` has
 /// passed, then at once.
-fn delayed_query_script(endpoint: Endpoint, delay: Duration) -> Arc<Script> {
+fn delayed_query_script(endpoint: ApiEndpoint, delay: Duration) -> Arc<Script> {
     let vehicles = vehicles();
     let query = QueryEntities::builder().entity_type(&vehicles).format(Lossless::Normalized).build();
     let expectation = Expectation::of(&query)

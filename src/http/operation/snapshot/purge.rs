@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -34,14 +34,14 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, PurgeSnapshots},
 ///     },
 ///     query::q::Query,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let low_priority: Query = "snapshotPriority<3".parse()?;
@@ -74,7 +74,7 @@ impl Operation for PurgeSnapshots<'_> {
 }
 
 impl BuildsRequest for PurgeSnapshots<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         query.push(QueryParameter::Q, self.q);
         RequestParts::resource(Method::DELETE, ResourcePath::snapshots(), query).into_request(endpoint, scope)

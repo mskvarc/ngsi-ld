@@ -2,7 +2,7 @@
 //! its response and no body.
 
 use crate::http::{
-    Endpoint,
+    ApiEndpoint,
     RequestError,
     ResponseContext,
     ResponseError,
@@ -110,7 +110,7 @@ impl<O: LocalScopeOperation + HeadOperation> HeadOperation for WithLocality<'_, 
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         ResponseContext,
 ///         operation::{Head, Operation, RetrieveEntity},
 ///     },
@@ -118,7 +118,7 @@ impl<O: LocalScopeOperation + HeadOperation> HeadOperation for WithLocality<'_, 
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -159,7 +159,7 @@ impl<'a, O: HeadOperation> Head<'a, O> {
 impl<O: HeadOperation> Sealed for Head<'_, O> {}
 
 impl<O: HeadOperation> BuildsRequest for Head<'_, O> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut request = self.operation.scoped_request(endpoint, scope)?;
         if request.method() != Method::GET {
             return Err(ArgumentError::HeadWithoutGet.into());

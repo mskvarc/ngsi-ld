@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -33,14 +33,14 @@ use http::{Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, RetrieveEntityTypeInfo},
 ///     },
 ///     model::EntityTypeName,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicle: EntityTypeName = "Vehicle".parse()?;
@@ -74,7 +74,7 @@ impl Operation for RetrieveEntityTypeInfo<'_> {
 }
 
 impl BuildsRequest for RetrieveEntityTypeInfo<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         request(
             ResourcePath::entity_type(self.entity_type),
             Details::Summary(SummaryDetails::Implied),

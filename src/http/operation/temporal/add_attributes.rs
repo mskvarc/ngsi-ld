@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -41,14 +41,14 @@ use http::{Method, Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{AddTemporalAttributes, Operation},
 ///     },
 ///     model::{AttributeName, EntityId, Input, Property, evolution::TemporalAttributes},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:B9211"));
@@ -103,7 +103,7 @@ impl Operation for AddTemporalAttributes<'_> {
 }
 
 impl BuildsRequest for AddTemporalAttributes<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let id = match self.id_member {
             EntityIdMember::Written => Some(self.id),
             EntityIdMember::Omitted => None,

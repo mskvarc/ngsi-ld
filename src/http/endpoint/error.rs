@@ -1,4 +1,4 @@
-//! Why an API root or a setting of an [`Endpoint`](crate::http::Endpoint) is refused.
+//! Why an API root or a setting of an [`ApiEndpoint`](crate::http::ApiEndpoint) is refused.
 
 use crate::http::headers::LinkBuildError;
 use http::HeaderName;
@@ -7,7 +7,7 @@ use iri_rs::IriRefBuf;
 /// Why a URL cannot be an API root, or a setting cannot be stated on every request.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
-pub enum EndpointError {
+pub enum ApiEndpointError {
     /// The URL has no hierarchical path to append resource paths to (a `mailto:` or `data:` URL).
     #[error("the API root must be a URL with a path")]
     NotABase,
@@ -20,9 +20,9 @@ pub enum EndpointError {
     /// A header the request pipeline sets itself from the operation and the endpoint (`Accept`, `Content-Type`,
     /// `Content-Length`, `Content-Encoding`, `Transfer-Encoding`, `Host`, `Link`, `Prefer`, `NGSILD-Tenant`,
     /// `NGSILD-EntityMap`, `NGSILD-Snapshot`), which an extra header must not override or contradict;
-    /// [`Endpoint::with_accept`](crate::http::Endpoint::with_accept),
-    /// [`Endpoint::with_prefer`](crate::http::Endpoint::with_prefer) and
-    /// [`Endpoint::with_link`](crate::http::Endpoint::with_link) state the ones a caller chooses.
+    /// [`ApiEndpoint::with_accept`](crate::http::ApiEndpoint::with_accept),
+    /// [`ApiEndpoint::with_prefer`](crate::http::ApiEndpoint::with_prefer) and
+    /// [`ApiEndpoint::with_link`](crate::http::ApiEndpoint::with_link) state the ones a caller chooses.
     #[error("the {name} header is set by the request pipeline")]
     ReservedHeader {
         /// The header.

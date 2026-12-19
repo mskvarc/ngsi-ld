@@ -1,6 +1,6 @@
 //! The binding of an NGSI-LD operation to HTTP: how its request is built and how its response is read.
 
-use crate::http::{Endpoint, RequestError, ResponseContext, ResponseError, operation::sealed, request::scope::RequestScope};
+use crate::http::{ApiEndpoint, RequestError, ResponseContext, ResponseError, operation::sealed, request::scope::RequestScope};
 use bytes::Bytes;
 use http::{Request, Response};
 
@@ -19,7 +19,7 @@ pub trait Operation: sealed::Sealed + sealed::BuildsRequest {
     ///
     /// Returns [`RequestError`] when the parameters are a combination the specification refuses, such as
     /// `limit=0` without `count` (clause 6.3.13).
-    fn to_request(&self, endpoint: &Endpoint) -> Result<Request<Bytes>, RequestError> {
+    fn to_request(&self, endpoint: &ApiEndpoint) -> Result<Request<Bytes>, RequestError> {
         self.scoped_request(endpoint, RequestScope::on_tenant(endpoint.tenant()))
     }
 

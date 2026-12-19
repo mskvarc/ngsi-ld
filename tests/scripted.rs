@@ -7,9 +7,9 @@ mod fixtures {
     use iri_rs::{IriRefBuf, iri};
     use ngsi_ld::{
         http::{
+            ApiEndpoint,
             BatchEntityError,
             BatchOperationResult,
-            Endpoint,
             Page,
             headers::{ContentRange, ContentRangeSize, GeoJsonBody, NgsiLdEntityMap, OptionalHeader, Prefer},
         },
@@ -26,14 +26,14 @@ mod fixtures {
     pub(crate) const ROOT: &str = "http://broker.test/ngsi-ld/v1/";
 
     /// The endpoint the scripts answer as, on the default tenant.
-    pub(crate) fn endpoint() -> Endpoint {
-        Endpoint::builder().base_url(Url::parse(ROOT).unwrap()).build().unwrap()
+    pub(crate) fn endpoint() -> ApiEndpoint {
+        ApiEndpoint::builder().base_url(Url::parse(ROOT).unwrap()).build().unwrap()
     }
 
     /// The endpoint the scripts answer as, on the default tenant, preferring `body=json`: the `@context` of a
     /// `GeoJSON` body in a `Link` (clause 6.3.6).
-    pub(crate) fn body_json_endpoint() -> Endpoint {
-        Endpoint::builder()
+    pub(crate) fn body_json_endpoint() -> ApiEndpoint {
+        ApiEndpoint::builder()
             .base_url(Url::parse(ROOT).unwrap())
             .prefer(Prefer::builder().geo_json_body(GeoJsonBody::Json).build().unwrap())
             .build()
@@ -150,7 +150,7 @@ mod answering {
     use bytes::Bytes;
     use http::{Request, Response};
     use ngsi_ld::{
-        http::{Endpoint, ResponseContext, ResponseError},
+        http::{ApiEndpoint, ResponseContext, ResponseError},
         scripted::{Answer, Answerable, Expectation, Script},
     };
     use pretty_assertions::assert_eq;
@@ -158,7 +158,7 @@ mod answering {
 
     /// The request `operation` builds for a script on `endpoint` that answers it with `answer`, and the response of the
     /// script. The script is verified: the request matched its expectation.
-    pub(crate) fn exchanged_on<O: Answerable>(endpoint: Endpoint, operation: &O, answer: Answer<O::Outcome>) -> (Request<Bytes>, Response<Bytes>) {
+    pub(crate) fn exchanged_on<O: Answerable>(endpoint: ApiEndpoint, operation: &O, answer: Answer<O::Outcome>) -> (Request<Bytes>, Response<Bytes>) {
         let script = Script::builder()
             .endpoint(endpoint)
             .expectation(Expectation::of(operation).answer(answer))
@@ -172,7 +172,7 @@ mod answering {
 
     /// What `operation` reads from the answer to its own request of a script on `endpoint` that answers it with
     /// `answer`. The script is verified: the request matched its expectation.
-    pub(crate) fn answered_on<O: Answerable>(endpoint: Endpoint, operation: &O, answer: Answer<O::Outcome>) -> Result<O::Outcome, ResponseError> {
+    pub(crate) fn answered_on<O: Answerable>(endpoint: ApiEndpoint, operation: &O, answer: Answer<O::Outcome>) -> Result<O::Outcome, ResponseError> {
         let (request, response) = exchanged_on(endpoint, operation, answer);
         operation.decode(&ResponseContext::new(&request), response)
     }
@@ -183,7 +183,7 @@ mod answering {
     }
 
     /// Asserts that `operation` reads `outcome` back, equal, from the answer a script on `endpoint` writes for it.
-    pub(crate) fn assert_reads_back_on<O: Answerable<Outcome: Clone + Debug + PartialEq>>(endpoint: Endpoint, operation: &O, outcome: &O::Outcome) {
+    pub(crate) fn assert_reads_back_on<O: Answerable<Outcome: Clone + Debug + PartialEq>>(endpoint: ApiEndpoint, operation: &O, outcome: &O::Outcome) {
         // The script owns the answer it writes, and the comparison keeps the outcome scripted.
         assert_eq!(&answered_on(endpoint, operation, Answer::outcome(outcome.clone())).unwrap(), outcome);
     }

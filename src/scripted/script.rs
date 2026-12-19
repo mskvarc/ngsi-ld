@@ -1,7 +1,7 @@
 //! A script: the expectations of an endpoint, the requests they answer, and the check that they were met.
 
 use crate::{
-    http::Endpoint,
+    http::ApiEndpoint,
     scripted::{
         Answerable,
         Expectation,
@@ -27,7 +27,7 @@ pub(super) mod rule;
 /// The canned answers of an endpoint: a scripted broker for testing a client, or a static context source that a broker
 /// forwards requests to.
 ///
-/// A script is built from the [`Endpoint`] it answers as and its expectations, which [`Script::builder`] renders
+/// A script is built from the [`ApiEndpoint`] it answers as and its expectations, which [`Script::builder`] renders
 /// through the request pipeline and whose answers it writes, refusing what cannot be answered. [`Script::respond`]
 /// answers a request with the first expectation, in declaration order, whose request it matches and that has a call
 /// left; a request no expectation matches is answered with an `OperationNotSupported` problem (NGSI-LD Table
@@ -65,7 +65,7 @@ pub(super) mod rule;
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     client::Client,
-///     http::{BatchOutcome, Endpoint, operation::DeleteEntity},
+///     http::{ApiEndpoint, BatchOutcome, operation::DeleteEntity},
 ///     model::EntityId,
 ///     scripted::{Answer, Expectation, Script},
 /// };
@@ -75,7 +75,7 @@ pub(super) mod rule;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
 /// let delete = DeleteEntity::builder().id(&id).build();
 /// let script = Script::builder()
-///     .endpoint(Endpoint::builder().base_url(root.clone()).build()?)
+///     .endpoint(ApiEndpoint::builder().base_url(root.clone()).build()?)
 ///     .expectation(Expectation::of(&delete).answer(Answer::outcome(BatchOutcome::Done)))
 ///     .build()?;
 ///
@@ -98,7 +98,7 @@ pub(super) mod rule;
 #[derive(Debug)]
 pub struct Script {
     /// The endpoint the script answers as.
-    endpoint: Endpoint,
+    endpoint: ApiEndpoint,
     /// The root of the endpoint, below which paths are compared.
     root: Root,
     /// The expectations, in declaration order.
@@ -124,7 +124,7 @@ impl Script {
     #[builder]
     pub fn new<'o>(
         #[builder(field)] expectations: Vec<Box<dyn Compile + 'o>>,
-        endpoint: Endpoint,
+        endpoint: ApiEndpoint,
         #[builder(default)] unmatched: Unmatched,
     ) -> Result<Script, ScriptError> {
         let root = Root::of(endpoint.base_url());
@@ -154,7 +154,7 @@ impl<'o, S: script_builder::State> ScriptBuilder<'o, S> {
 impl Script {
     /// The endpoint the script answers as, against which the requests of its expectations were built.
     #[must_use]
-    pub const fn endpoint(&self) -> &Endpoint {
+    pub const fn endpoint(&self) -> &ApiEndpoint {
         &self.endpoint
     }
 

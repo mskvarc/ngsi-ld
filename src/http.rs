@@ -10,7 +10,7 @@
 //! use iri_rs::iri;
 //! use ngsi_ld::{
 //!     http::{
-//!         Endpoint,
+//!         ApiEndpoint,
 //!         headers::NgsiLdTenant,
 //!         operation::{DeleteEntity, Operation},
 //!     },
@@ -18,7 +18,7 @@
 //! };
 //! use url::Url;
 //!
-//! let endpoint = Endpoint::builder()
+//! let endpoint = ApiEndpoint::builder()
 //!     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 //!     .build()?;
 //! let madrid: Tenant = "city-of-madrid".parse()?;
@@ -37,7 +37,7 @@
 //!
 //! # Endpoints and requests
 //!
-//! [`Endpoint`], [`EndpointError`], [`ContextDelivery`], [`RequestError`], [`ContextDeliveryError`],
+//! [`ApiEndpoint`], [`ApiEndpointError`], [`ContextDelivery`], [`RequestError`], [`ContextDeliveryError`],
 //! [`QueryParameter`].
 //!
 //! # Responses
@@ -80,7 +80,7 @@ pub use crate::http::{
     context_delivery::ContextDelivery,
     coverage::Coverage,
     delivery::{DeliveryError, NotificationDelivery},
-    endpoint::{Endpoint, error::EndpointError},
+    endpoint::{ApiEndpoint, error::ApiEndpointError},
     outcome::{BatchCreateOutcome, BatchOutcome, CreateOutcome, ResourceCreated, TemporalUpsertOutcome, UpdateOutcome, UpsertOutcome},
     page::Page,
     query_parameter::QueryParameter,

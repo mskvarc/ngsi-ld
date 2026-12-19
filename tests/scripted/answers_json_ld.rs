@@ -10,8 +10,8 @@ use iri_rs::IriRefBuf;
 use ngsi_ld::{
     client::Client,
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         Page,
         ResponseContext,
         ResponseError,
@@ -54,8 +54,8 @@ use url::Url;
 const CONTEXT: &str = "https://example.org/context.jsonld";
 
 /// The endpoint the scripts answer as, asking for `accept` and naming `context` as the `@context` of the client.
-fn endpoint_accepting(accept: Accept, context: Option<&str>) -> Endpoint {
-    Endpoint::builder()
+fn endpoint_accepting(accept: Accept, context: Option<&str>) -> ApiEndpoint {
+    ApiEndpoint::builder()
         .base_url(Url::parse(ROOT).unwrap())
         .maybe_context(context.map(|url| IriRefBuf::new(url.to_owned()).unwrap()))
         .accept(accept)
@@ -66,7 +66,7 @@ fn endpoint_accepting(accept: Accept, context: Option<&str>) -> Endpoint {
 /// Each endpoint asking for `application/ld+json`, with the URL of the `@context` an answer to it carries in its body:
 /// the core context for an endpoint naming none, and else the `@context` of the client, which its requests name in a
 /// `Link`.
-fn json_ld_endpoints() -> [(Endpoint, &'static str); 2] {
+fn json_ld_endpoints() -> [(ApiEndpoint, &'static str); 2] {
     [
         (endpoint_accepting(Accept::new(NgsiLdMediaType::JsonLd), None), CORE_CONTEXT.as_str()),
         (endpoint_accepting(Accept::new(NgsiLdMediaType::JsonLd), Some(CONTEXT)), CONTEXT),

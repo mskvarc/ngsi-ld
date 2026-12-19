@@ -10,7 +10,7 @@ use http::{Request, Response};
 use iri_rs::iri;
 use ngsi_ld::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         ResponseContext,
         ResponseError,
         operation::{BatchDelete, CreateEntity, Operation, QueryEntities, ResultsCount, RetrieveEntity},
@@ -31,7 +31,7 @@ fn exchange(agent: &Agent, request: Request<Bytes>) -> anyhow::Result<Response<B
 
 /// Performs `operation` on the broker at `endpoint`: the operation builds the request and reads the answer, `ureq`
 /// carries them.
-fn perform<O: Operation>(agent: &Agent, endpoint: &Endpoint, operation: &O) -> anyhow::Result<O::Outcome> {
+fn perform<O: Operation>(agent: &Agent, endpoint: &ApiEndpoint, operation: &O) -> anyhow::Result<O::Outcome> {
     let request = operation.to_request(endpoint)?;
     println!("{} {}", request.method(), request.uri());
     let context = ResponseContext::new(&request);
@@ -43,7 +43,7 @@ fn main() -> anyhow::Result<()> {
     let base_url: Url = env::var("NGSI_LD_BROKER_URL")
         .context("set NGSI_LD_BROKER_URL to a broker's API root")?
         .parse()?;
-    let endpoint = Endpoint::builder().base_url(base_url).build()?;
+    let endpoint = ApiEndpoint::builder().base_url(base_url).build()?;
     // An error status is an answer the operation reads, not a failure of the exchange.
     let agent: Agent = Agent::config_builder().http_status_as_error(false).build().into();
 

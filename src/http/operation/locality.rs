@@ -4,7 +4,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -99,7 +99,7 @@ impl<F, C> LocalScopeOperation for RetrieveTemporalEvolution<'_, F, C> where Sel
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{DeleteEntity, Operation, WithLocality},
 ///     },
 ///     model::EntityId,
@@ -107,7 +107,7 @@ impl<F, C> LocalScopeOperation for RetrieveTemporalEvolution<'_, F, C> where Sel
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -138,7 +138,7 @@ impl<'a, O: LocalScopeOperation> WithLocality<'a, O> {
 impl<O: LocalScopeOperation> Sealed for WithLocality<'_, O> {}
 
 impl<O: LocalScopeOperation> BuildsRequest for WithLocality<'_, O> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.operation.scoped_request(endpoint, scope.limited(self.locality))
     }
 }

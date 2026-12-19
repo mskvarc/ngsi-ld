@@ -9,7 +9,7 @@ use http::{Response, header::LINK};
 use iri_rs::IriRefBuf;
 use ngsi_ld::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         ResponseContext,
         Retrieved,
@@ -47,8 +47,8 @@ const PREFERENCES: [Option<GeoJsonBody>; 3] = [None, Some(GeoJsonBody::LdJson), 
 
 /// The endpoint naming `context` as the `@context` of the client and stating `prefer` for the `@context` of a
 /// `GeoJSON` body.
-fn endpoint(context: Option<&str>, prefer: Option<GeoJsonBody>) -> Endpoint {
-    Endpoint::builder()
+fn endpoint(context: Option<&str>, prefer: Option<GeoJsonBody>) -> ApiEndpoint {
+    ApiEndpoint::builder()
         .base_url(Url::parse(ROOT).unwrap())
         .maybe_context(context.map(|url| IriRefBuf::new(url.to_owned()).unwrap()))
         .maybe_prefer(prefer.map(|body| Prefer::builder().geo_json_body(body).build().unwrap()))

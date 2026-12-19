@@ -14,7 +14,7 @@ use url::Url;
 ///
 /// ```
 /// use ngsi_ld::{
-///     http::Endpoint,
+///     http::ApiEndpoint,
 ///     scripted::{RemoteContexts, Script, Served},
 /// };
 /// use std::sync::Arc;
@@ -23,7 +23,7 @@ use url::Url;
 /// let source = Arc::new(
 ///     Script::builder()
 ///         .endpoint(
-///             Endpoint::builder()
+///             ApiEndpoint::builder()
 ///                 .base_url(Url::parse("http://source.test/ngsi-ld/v1/")?)
 ///                 .build()?,
 ///         )

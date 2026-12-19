@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResourceCreated,
         ResponseContext,
@@ -32,14 +32,14 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, RegisterContextSource},
 ///     },
 ///     registration::{CSourceRegistration, RegistrationInfo},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles = RegistrationInfo::builder()
@@ -78,7 +78,7 @@ impl Operation for RegisterContextSource<'_> {
 }
 
 impl BuildsRequest for RegisterContextSource<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::POST, ResourcePath::registrations(), QueryString::default())
             .with_body(self.registration.to_object())
             .into_request(endpoint, scope)

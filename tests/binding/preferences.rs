@@ -8,7 +8,7 @@ use crate::{
 use headers::Header;
 use ngsi_ld::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         headers::{GeoJsonBody, Prefer, SpecVersion},
         operation::{DeleteTemporalEvolution, Operation},
     },
@@ -18,13 +18,13 @@ use pretty_assertions::assert_eq;
 use url::Url;
 
 /// The test endpoint, preferring payloads of version 1.9 and `GeoJSON` bodies without `@context`.
-fn preferring() -> Endpoint {
+fn preferring() -> ApiEndpoint {
     let prefer = Prefer::builder()
         .version(SpecVersion::new(1, 9))
         .geo_json_body(GeoJsonBody::Json)
         .build()
         .unwrap();
-    Endpoint::builder()
+    ApiEndpoint::builder()
         .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
         .prefer(prefer)
         .build()
@@ -42,7 +42,7 @@ fn every_request_states_the_endpoint_preferences() {
     }
     let plain = retrieve_entity(&id, Lossless::Normalized)
         .to_request(
-            &Endpoint::builder()
+            &ApiEndpoint::builder()
                 .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
                 .build()
                 .unwrap(),

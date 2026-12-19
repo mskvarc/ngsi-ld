@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         RequestError,
         ResponseContext,
@@ -40,14 +40,14 @@ use http::{Method, Request, Response};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, QuerySubscriptions, ResultsCount},
 ///     },
 ///     subscription::EntitySubscription,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let first_ten = QuerySubscriptions::builder()
@@ -90,7 +90,7 @@ impl<K: SubscriptionResource> Operation for QuerySubscriptions<K> {
 }
 
 impl<K: SubscriptionResource> BuildsRequest for QuerySubscriptions<K> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         check_limit(self.limit, self.count)?;
         let mut query = QueryString::default();
         self.system_attributes.push_query(&mut query);

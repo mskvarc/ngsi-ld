@@ -3,7 +3,7 @@
 use crate::{
     client::{Answering, Client, Transport},
     context_file::{self, ContextFileError},
-    http::{ContextDelivery, EndpointError},
+    http::{ApiEndpointError, ContextDelivery},
 };
 use std::path::Path;
 
@@ -16,7 +16,7 @@ pub enum ContextFileClientError {
     File(#[from] ContextFileError),
     /// The context cannot be stated on requests.
     #[error("the context cannot be stated on requests")]
-    Endpoint(#[from] EndpointError),
+    ApiEndpoint(#[from] ApiEndpointError),
 }
 
 impl<T: Transport + Clone, M: Answering> Client<T, M> {
@@ -70,7 +70,7 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
 mod tests {
     use crate::{
         client::{Client, ContextFileClientError, Transport},
-        http::{ContextDelivery, EndpointError},
+        http::{ApiEndpointError, ContextDelivery},
     };
     use bytes::Bytes;
     use http::{Request, Response};
@@ -132,7 +132,7 @@ mod tests {
             .err();
         assert!(matches!(
             error,
-            Some(ContextFileClientError::Endpoint(EndpointError::ProfileWithoutContextLink))
+            Some(ContextFileClientError::ApiEndpoint(ApiEndpointError::ProfileWithoutContextLink))
         ));
     }
 }

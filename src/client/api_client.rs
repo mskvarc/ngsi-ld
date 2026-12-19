@@ -20,9 +20,9 @@ use crate::{
         route::Route,
     },
     http::{
+        ApiEndpoint,
+        ApiEndpointError,
         ContextDelivery,
-        Endpoint,
-        EndpointError,
         Page,
         ResponseContext,
         UncheckedRequest,
@@ -80,7 +80,7 @@ use url::Url;
 #[derive(Debug, Clone)]
 pub struct Client<T, M = OutcomeOnly> {
     /// The broker, the tenant of calls that name none, and how to speak to it.
-    pub(super) endpoint: Endpoint,
+    pub(super) endpoint: ApiEndpoint,
     /// Moves requests and responses.
     pub(super) transport: T,
     /// What a call answers: the outcome alone, or with the head of the response.
@@ -97,7 +97,7 @@ impl<T: Transport> Client<T> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError`] when `base_url` cannot be an API root, the context holds a relative reference, or
+    /// Returns [`ApiEndpointError`] when `base_url` cannot be an API root, the context holds a relative reference, or
     /// the context reference cannot be carried in a `Link` header.
     #[builder]
     pub fn new(
@@ -108,8 +108,8 @@ impl<T: Transport> Client<T> {
         accept: Option<Accept>,
         tenant: Option<Tenant>,
         transport: T,
-    ) -> Result<Client<T>, EndpointError> {
-        let endpoint = Endpoint::builder()
+    ) -> Result<Client<T>, ApiEndpointError> {
+        let endpoint = ApiEndpoint::builder()
             .base_url(base_url)
             .maybe_context(context)
             .context_delivery(context_delivery)
@@ -129,7 +129,7 @@ impl<T: Transport> Client<T> {
 impl<T: Transport, M: Answering> Client<T, M> {
     /// The broker and how the client speaks to it.
     #[must_use]
-    pub const fn endpoint(&self) -> &Endpoint {
+    pub const fn endpoint(&self) -> &ApiEndpoint {
         &self.endpoint
     }
 

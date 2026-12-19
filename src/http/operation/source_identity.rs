@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -30,12 +30,12 @@ use http::{Method, Request, Response};
 ///
 /// ```
 /// use ngsi_ld::http::{
-///     Endpoint,
+///     ApiEndpoint,
 ///     operation::{Operation, RetrieveSourceIdentity},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let request = RetrieveSourceIdentity.to_request(&endpoint)?;
@@ -60,7 +60,7 @@ impl Operation for RetrieveSourceIdentity {
 }
 
 impl BuildsRequest for RetrieveSourceIdentity {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         RequestParts::resource(Method::GET, ResourcePath::source_identity(), QueryString::default())
             .accepting(NgsiLdMediaType::Json)
             .into_request(endpoint, scope)

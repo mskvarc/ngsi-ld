@@ -13,8 +13,8 @@ use iri_rs::IriRefBuf;
 use mediatype::MediaTypeBuf;
 use ngsi_ld::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         ResponseContext,
         ResponseError,
         Retrieved,
@@ -186,8 +186,8 @@ fn an_unmatched_head_request_is_answered_without_a_body() {
 const CONTEXT: &str = "https://example.org/context.jsonld";
 
 /// The endpoint the scripts answer as, delivering the `@context` of the client in a `Link`.
-fn linking_endpoint() -> Endpoint {
-    Endpoint::builder()
+fn linking_endpoint() -> ApiEndpoint {
+    ApiEndpoint::builder()
         .base_url(Url::parse(ROOT).unwrap())
         .context(IriRefBuf::new(CONTEXT.to_owned()).unwrap())
         .build()

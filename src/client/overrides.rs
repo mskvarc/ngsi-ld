@@ -5,9 +5,9 @@ use crate::linked_data::ActiveContext;
 use crate::{
     client::{Answering, Client, Transport, WithHead, WithResponse},
     http::{
+        ApiEndpoint,
+        ApiEndpointError,
         ContextDelivery,
-        Endpoint,
-        EndpointError,
         headers::{Accept, Link, Prefer},
         respelling::ReadingContext,
     },
@@ -58,15 +58,15 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::RelativeContextReference`] when the context holds a relative reference and is not a
+    /// Returns [`ApiEndpointError::RelativeContextReference`] when the context holds a relative reference and is not a
     /// single reference (a context kept in local files is read with `with_context_file`),
-    /// [`EndpointError::ProfileWithoutContextLink`] when this client states a context profile and the context is not a
+    /// [`ApiEndpointError::ProfileWithoutContextLink`] when this client states a context profile and the context is not a
     /// single reference, and
-    /// [`EndpointError::Context`] when the context reference cannot be carried in a `Link` header.
+    /// [`ApiEndpointError::Context`] when the context reference cannot be carried in a `Link` header.
     ///
     /// The client reads the documents of its responses in the spelling of the Core `@context`, as written; a client
     /// from `with_active_context` that reads them under an active context reads them so again.
-    pub fn with_context(&self, context: impl Into<Context>) -> Result<Client<T, M>, EndpointError> {
+    pub fn with_context(&self, context: impl Into<Context>) -> Result<Client<T, M>, ApiEndpointError> {
         // The derived client owns its endpoint, and this client keeps its own.
         let endpoint = self.endpoint.clone().with_context(context.into())?;
         Ok(self.derive_reading(endpoint, ReadingContext::default()))
@@ -127,7 +127,7 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// Returns the errors of [`with_context`](Self::with_context) for the `@context` `active` was processed from.
     #[cfg(feature = "linked-data")]
-    pub fn with_active_context(&self, active: ActiveContext) -> Result<Client<T, M>, EndpointError> {
+    pub fn with_active_context(&self, active: ActiveContext) -> Result<Client<T, M>, ApiEndpointError> {
         // The derived client owns its endpoint, and this client keeps its own.
         let endpoint = self.endpoint.clone();
         let endpoint = match active.source() {
@@ -162,8 +162,8 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ReservedHeader`] for a header the request pipeline sets itself.
-    pub fn with_header<H: Header>(&self, header: H) -> Result<Client<T, M>, EndpointError> {
+    /// Returns [`ApiEndpointError::ReservedHeader`] for a header the request pipeline sets itself.
+    pub fn with_header<H: Header>(&self, header: H) -> Result<Client<T, M>, ApiEndpointError> {
         self.try_derive(|endpoint| endpoint.with_header(header))
     }
 
@@ -172,8 +172,8 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ReservedHeader`] for a header the request pipeline sets itself.
-    pub fn with_header_field(&self, name: HeaderName, value: HeaderValue) -> Result<Client<T, M>, EndpointError> {
+    /// Returns [`ApiEndpointError::ReservedHeader`] for a header the request pipeline sets itself.
+    pub fn with_header_field(&self, name: HeaderName, value: HeaderValue) -> Result<Client<T, M>, ApiEndpointError> {
         self.try_derive(|endpoint| endpoint.with_header_field(name, value))
     }
 
@@ -182,33 +182,33 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ProfileWithoutContextLink`] when the context is not a single reference.
-    pub fn with_context_profile(&self, profile: IriBuf) -> Result<Client<T, M>, EndpointError> {
+    /// Returns [`ApiEndpointError::ProfileWithoutContextLink`] when the context is not a single reference.
+    pub fn with_context_profile(&self, profile: IriBuf) -> Result<Client<T, M>, ApiEndpointError> {
         self.try_derive(|endpoint| endpoint.with_context_profile(profile))
     }
 
     /// A client naming no profile in the link to its context.
     #[must_use]
     pub fn without_context_profile(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_context_profile)
+        self.derive(ApiEndpoint::without_context_profile)
     }
 
     /// A client sending no further `Link`.
     #[must_use]
     pub fn without_link(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_link)
+        self.derive(ApiEndpoint::without_link)
     }
 
     /// A client accepting the representation each operation asks for, instead of this client's `Accept`.
     #[must_use]
     pub fn without_accept(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_accept)
+        self.derive(ApiEndpoint::without_accept)
     }
 
     /// A client stating no preferences (clause 6.3.6).
     #[must_use]
     pub fn without_prefer(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_prefer)
+        self.derive(ApiEndpoint::without_prefer)
     }
 
     /// A client sending `link` on every request beside the `Link` naming the context, such as the profile link of
@@ -216,15 +216,15 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     ///
     /// # Errors
     ///
-    /// Returns [`EndpointError::ContextLink`] when a link-value of `link` names a JSON-LD context.
-    pub fn with_link(&self, link: Link) -> Result<Client<T, M>, EndpointError> {
+    /// Returns [`ApiEndpointError::ContextLink`] when a link-value of `link` names a JSON-LD context.
+    pub fn with_link(&self, link: Link) -> Result<Client<T, M>, ApiEndpointError> {
         self.try_derive(|endpoint| endpoint.with_link(link))
     }
 
     /// A client whose calls that name no tenant go to the default tenant (clause 4.14).
     #[must_use]
     pub fn without_tenant(&self) -> Client<T, M> {
-        self.derive(Endpoint::without_tenant)
+        self.derive(ApiEndpoint::without_tenant)
     }
 
     /// A client whose calls that name no tenant go to `tenant` (clause 4.14).
@@ -264,27 +264,27 @@ impl<T: Transport + Clone, M: Answering> Client<T, M> {
     }
 
     /// A client on a clone of this client's transport, with this client's endpoint changed by `change`.
-    fn derive(&self, change: impl FnOnce(Endpoint) -> Endpoint) -> Client<T, M> {
+    fn derive(&self, change: impl FnOnce(ApiEndpoint) -> ApiEndpoint) -> Client<T, M> {
         // The derived client owns its endpoint, and this client keeps its own.
         self.derive_for(change(self.endpoint.clone()))
     }
 
     /// A client on a clone of this client's transport, with this client's endpoint changed by `change`,
     /// which may refuse the change.
-    fn try_derive(&self, change: impl FnOnce(Endpoint) -> Result<Endpoint, EndpointError>) -> Result<Client<T, M>, EndpointError> {
+    fn try_derive(&self, change: impl FnOnce(ApiEndpoint) -> Result<ApiEndpoint, ApiEndpointError>) -> Result<Client<T, M>, ApiEndpointError> {
         // The derived client owns its endpoint, and this client keeps its own.
         Ok(self.derive_for(change(self.endpoint.clone())?))
     }
 
     /// A client on a clone of this client's transport, with `endpoint`, reading as this one does.
-    fn derive_for(&self, endpoint: Endpoint) -> Client<T, M> {
+    fn derive_for(&self, endpoint: ApiEndpoint) -> Client<T, M> {
         // The derived client reads as this one does.
         self.derive_reading(endpoint, self.reading.clone())
     }
 
     /// A client on a clone of this client's transport, with `endpoint`, reading the documents of its responses as
     /// `reading` says.
-    fn derive_reading(&self, endpoint: Endpoint, reading: ReadingContext) -> Client<T, M> {
+    fn derive_reading(&self, endpoint: ApiEndpoint, reading: ReadingContext) -> Client<T, M> {
         Client {
             endpoint,
             // The derived client owns its transport; a transport clone shares what the transport pools.

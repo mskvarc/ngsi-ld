@@ -13,10 +13,10 @@ use iri_rs::{IriBuf, IriRefBuf};
 use jstrict::Value as Json;
 use ngsi_ld::{
     http::{
+        ApiEndpoint,
+        ApiEndpointError,
         ContextDelivery,
         ContextDeliveryError,
-        Endpoint,
-        EndpointError,
         RequestError,
         ResponseContext,
         ResponseError,
@@ -39,7 +39,7 @@ fn mixed_context() -> Context {
 }
 
 /// The test endpoint with `context`, delivering it as `delivery` says.
-fn with_context(context: Context, delivery: ContextDelivery) -> Endpoint {
+fn with_context(context: Context, delivery: ContextDelivery) -> ApiEndpoint {
     endpoint_with(delivery).with_context(context).unwrap()
 }
 
@@ -89,7 +89,7 @@ fn a_relative_context_reference_in_a_context_of_several_entries_cannot_be_given_
             ContextEntry::from(IriRefBuf::new("contexts/fleet.jsonld").unwrap()),
             ContextEntry::from(r#"{"speed": "https://example.org/speed"}"#.parse::<InlineContext>().unwrap()),
         ])),
-        Err(EndpointError::RelativeContextReference { .. })
+        Err(ApiEndpointError::RelativeContextReference { .. })
     ));
 }
 
@@ -146,7 +146,7 @@ fn an_endpoint_header_reaches_every_request_and_a_pipeline_header_is_refused() {
     assert_eq!(header_value(&request, &header::IF_NONE_MATCH), Some("*"));
     assert!(matches!(
         endpoint.with_header(NgsiLdTenant::try_new("fleet".parse().unwrap()).unwrap()),
-        Err(EndpointError::ReservedHeader { name }) if name == NgsiLdTenant::name()
+        Err(ApiEndpointError::ReservedHeader { name }) if name == NgsiLdTenant::name()
     ));
 }
 
@@ -242,7 +242,7 @@ fn a_page_linking_only_its_neighbours_has_no_first_or_last_page_request() {
 fn a_context_profile_is_sent_on_the_context_link_and_refused_where_no_link_travels() {
     let profile = IriBuf::new("https://uri.etsi.org/ngsi-ld/profile/version").unwrap();
     let id = vehicle_id();
-    let bare = Endpoint::builder()
+    let bare = ApiEndpoint::builder()
         .base_url(Url::parse("http://broker.test/ngsi-ld/v1/").unwrap())
         .build()
         .unwrap()

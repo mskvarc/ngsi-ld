@@ -19,7 +19,7 @@ use mediatype::MediaTypeBuf;
 /// use mediatype::MediaTypeBuf;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         ResponseContext,
 ///         operation::{DeleteEntity, Operation},
 ///     },
@@ -38,7 +38,7 @@ use mediatype::MediaTypeBuf;
 ///     .build();
 /// let script = Script::builder()
 ///     .endpoint(
-///         Endpoint::builder()
+///         ApiEndpoint::builder()
 ///             .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///             .build()?,
 ///     )

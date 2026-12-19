@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -58,14 +58,14 @@ use http::{Request, Response, StatusCode};
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{CreateTemporalEntityMap, Operation},
 ///     },
 ///     query::{SelectorType, temporal_query::TemporalQuery},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles: SelectorType = "Vehicle".parse()?;
@@ -156,7 +156,7 @@ impl Operation for CreateTemporalEntityMap<'_> {
 }
 
 impl BuildsRequest for CreateTemporalEntityMap<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.parts()?.into_request(endpoint, scope)
     }
 }

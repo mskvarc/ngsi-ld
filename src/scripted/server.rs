@@ -2,7 +2,7 @@
 //! reference, which a client or a broker reaches over HTTP.
 
 use crate::{
-    http::Endpoint,
+    http::ApiEndpoint,
     listener::Socket,
     scripted::{Served, ServerError, server::routes::Routes},
 };
@@ -166,9 +166,12 @@ impl Server {
     /// # Errors
     ///
     /// Returns [`ServerError::Url`] when the address names no URL, as an IPv6 address with a zone index does, and
-    /// [`ServerError::Endpoint`] when the URL cannot be an API root.
-    pub fn endpoint(&self) -> Result<Endpoint, ServerError> {
-        Endpoint::builder().base_url(self.url_of(API_ROOT)?).build().map_err(ServerError::Endpoint)
+    /// [`ServerError::ApiEndpoint`] when the URL cannot be an API root.
+    pub fn endpoint(&self) -> Result<ApiEndpoint, ServerError> {
+        ApiEndpoint::builder()
+            .base_url(self.url_of(API_ROOT)?)
+            .build()
+            .map_err(ServerError::ApiEndpoint)
     }
 
     /// Serves every request with `served`, scripts and remote contexts, until the future is dropped: each request with

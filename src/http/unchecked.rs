@@ -4,7 +4,7 @@
 mod query_parameters;
 
 use crate::{
-    http::{Endpoint, RequestError, operation::Operation, request::scope::RequestScope},
+    http::{ApiEndpoint, RequestError, operation::Operation, request::scope::RequestScope},
     model::{Entity, Input, Lossless, RawJson, keyword::CONTEXT, null::NGSI_LD_NULL, representation::write::write_entity},
 };
 use bytes::Bytes;
@@ -175,12 +175,12 @@ impl UncheckedRequest {
     /// # Errors
     ///
     /// Returns [`RequestError`] when the operation itself refuses its parameters.
-    pub fn try_from_operation<O: Operation>(operation: &O, endpoint: &Endpoint) -> Result<UncheckedRequest, RequestError> {
+    pub fn try_from_operation<O: Operation>(operation: &O, endpoint: &ApiEndpoint) -> Result<UncheckedRequest, RequestError> {
         Self::try_from_scoped(operation, endpoint, RequestScope::on_tenant(endpoint.tenant()))
     }
 
     /// Builds the request `operation` would send to `endpoint` aimed at `scope`: its tenant and its snapshot.
-    pub(crate) fn try_from_scoped<O: Operation>(operation: &O, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<UncheckedRequest, RequestError> {
+    pub(crate) fn try_from_scoped<O: Operation>(operation: &O, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<UncheckedRequest, RequestError> {
         let request = operation.scoped_request(endpoint, scope)?;
         let context = body_context(request.body());
         Ok(UncheckedRequest { request, context })
@@ -214,12 +214,12 @@ impl UncheckedRequest {
     /// use http::header;
     /// use iri_rs::iri;
     /// use ngsi_ld::{
-    ///     http::{Endpoint, UncheckedRequest, operation::DeleteEntity},
+    ///     http::{ApiEndpoint, UncheckedRequest, operation::DeleteEntity},
     ///     model::EntityId,
     /// };
     /// use url::Url;
     ///
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
     ///     .build()?;
     /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -269,7 +269,7 @@ impl UncheckedRequest {
     /// use bytes::Bytes;
     /// use iri_rs::iri;
     /// use ngsi_ld::{
-    ///     http::{Endpoint, UncheckedDocument, UncheckedRequest, operation::BatchCreate},
+    ///     http::{ApiEndpoint, UncheckedDocument, UncheckedRequest, operation::BatchCreate},
     ///     model::{Entity, Lossless},
     /// };
     /// use url::Url;
@@ -278,7 +278,7 @@ impl UncheckedRequest {
     ///     .id(iri!("urn:ngsi-ld:Vehicle:A4567"))
     ///     .entity_type("Vehicle")
     ///     .build()?;
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
     ///     .build()?;
     /// let entities = [vehicle];

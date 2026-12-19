@@ -2,7 +2,7 @@
 //! request must follow it.
 
 use crate::{
-    http::Endpoint,
+    http::ApiEndpoint,
     scripted::{
         Answer,
         Answerable,
@@ -111,11 +111,11 @@ impl<'o, O: Answerable> ExpectationBuilder<'o, O> {
 pub(super) trait Compile {
     /// Renders the expectation at `index` through the request pipeline against `endpoint`, whose root is `root`, and
     /// writes its answers.
-    fn compile(&self, endpoint: &Endpoint, root: &Root, index: usize) -> Result<Rule, ScriptError>;
+    fn compile(&self, endpoint: &ApiEndpoint, root: &Root, index: usize) -> Result<Rule, ScriptError>;
 }
 
 impl<O: Answerable> Compile for Expectation<'_, O> {
-    fn compile(&self, endpoint: &Endpoint, root: &Root, index: usize) -> Result<Rule, ScriptError> {
+    fn compile(&self, endpoint: &ApiEndpoint, root: &Root, index: usize) -> Result<Rule, ScriptError> {
         let request = self.operation.to_request(endpoint).map_err(|source| ScriptError::Request { index, source })?;
         let first = self.first.encode(self.operation, &request, index)?;
         let then = self

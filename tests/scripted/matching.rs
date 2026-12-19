@@ -12,7 +12,7 @@ use http::{
 use iri_rs::IriRefBuf;
 use ngsi_ld::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         ResponseContext,
         ResponseError,
@@ -29,7 +29,7 @@ use pretty_assertions::assert_eq;
 
 /// A script on `endpoint` whose only expectation is the Query Entities `type=Vehicle&q=speed>50`, matched as closely
 /// as `strictness` asks.
-fn fast_vehicles_script(endpoint: Endpoint, strictness: Strictness) -> Script {
+fn fast_vehicles_script(endpoint: ApiEndpoint, strictness: Strictness) -> Script {
     let (vehicles, fast) = (vehicles(), query("speed>50"));
     let expected = QueryEntities::builder().entity_type(&vehicles).q(&fast).format(Lossless::Normalized).build();
     Script::builder()
@@ -303,7 +303,7 @@ fn an_expectation_reusing_an_entity_map_matches_only_requests_naming_that_map() 
 }
 
 /// The endpoint the scripts answer as, on the default tenant, naming the `@context` at `url`.
-fn endpoint_in(url: &str) -> Endpoint {
+fn endpoint_in(url: &str) -> ApiEndpoint {
     endpoint().with_context(Context::from(IriRefBuf::new(url.to_owned()).unwrap())).unwrap()
 }
 

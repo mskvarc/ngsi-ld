@@ -15,13 +15,13 @@ impl UncheckedRequest {
     ///
     /// ```
     /// use ngsi_ld::{
-    ///     http::{Endpoint, QueryParameter, UncheckedRequest, operation::QueryEntities},
+    ///     http::{ApiEndpoint, QueryParameter, UncheckedRequest, operation::QueryEntities},
     ///     model::Lossless,
     ///     query::SelectorType,
     /// };
     /// use url::Url;
     ///
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
     ///     .build()?;
     /// let buildings: SelectorType = "Building".parse()?;
@@ -51,13 +51,13 @@ impl UncheckedRequest {
     ///
     /// ```
     /// use ngsi_ld::{
-    ///     http::{Endpoint, QueryParameter, UncheckedRequest, operation::QueryEntities},
+    ///     http::{ApiEndpoint, QueryParameter, UncheckedRequest, operation::QueryEntities},
     ///     model::{EntityId, Lossless},
     ///     query::SelectorType,
     /// };
     /// use url::Url;
     ///
-    /// let endpoint = Endpoint::builder()
+    /// let endpoint = ApiEndpoint::builder()
     ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
     ///     .build()?;
     /// let buildings: SelectorType = "Building".parse()?;

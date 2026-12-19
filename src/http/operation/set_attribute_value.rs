@@ -2,8 +2,8 @@
 
 use crate::{
     http::{
+        ApiEndpoint,
         BatchOutcome,
-        Endpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -91,14 +91,14 @@ impl ValueOnly<'_> {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{Operation, SetAttributeValue},
 ///     },
 ///     model::{AttributeName, DateTime, EntityId, Value},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -155,7 +155,7 @@ impl Operation for SetAttributeValue<'_> {
 }
 
 impl BuildsRequest for SetAttributeValue<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         if self.value.holds_null() {
             return Err(ArgumentError::NullInValue.into());
         }

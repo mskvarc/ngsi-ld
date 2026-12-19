@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -67,14 +67,14 @@ impl ContextDeletion {
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{ContextDeletion, DeleteContext, Operation},
 ///     },
 ///     model::ContextId,
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = ContextId::from(iri!("urn:ngsi-ld:context:c1"));
@@ -111,7 +111,7 @@ impl Operation for DeleteContext<'_> {
 }
 
 impl BuildsRequest for DeleteContext<'_> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         let mut query = QueryString::default();
         query.push_some(QueryParameter::Reload, self.deletion.parameter());
         RequestParts::resource(Method::DELETE, ResourcePath::stored_context(self.id), query).into_request(endpoint, scope)

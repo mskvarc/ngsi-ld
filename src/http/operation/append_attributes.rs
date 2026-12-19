@@ -2,7 +2,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         QueryParameter,
         RequestError,
         ResponseContext,
@@ -37,14 +37,14 @@ use http::{Method, Request, Response};
 /// use iri_rs::iri;
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{AppendAttributes, Operation, Overwrite},
 ///     },
 ///     model::{EntityFragment, EntityId},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let id = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
@@ -95,7 +95,7 @@ impl<C: Completeness> Operation for AppendAttributes<'_, C> {
 }
 
 impl<C: Completeness> BuildsRequest for AppendAttributes<'_, C> {
-    fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+    fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         check_fragment_target(self.id, C::get(Seal::new(), &self.fragment.id))?;
         let mut query = QueryString::default();
         self.overwrite.push_query(&mut query);

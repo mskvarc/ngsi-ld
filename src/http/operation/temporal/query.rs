@@ -3,7 +3,7 @@
 
 use crate::{
     http::{
-        Endpoint,
+        ApiEndpoint,
         Page,
         QueryParameter,
         RequestError,
@@ -92,14 +92,14 @@ use jstrict::Object;
 /// ```
 /// use ngsi_ld::{
 ///     http::{
-///         Endpoint,
+///         ApiEndpoint,
 ///         operation::{NormalizedTemporal, Operation, QueryTemporalEvolution},
 ///     },
 ///     query::{SelectorType, temporal_query::TemporalQuery},
 /// };
 /// use url::Url;
 ///
-/// let endpoint = Endpoint::builder()
+/// let endpoint = ApiEndpoint::builder()
 ///     .base_url(Url::parse("http://broker.test/ngsi-ld/v1/")?)
 ///     .build()?;
 /// let vehicles: SelectorType = "Vehicle".parse()?;
@@ -235,11 +235,11 @@ macro_rules! query_operation {
         }
 
         impl BuildsRequest for QueryTemporalEvolution<'_, $format, $completeness> {
-            fn scoped_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 parts(self, Reach::Stated)?.into_request(endpoint, scope)
             }
 
-            fn scoped_snapshot_request(&self, endpoint: &Endpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
+            fn scoped_snapshot_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
                 parts(self, Reach::Snapshot)?.into_request(endpoint, scope)
             }
         }
