@@ -99,6 +99,7 @@ The changes below list the rest.
 
 #### 👷 CI
 
+- write the regenerated changelog outside the checkout
 - update workflows
 - update machete
 
