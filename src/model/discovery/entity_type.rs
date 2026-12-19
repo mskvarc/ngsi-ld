@@ -25,6 +25,7 @@ use jstrict::{Value as Json, object::Entry};
 /// It is the answer of Retrieve Available Entity Types (NGSI-LD clauses 4.5.10 and 5.2.24).
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::discovery::EntityTypeList;
 ///
 /// let text = concat!(
@@ -35,6 +36,11 @@ use jstrict::{Value as Json, object::Entry};
 /// let list = EntityTypeList::parse(text)?;
 /// assert_eq!(list.type_list.len(), 2);
 /// assert_eq!(list.render().to_string(), text);
+/// let built = EntityTypeList::builder()
+///     .id(iri!("urn:ngsi-ld:EntityTypeList:1"))
+///     .type_list(["Vehicle".parse()?, "OffStreetParking".parse()?])
+///     .build();
+/// assert_eq!(built, list);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
@@ -102,6 +108,7 @@ impl EntityTypeList {
 /// member of an entity.
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::discovery::EntityTypeDetails;
 ///
 /// let text = concat!(
@@ -111,6 +118,12 @@ impl EntityTypeList {
 /// let vehicle = EntityTypeDetails::parse(text)?;
 /// assert_eq!(vehicle.type_name.as_ref(), "Vehicle");
 /// assert_eq!(vehicle.render().to_string(), text);
+/// let built = EntityTypeDetails::builder()
+///     .id(iri!("https://example.org/Vehicle"))
+///     .attribute_names(["speed".parse()?])
+///     .type_name("Vehicle".parse()?)
+///     .build();
+/// assert_eq!(built, vehicle);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
@@ -184,7 +197,11 @@ impl EntityTypeDetails {
 /// as the output of the operation, makes `attributeDetails` and `entityCount` mandatory too, so they are required.
 ///
 /// ```
-/// use ngsi_ld::model::discovery::EntityTypeInfo;
+/// use iri_rs::iri;
+/// use ngsi_ld::model::{
+///     AttributeKind,
+///     discovery::{EntityTypeAttribute, EntityTypeInfo},
+/// };
 ///
 /// let text = concat!(
 ///     concat!(
@@ -205,6 +222,18 @@ impl EntityTypeDetails {
 ///     "speed"
 /// );
 /// assert_eq!(vehicle.render().to_string(), text);
+/// let speed = EntityTypeAttribute::builder()
+///     .id(iri!("https://example.org/speed"))
+///     .attribute_name("speed".parse()?)
+///     .attribute_types([AttributeKind::Property])
+///     .build();
+/// let built = EntityTypeInfo::builder()
+///     .id(iri!("https://example.org/Vehicle"))
+///     .attribute_details([speed])
+///     .entity_count(2)
+///     .type_name("Vehicle".parse()?)
+///     .build();
+/// assert_eq!(built, vehicle);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]

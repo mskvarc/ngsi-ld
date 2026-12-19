@@ -104,7 +104,11 @@ impl EntitySource {
 /// Properties and Relationships only, and none gives an entity map a default expiry.
 ///
 /// ```
-/// use ngsi_ld::registration::{EntityMap, EntitySource};
+/// use iri_rs::iri;
+/// use ngsi_ld::{
+///     model::EntityId,
+///     registration::{EntityMap, EntitySource},
+/// };
 ///
 /// let text = concat!(
 ///     concat!(
@@ -119,6 +123,13 @@ impl EntitySource {
 ///     Some([EntitySource::Local].as_slice())
 /// );
 /// assert_eq!(map.render().to_string(), text);
+/// let vehicle = EntityId::from(iri!("urn:ngsi-ld:Vehicle:A4567"));
+/// let built = EntityMap::builder()
+///     .id(iri!("urn:ngsi-ld:EntityMap:1"))
+///     .expires_at("2030-01-01T00:00:00Z".parse()?)
+///     .entity_map([(vehicle, vec![EntitySource::Local])])
+///     .build();
+/// assert_eq!(built, map);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]

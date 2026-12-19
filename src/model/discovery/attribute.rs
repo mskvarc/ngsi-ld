@@ -25,6 +25,7 @@ use jstrict::{Object, Value as Json, object::Entry};
 /// It is the answer of Retrieve Available Attributes (NGSI-LD clauses 4.5.13 and 5.2.27).
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::discovery::AttributeList;
 ///
 /// let text = concat!(
@@ -35,6 +36,11 @@ use jstrict::{Object, Value as Json, object::Entry};
 /// let list = AttributeList::parse(text)?;
 /// assert_eq!(list.attribute_list.len(), 2);
 /// assert_eq!(list.render().to_string(), text);
+/// let built = AttributeList::builder()
+///     .id(iri!("urn:ngsi-ld:AttributeList:1"))
+///     .attribute_list(["speed".parse()?, "brandName".parse()?])
+///     .build();
+/// assert_eq!(built, list);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
@@ -148,6 +154,7 @@ impl EntityTypeAttribute {
 /// data type of clause 5.2.28 restricted by clause 5.7.9.4 to `id`, `type`, `attributeName` and `typeNames`.
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::discovery::AttributeDetails;
 ///
 /// let text = concat!(
@@ -157,6 +164,12 @@ impl EntityTypeAttribute {
 /// let speed = AttributeDetails::parse(text)?;
 /// assert_eq!(speed.type_names.as_ref().map(Vec::len), Some(1));
 /// assert_eq!(speed.render().to_string(), text);
+/// let built = AttributeDetails::builder()
+///     .id(iri!("https://example.org/speed"))
+///     .attribute_name("speed".parse()?)
+///     .type_names(["Vehicle".parse()?])
+///     .build();
+/// assert_eq!(built, speed);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
@@ -214,6 +227,7 @@ impl AttributeDetails {
 /// It is the answer of Retrieve Available Attribute Information (NGSI-LD clauses 4.5.15 and 5.2.28).
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::{AttributeKind, discovery::AttributeInfo};
 ///
 /// let text = concat!(
@@ -225,6 +239,14 @@ impl AttributeDetails {
 /// assert_eq!(speed.attribute_count, Some(3));
 /// assert_eq!(speed.attribute_types, Some(vec![AttributeKind::Property]));
 /// assert_eq!(speed.render().to_string(), text);
+/// let built = AttributeInfo::builder()
+///     .id(iri!("https://example.org/speed"))
+///     .attribute_name("speed".parse()?)
+///     .attribute_count(3)
+///     .attribute_types([AttributeKind::Property])
+///     .type_names(["Vehicle".parse()?])
+///     .build();
+/// assert_eq!(built, speed);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]

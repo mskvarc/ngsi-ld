@@ -70,6 +70,15 @@ async fn main() -> anyhow::Result<()> {
         .aggregation_period("PT5M".parse()?);
     let maximum = client.temporal().retrieve_aggregated(&id).selection(per_five_minutes).send().await?.into_body();
     println!("the maximum per five minutes: {}", maximum.render());
+    // Without a temporal query the broker's default range applies, of which `lastN` keeps the latest readings.
+    let latest = client
+        .temporal()
+        .retrieve(&id)
+        .selection(temporal_query::default_range().last_n(2))
+        .send()
+        .await?
+        .into_body();
+    println!("the latest readings: {}", latest.attribute(&speed).map_or(0, Evolution::len));
 
     let page = client
         .temporal()

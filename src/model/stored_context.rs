@@ -112,6 +112,7 @@ impl FromStr for StoredContextKind {
 ///
 /// ```
 /// use ngsi_ld::model::{ContextMetadata, StoredContextKind};
+/// use url::Url;
 ///
 /// let text = concat!(
 ///     r#"{"URL":"https://example.org/context.jsonld","#,
@@ -122,6 +123,14 @@ impl FromStr for StoredContextKind {
 /// assert_eq!(metadata.kind, StoredContextKind::Cached);
 /// assert_eq!(metadata.number_of_hits, Some(3));
 /// assert_eq!(metadata.render().to_string(), text);
+/// let built = ContextMetadata::builder()
+///     .url(Url::parse("https://example.org/context.jsonld")?)
+///     .local_id("urn:ngsi-ld:context:c1".parse()?)
+///     .kind(StoredContextKind::Cached)
+///     .created_at("2024-05-01T10:00:00Z".parse()?)
+///     .number_of_hits(3)
+///     .build();
+/// assert_eq!(built, metadata);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]

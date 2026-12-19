@@ -91,6 +91,7 @@ pub struct ContextSourceAlias(String);
 /// Only a broker writes it; it is read strictly, a member Table 5.2.40-1 does not define failing the read.
 ///
 /// ```
+/// use iri_rs::iri;
 /// use ngsi_ld::model::ContextSourceIdentity;
 ///
 /// let text = concat!(
@@ -108,6 +109,13 @@ pub struct ContextSourceAlias(String);
 /// assert_eq!(identity.alias.as_ref(), "broker-1");
 /// assert_eq!(identity.uptime.to_string(), "P1DT2H");
 /// assert_eq!(identity.render().to_string(), text);
+/// let built = ContextSourceIdentity::builder()
+///     .id(iri!("urn:ngsi-ld:ContextSource:cs1"))
+///     .alias("broker-1".parse()?)
+///     .uptime("P1DT2H".parse()?)
+///     .time_at("2024-05-01T10:00:00Z".parse()?)
+///     .build();
+/// assert_eq!(built, identity);
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
