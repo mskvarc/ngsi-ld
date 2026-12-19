@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.0.1](https://github.com/mskvarc/ngsi-ld/compare/v3.0.0...v3.0.1) - 2026-12-19
+
+A script now matches a request written in any spelling the specification admits for it. An update that leaves out the `id` and `type` its binding already names, as a broker forwarding the update of a subscription copy does, matches its expectation, and so does a `geoQ` whose `coordinates` is written as a string rather than a JSON array.
+
+### Changes
+
+#### 🐛 Bug Fixes
+
+- **scripted:** match bodies up to the spellings the specification admits
+
 ## [3.0.0](https://github.com/mskvarc/ngsi-ld/compare/v2.1.0...v3.0.0) - 2026-12-19
 
 ### Highlights
