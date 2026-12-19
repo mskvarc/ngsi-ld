@@ -1,5 +1,117 @@
 # Changelog
 
+## [3.0.0](https://github.com/mskvarc/ngsi-ld/compare/v2.1.0...v3.0.0) - 2026-12-19
+
+### Highlights
+
+**You can test a client without a broker.** With the `scripted` feature you write down the requests your code should send and the answers it gets back, which can be the operation's own result, a problem, or a response written by hand. The script then reports the expectations nobody met and the requests nothing expected. Give it to the client as its transport and the tests need no socket. With `scripted-server` the same script listens on a real port, so it can stand in for a broker in an integration test or act as a static Context Source that a real broker forwards requests to.
+
+**Your code can receive the notifications it subscribes to.** `receiver` runs an HTTP endpoint you can name as a subscription's notification URI, and hands you each notification with the headers it arrived with. `mqtt` does the same for notifications a broker publishes to an MQTT server, and `rumqttc` adds ready-made MQTT 5.0 and 3.1.1 connections.
+
+**Answers compacted against your own `@context` read correctly.** If that `@context` aliases keywords, gives Core terms other names or sets a default language, earlier releases refused or misread what the broker sent back. With `linked-data` you can hand the client that context, and it reads answers and notifications the way JSON-LD does. JSON literals, language-tagged strings and values whose text doesn't fit their type also come back as written. Before, they were misread or failed the document holding them, sometimes a whole page of query results.
+
+**The builders work the same way everywhere.** A subscription or query document takes a query as you write it, without building it first, request parameters that list attribute names take plain strings, and every operation has a builder.
+
+### Upgrade notes
+
+- **TLS is chosen with `rustls` or `native-tls`.** They replace `reqwest-rustls` and `reqwest-native-tls` and also set the TLS of the MQTT transports. `native-tls` doesn't turn on `reqwest` by itself, so with `default-features = false` enable both.
+- **Some public types come from other crates now.** Language tags are `endonym::tag::LanguageTag` where they were `langtag`'s, `model::Duration` wraps `tempora::iso::Duration`, and jiff 1 types replace jiff 0.2 types.
+- **Operations and the types that grow with the specification are `#[non_exhaustive]`.** Build each `http::operation` struct with its builder, and add a wildcard arm to matches on status enums such as `SubscriptionStatus` or `AggregationMethod`.
+- **Several names changed.** `http::Endpoint` is `http::ApiEndpoint`, `Subscription::name` is `subscription_name`, `CSourceRegistration::name` is `registration_name`, `ResultsCount::Omit` is `Unspecified`, `SystemAttributes::Omit` is `Exclude`, and `Link::try_core_context()` is `Link::core_context()`, which can't fail.
+- **Temporal retrieves take one `selection(...)`**, either a temporal query or `temporal_query::default_range()`.
+- **`Entity::render` writes only lossless forms.** For the simplified form, use `SimplifiedEntity::from(&entity).render()`.
+- **Parsing what a client sends is no longer public.** The `parse` of request documents, `http::answer` and the accessors of parsed query trees are gone.
+
+The changes below list the rest.
+
+### Changes
+
+#### ⚠️ Breaking changes
+
+- **http:** rename the broker endpoint to `ApiEndpoint`
+- **model:** render an entity in a lossless form only
+- **http:** build the core context link without failing
+- name each subscription and registration getter as its setter
+- take a language tag as a draft
+- build response documents with builders
+- hide the storage of collections behind their own iterators
+- read HTTP and MQTT notification deliveries alike
+- **http:** type the registration of a partial failure
+- **client:** take the join level as a plain integer
+- **http:** pair the endpoint's accept and prefer overrides
+- update an entity map with its fragment
+- name the tri-state choices alike
+- **client:** select the instances of a temporal retrieve in one setter
+- take query-language builders in the document builders
+- **client:** take plain names in the list setters
+- make operations and growing types non-exhaustive
+- **query:** drop Join::links
+- switch language tags and ranges to endonym
+- read documents under their active context
+- add scripted mock and notification receiver
+- read durations through tempora
+- keep json literals and context extras as written
+- read property values written as value objects
+- move to jiff 1.1 and jsonld 0.29
+- read ill-typed value objects as written
+
+#### 🚀 Features
+
+- **model:** compare documents up to spelling
+- receive notifications over MQTT
+- **mock:** serve remote contexts
+- keep the URI and headers of a delivered notification
+- queue every notification a receiver answers
+- receive projected and GeoJSON notifications
+- let the notification receiver choose its replies
+- let mock answers carry raw headers and a problem's own status
+- let the mock server and the receiver take over a bound socket
+- delay the answers of a mock server
+- serve several mock scripts on one server
+- let a mock script tolerate requests it does not expect
+- keep every request a mock script answers
+
+#### 🐛 Bug Fixes
+
+- read geoquery coordinates compacted from the string form
+- match the snapshot, entity map and context of a mock request
+- make stuff work on 1.100.1
+- read core strings written as value objects
+- delete array members of fragments with the array null
+
+#### 🔧 Refactor
+
+- re-organize features
+- rename the mock namespace to scripted
+
+#### 📚 Documentation
+
+- record the query-builder and tri-state conventions
+- show the new builders and the default range in examples
+
+#### 📦 Dependencies
+
+- update pinned toolchain
+
+#### 🏗️ Build
+
+- warn on all unmaintained deps
+
+#### 👷 CI
+
+- update workflows
+- update machete
+
+#### 🎨 Style
+
+- code formatting
+
+#### 🧹 Chores
+
+- update cliff configuration
+- update dependencies
+- ignore the chrono unmaintained advisory
+
 ## [2.1.0](https://github.com/mskvarc/ngsi-ld/compare/v2.0.1...v2.1.0) - 2026-11-12
 
 ### Changes
