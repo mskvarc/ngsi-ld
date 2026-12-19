@@ -141,6 +141,11 @@ impl<O: LocalScopeOperation> BuildsRequest for WithLocality<'_, O> {
     fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.operation.scoped_request(endpoint, scope.limited(self.locality))
     }
+
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        self.operation.implied_members()
+    }
 }
 
 impl<O: LocalScopeOperation> Operation for WithLocality<'_, O> {

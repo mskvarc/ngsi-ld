@@ -167,6 +167,11 @@ impl<O: HeadOperation> BuildsRequest for Head<'_, O> {
         *request.method_mut() = Method::HEAD;
         Ok(request)
     }
+
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        self.operation.implied_members()
+    }
 }
 
 impl<O: HeadOperation> Operation for Head<'_, O> {

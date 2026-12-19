@@ -85,4 +85,10 @@ impl BuildsRequest for UpdateSnapshot<'_> {
             .accepting(NgsiLdMediaType::Json)
             .into_request(endpoint, scope)
     }
+
+    /// The binding names the snapshot (clause 5.16.4.3), so the body need not carry the `type` of its fragment.
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        &["type"]
+    }
 }

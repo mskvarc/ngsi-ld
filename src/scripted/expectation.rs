@@ -125,7 +125,7 @@ impl<O: Answerable> Compile for Expectation<'_, O> {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Rule::new(
             index,
-            CanonicalRequest::of(&request, root),
+            CanonicalRequest::expected(&request, root, self.operation.implied_members()),
             &request,
             self.calls,
             self.strictness,

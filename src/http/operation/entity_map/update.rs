@@ -83,4 +83,10 @@ impl BuildsRequest for UpdateEntityMap<'_> {
             .with_body(self.fragment.to_object())
             .into_request(endpoint, scope)
     }
+
+    /// The binding names the entity map (clause 5.14.2.3), so the body need not carry the `type` of its fragment.
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        &["type"]
+    }
 }

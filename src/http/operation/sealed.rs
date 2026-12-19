@@ -18,4 +18,12 @@ pub trait BuildsRequest {
     fn scoped_snapshot_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.scoped_request(endpoint, scope)
     }
+
+    /// The members of the body the binding implies, which the operation writes and another client may leave out:
+    /// the identifier of the document the path names, and the `type` of a fragment of the document the path
+    /// names. None by default.
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        &[]
+    }
 }

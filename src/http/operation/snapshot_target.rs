@@ -182,6 +182,11 @@ impl<O: SnapshotOperation> BuildsRequest for OnSnapshot<'_, O> {
     fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.operation.scoped_snapshot_request(endpoint, scope.on_snapshot(Some(self.snapshot)))
     }
+
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        self.operation.implied_members()
+    }
 }
 
 impl<O: SnapshotOperation> Operation for OnSnapshot<'_, O> {

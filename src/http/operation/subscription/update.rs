@@ -93,4 +93,11 @@ impl<K: SubscriptionResource> BuildsRequest for UpdateSubscription<'_, K> {
             .with_body(body)
             .into_request(endpoint, scope)
     }
+
+    /// The binding names the subscription (clause 5.8.2.3), so the body need not carry its `id` nor the `type` of
+    /// its fragment.
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        &["id", "type"]
+    }
 }

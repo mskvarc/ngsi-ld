@@ -90,4 +90,10 @@ impl BuildsRequest for UpdateRegistration<'_> {
             .with_body(self.fragment.to_object())
             .into_request(endpoint, scope)
     }
+
+    /// The binding names the registration (clause 5.9.3.3), so the body need not carry the `type` of its fragment.
+    #[cfg(feature = "scripted")]
+    fn implied_members(&self) -> &'static [&'static str] {
+        &["type"]
+    }
 }

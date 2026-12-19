@@ -264,6 +264,11 @@ mod answers_geo_json;
 #[path = "scripted/matching.rs"]
 mod matching;
 
+/// How a received body is matched: the members its binding implies, and a geoquery in either spelling of its
+/// coordinates.
+#[path = "scripted/matching_bodies.rs"]
+mod matching_bodies;
+
 /// How the calls of an expectation are counted and answered in turn.
 #[path = "scripted/calls.rs"]
 mod calls;

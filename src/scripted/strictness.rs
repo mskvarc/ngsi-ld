@@ -2,6 +2,11 @@
 
 /// How closely a received request must follow the request of an expectation.
 ///
+/// At either strictness, a JSON body's `geoQ` is compared as the geoquery it holds, so `coordinates` written as an
+/// array and as the string holding it (NGSI-LD Table 5.2.13-1) are the same, and a member the binding of the operation
+/// implies, such as the `id` of the subscription an update names and the `type` of its fragment, is compared only
+/// when the received body writes it.
+///
 /// The enum is exhaustive: a request is matched partly or exactly.
 ///
 /// ```
