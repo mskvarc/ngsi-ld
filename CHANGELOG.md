@@ -129,14 +129,14 @@
 
 - **model:** read objecttype as a term
 - **model:** hold the json null literal as a property value
-- **subscription:** accept csf on a context source registration subscription. the compile-fail guarantee that csf cannot be set on a registration subscription builder is gone; EntitySubscriptionMembers and EntitySubscriptionChanges no longer hold csf.
-- **http:** read an ordering parameter given without orderby as asking for no ordering. ParameterError::OrderingWithoutOrderBy no longer exists.
-- **http:** let delete attribute name a dataset by its datasetid. InstanceSelection::Dataset, InstanceSelection::Selected and DeleteAttributeParameters::dataset_id hold a DatasetId instead of a Uri.
-- **model:** let partial attribute update send a fragment that sets no value. the body type of PartialAttributeUpdate and of the client's update_attribute is Change<AttributeFragment, InstanceDeletion>, and Change::<Attribute<Patch>, InstanceDeletion>::parse is now Change::<AttributeFragment, InstanceDeletion>::parse.
-- **http:** let a batch upsert send options=replace. UpsertMode gains the Unspecified variant, which replaces Replace as the default, and Replace now writes options=replace.
-- **http:** let a deletion of attribute instances send deleteall=false. InstanceSelection is exhaustive, so a match over it needs the new arm.
-- **subscription:** let a client send keyvalues as the notification format. SimplifiedSpelling is now ngsi_ld::model::SimplifiedSpelling; ngsi_ld::http::operation::SimplifiedSpelling is removed. Two NotificationParams that differ only in the name of the simplified format are no longer equal.
-- **evolution:** let a client choose the single-object spelling of a temporal evolution. CreateOrUpdateTemporalEvolution has a new public field, so code that builds it with a struct literal must set spelling. Code that uses its builder is unaffected.
+- **subscription:** accept csf on a context source registration subscription
+- **http:** read an ordering parameter given without orderby as asking for no ordering
+- **http:** let delete attribute name a dataset by its datasetid
+- **model:** let partial attribute update send a fragment that sets no value
+- **http:** let a batch upsert send options=replace
+- **http:** let a deletion of attribute instances send deleteall=false
+- **subscription:** let a client send keyvalues as the notification format
+- **evolution:** let a client choose the single-object spelling of a temporal evolution
 
 #### 🚀 Features
 

@@ -3,7 +3,9 @@ header = """
 # Changelog\n
 """
 # A release opens with its annotated tag's message, then lists the commits since the previous stable release, grouped in
-# the order of `commit_parsers`. Breaking commits are listed once, under Breaking changes, whatever their type.
+# the order of `commit_parsers`. Breaking commits are listed once, under Breaking changes, whatever their type. Every
+# entry is the commit's subject alone: a `BREAKING CHANGE` footer stays in the commit, and the tag message says what a
+# caller must change.
 body = """
 {%- set repository = "https://github.com/mskvarc/ngsi-ld" -%}
 {%- macro references(commit, repository) -%}
@@ -24,7 +26,7 @@ body = """
 {% if version %}\
 ## [{{ version | trim_start_matches(pat="v") }}]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...{{ version }}{% else %}releases/tag/{{ version }}{% endif %}){% if version is containing("-alpha.") %} 🌱{% elif version is containing("-beta.") %} 🌿{% elif version is containing("-rc.") %} 🏁{% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
-## [Unreleased]({{ repository }}/compare/{{ previous.version }}...HEAD)
+## [Unreleased]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...HEAD{% else %}commits/master{% endif %})
 {% endif %}
 {% if version and version is containing("-") %}\
 > [!WARNING]
@@ -43,7 +45,7 @@ Initial release.
 {% if breaking | length > 0 %}
 #### ⚠️ Breaking changes
 {% for commit in breaking %}
-- {{ self::scope(commit=commit) }}{{ commit.message }}{% if commit.breaking_description != commit.message %}. {{ commit.breaking_description | indent(prefix="  ", first=false) }}{% endif %}{{ self::references(commit=commit, repository=repository) }}
+- {{ self::entry(commit=commit, repository=repository) }}
 {%- endfor %}
 {% endif %}\
 {% for entry in commits | filter(attribute="breaking", value=false) | commit_groups(groups=commit_parsers_groups) %}
@@ -67,12 +69,13 @@ protect_breaking_commits = true
 filter_commits = false
 tag_pattern = "^v[0-9]+\\."
 skip_tags = ""
-# A pre-release's commits belong to the stable release that follows it. Only a full run or an explicit range folds them:
-# --current, --latest and --unreleased stop at the newest tag of any kind.
+# A pre-release's commits belong to the stable release that follows it. Only a full run or an explicit range folds them,
+# since --current, --latest and --unreleased stop at the newest tag of any kind.
 ignore_tags = "-(alpha|beta|rc)\\.[0-9]+$"
 sort_commits = "newest"
-# A bare `@word` (`@context`, `@id`) in a release body is a GitHub mention: it lists that account under the release's
-# Contributors. A word opening a code span, a quoted JSON-LD keyword and an email address are left alone.
+# A bare `@word` (`@context`, `@id`) in a commit message is a GitHub mention, which lists that account under the
+# release's Contributors. Wrapping it in a code span stops that. A word opening a code span, a quoted JSON-LD keyword
+# and an email address are left alone.
 commit_preprocessors = [{ pattern = '(?m)(^|[^`\w@"])@([A-Za-z][\w-]*)', replace = '${1}`@${2}`' }]
 commit_parsers = [
     { message = "^chore\\(release\\)", skip = true },
