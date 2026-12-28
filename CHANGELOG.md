@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.1.0](https://github.com/mskvarc/ngsi-ld/compare/v3.0.1...v3.1.0) - 2026-12-28
+
+A query can now be read completely while its result changes. `overlapping_pages()`, on the builder of a query of entities or of their temporal evolution, hands out every entity that matches during the whole walk exactly once, also when others are created and deleted meanwhile. A walk through the `next` links can skip some then. It reads the broker's own data, and needs a broker that orders by `id` and pages by `offset`. Either walk is a `Pages`, and one that stopped at a failed request goes on with `resume()`.
+
+### Changes
+
+#### 🚀 Features
+
+- **client:** walk a query over overlapping pages
+
+#### 🧹 Chores
+
+- update dependencies
+
 ## [3.0.1](https://github.com/mskvarc/ngsi-ld/compare/v3.0.0...v3.0.1) - 2026-12-19
 
 A script now matches a request written in any spelling the specification admits for it. An update that leaves out the `id` and `type` its binding already names, as a broker forwarding the update of a subscription copy does, matches its expectation, and so does a `geoQ` whose `coordinates` is written as a string rather than a JSON array.
