@@ -60,6 +60,7 @@ use bon::bon;
 
 pub(super) mod attribute_retrieval;
 pub(super) mod batching;
+mod built_query;
 pub(super) mod merging;
 pub(super) mod querying;
 pub(super) mod retrieving;
@@ -79,6 +80,10 @@ pub(super) mod value_setting;
 /// [`Feature`](crate::model::Feature) values (clause 6.3.15); once per completeness: complete entities, or entities
 /// a projection may have reduced (clause 4.21); and, for Retrieve Entity, once per join shape: one entity, or the
 /// flattened entity graph (clause 4.5.23.3).
+///
+/// A query answers `send()` with one page, from which [`Client::pages`](crate::client::Client::pages) goes on through the
+/// links of the broker. A query of complete entities also finishes with `overlapping_pages()`, which walks over every
+/// entity once while others are created and deleted ([`Pages`](crate::client::Pages) compares the two).
 ///
 /// The batch operations (clauses 6.14 to 6.17 and 6.31) send several entities in one request, each entity reported
 /// on its own. The elements are sent in the order given, which is the order the broker processes them in (clause

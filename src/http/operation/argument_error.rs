@@ -125,4 +125,12 @@ pub enum ArgumentError {
     /// with an `InvalidRequest`.
     #[error("the value to set holds the NGSI-LD Null")]
     NullInValue,
+    /// Overlapping pages of fewer than 2 entities: a page shares an entity with the one before it and brings another.
+    #[error("overlapping pages need a limit of at least 2")]
+    OverlappingPagesOfOne,
+    /// Overlapping pages of a query with a flat join, which appends the linked entities to the ones the query matched
+    /// (clause 4.5.23.3): they stand in no order and are not counted by `limit` and `offset`, so they tell nothing about
+    /// where a page starts.
+    #[error("overlapping pages cannot hold the linked entities of a flat join")]
+    OverlappingFlatJoin,
 }

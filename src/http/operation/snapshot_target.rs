@@ -161,14 +161,14 @@ impl<F, C> SnapshotOperation for RetrieveTemporalEvolution<'_, F, C> where Self:
 /// # Ok::<(), anyhow::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OnSnapshot<'a, O> {
+pub struct OnSnapshot<'a, O: ?Sized> {
     /// The snapshot.
     pub snapshot: &'a SnapshotId,
     /// The operation.
     pub operation: &'a O,
 }
 
-impl<'a, O: SnapshotOperation> OnSnapshot<'a, O> {
+impl<'a, O: SnapshotOperation + ?Sized> OnSnapshot<'a, O> {
     /// `operation`, aimed at `snapshot`.
     #[must_use]
     pub const fn new(snapshot: &'a SnapshotId, operation: &'a O) -> OnSnapshot<'a, O> {
@@ -176,9 +176,9 @@ impl<'a, O: SnapshotOperation> OnSnapshot<'a, O> {
     }
 }
 
-impl<O: SnapshotOperation> Sealed for OnSnapshot<'_, O> {}
+impl<O: SnapshotOperation + ?Sized> Sealed for OnSnapshot<'_, O> {}
 
-impl<O: SnapshotOperation> BuildsRequest for OnSnapshot<'_, O> {
+impl<O: SnapshotOperation + ?Sized> BuildsRequest for OnSnapshot<'_, O> {
     fn scoped_request(&self, endpoint: &ApiEndpoint, scope: RequestScope<'_>) -> Result<Request<Bytes>, RequestError> {
         self.operation.scoped_snapshot_request(endpoint, scope.on_snapshot(Some(self.snapshot)))
     }
@@ -189,7 +189,7 @@ impl<O: SnapshotOperation> BuildsRequest for OnSnapshot<'_, O> {
     }
 }
 
-impl<O: SnapshotOperation> Operation for OnSnapshot<'_, O> {
+impl<O: SnapshotOperation + ?Sized> Operation for OnSnapshot<'_, O> {
     type Outcome = O::Outcome;
 
     fn decode(&self, context: &ResponseContext, response: Response<Bytes>) -> Result<O::Outcome, ResponseError> {

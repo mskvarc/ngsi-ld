@@ -1,0 +1,145 @@
+error[E0277]: the member `bon::__::Set<client::entities::querying::entities_query_builder::members::ordering>` was already set, but this method requires it to be unset
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:11:71
+   |
+11 |     let _ = client.entities().query().ordering(ordering::by("speed")).overlapping_pages();
+   |                                                                       ^^^^^^^^^^^^^^^^^ the member `bon::__::Set<client::entities::querying::entities_query_builder::members::ordering>` was already set, but this method requires it to be unset
+   |
+   = help: the trait `bon::builder_state::IsUnset` is not implemented for `bon::__::Set<client::entities::querying::entities_query_builder::members::ordering>`
+help: the trait `bon::builder_state::IsUnset` is implemented for `bon::__::Unset<Name>`
+  --> $CARGO/bon-$VERSION/src/builder_state.rs
+   |
+   | impl<Name> IsUnset for Unset<Name> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+  --> src/client/query_call.rs
+   |
+   |         impl<'c, T: $crate::client::Transport, M: $crate::client::Answering, S: $state::State> $builder<$($lifetime),+, T, M, S> {
+...
+   |             pub fn overlapping_pages(self) -> Result<$crate::client::Pages<'c, T, $item, M>, $crate::client::ClientError<T::Error>>
+...
+   |                 S::Ordering: $state::IsUnset,
+   |                              ^^^^^^^^^^^^^^^ required by this bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+   |
+  ::: src/client/entities/querying.rs
+   |
+   | overlapping_pages!(EntitiesQueryBuilder<'c, '_, 'c, 'c>, entities_query_builder, Entity<Output> => |entity| &entity.id);
+   | ----------------------------------------------------------------------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `overlapping_pages` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the member `bon::__::Set<client::entities::querying::entities_query_builder::members::offset>` was already set, but this method requires it to be unset
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:12:50
+   |
+12 |     let _ = client.entities().query().offset(10).overlapping_pages();
+   |                                                  ^^^^^^^^^^^^^^^^^ the member `bon::__::Set<client::entities::querying::entities_query_builder::members::offset>` was already set, but this method requires it to be unset
+   |
+   = help: the trait `bon::builder_state::IsUnset` is not implemented for `bon::__::Set<client::entities::querying::entities_query_builder::members::offset>`
+help: the trait `bon::builder_state::IsUnset` is implemented for `bon::__::Unset<Name>`
+  --> $CARGO/bon-$VERSION/src/builder_state.rs
+   |
+   | impl<Name> IsUnset for Unset<Name> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+  --> src/client/query_call.rs
+   |
+   |         impl<'c, T: $crate::client::Transport, M: $crate::client::Answering, S: $state::State> $builder<$($lifetime),+, T, M, S> {
+...
+   |             pub fn overlapping_pages(self) -> Result<$crate::client::Pages<'c, T, $item, M>, $crate::client::ClientError<T::Error>>
+...
+   |                 S::Offset: $state::IsUnset,
+   |                            ^^^^^^^^^^^^^^^ required by this bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+   |
+  ::: src/client/entities/querying.rs
+   |
+   | overlapping_pages!(EntitiesQueryBuilder<'c, '_, 'c, 'c>, entities_query_builder, Entity<Output> => |entity| &entity.id);
+   | ----------------------------------------------------------------------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `overlapping_pages` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the member `bon::__::Set<client::entities::querying::entities_query_builder::members::locality>` was already set, but this method requires it to be unset
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:13:71
+   |
+13 |     let _ = client.entities().query().locality(Locality::Distributed).overlapping_pages();
+   |                                                                       ^^^^^^^^^^^^^^^^^ the member `bon::__::Set<client::entities::querying::entities_query_builder::members::locality>` was already set, but this method requires it to be unset
+   |
+   = help: the trait `bon::builder_state::IsUnset` is not implemented for `bon::__::Set<client::entities::querying::entities_query_builder::members::locality>`
+help: the trait `bon::builder_state::IsUnset` is implemented for `bon::__::Unset<Name>`
+  --> $CARGO/bon-$VERSION/src/builder_state.rs
+   |
+   | impl<Name> IsUnset for Unset<Name> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+  --> src/client/query_call.rs
+   |
+   |         impl<'c, T: $crate::client::Transport, M: $crate::client::Answering, S: $state::State> $builder<$($lifetime),+, T, M, S> {
+...
+   |             pub fn overlapping_pages(self) -> Result<$crate::client::Pages<'c, T, $item, M>, $crate::client::ClientError<T::Error>>
+...
+   |                 S::Locality: $state::IsUnset,
+   |                              ^^^^^^^^^^^^^^^ required by this bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+   |
+  ::: src/client/entities/querying.rs
+   |
+   | overlapping_pages!(EntitiesQueryBuilder<'c, '_, 'c, 'c>, entities_query_builder, Entity<Output> => |entity| &entity.id);
+   | ----------------------------------------------------------------------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `overlapping_pages` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the member `bon::__::Set<client::entities::querying::entities_query_builder::members::entity_map>` was already set, but this method requires it to be unset
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:14:62
+   |
+14 |     let _ = client.entities().query().entity_map(entity_map).overlapping_pages();
+   |                                                              ^^^^^^^^^^^^^^^^^ the member `bon::__::Set<client::entities::querying::entities_query_builder::members::entity_map>` was already set, but this method requires it to be unset
+   |
+   = help: the trait `bon::builder_state::IsUnset` is not implemented for `bon::__::Set<client::entities::querying::entities_query_builder::members::entity_map>`
+help: the trait `bon::builder_state::IsUnset` is implemented for `bon::__::Unset<Name>`
+  --> $CARGO/bon-$VERSION/src/builder_state.rs
+   |
+   | impl<Name> IsUnset for Unset<Name> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+  --> src/client/query_call.rs
+   |
+   |         impl<'c, T: $crate::client::Transport, M: $crate::client::Answering, S: $state::State> $builder<$($lifetime),+, T, M, S> {
+...
+   |             pub fn overlapping_pages(self) -> Result<$crate::client::Pages<'c, T, $item, M>, $crate::client::ClientError<T::Error>>
+...
+   |                 S::EntityMap: $state::IsUnset,
+   |                               ^^^^^^^^^^^^^^^ required by this bound in `EntitiesQueryBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+   |
+  ::: src/client/entities/querying.rs
+   |
+   | overlapping_pages!(EntitiesQueryBuilder<'c, '_, 'c, 'c>, entities_query_builder, Entity<Output> => |entity| &entity.id);
+   | ----------------------------------------------------------------------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `overlapping_pages` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the member `bon::__::Set<client::temporal::querying::query_temporal_builder::members::offset>` was already set, but this method requires it to be unset
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:15:55
+   |
+15 |     let _ = client.temporal().query(since).offset(10).overlapping_pages();
+   |                                                       ^^^^^^^^^^^^^^^^^ the member `bon::__::Set<client::temporal::querying::query_temporal_builder::members::offset>` was already set, but this method requires it to be unset
+   |
+   = help: the trait `bon::builder_state::IsUnset` is not implemented for `bon::__::Set<client::temporal::querying::query_temporal_builder::members::offset>`
+help: the trait `bon::builder_state::IsUnset` is implemented for `bon::__::Unset<Name>`
+  --> $CARGO/bon-$VERSION/src/builder_state.rs
+   |
+   | impl<Name> IsUnset for Unset<Name> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `QueryTemporalBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+  --> src/client/query_call.rs
+   |
+   |         impl<'c, T: $crate::client::Transport, M: $crate::client::Answering, S: $state::State> $builder<$($lifetime),+, T, M, S> {
+...
+   |             pub fn overlapping_pages(self) -> Result<$crate::client::Pages<'c, T, $item, M>, $crate::client::ClientError<T::Error>>
+...
+   |                 S::Offset: $state::IsUnset,
+   |                            ^^^^^^^^^^^^^^^ required by this bound in `QueryTemporalBuilder::<'c, '_, 'c, 'c, T, M, S>::overlapping_pages`
+   |
+  ::: src/client/temporal/querying.rs
+   |
+   | overlapping_pages!(QueryTemporalBuilder<'c, '_, 'c, 'c>, query_temporal_builder, TemporalEntity<Output> => |entity| &entity.id);
+   | ------------------------------------------------------------------------------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `overlapping_pages` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no method named `overlapping_pages` found for struct `EntitiesQueryProjectedBuilder<'c, 's, 'm, 't, T, M, S>` in the current scope
+  --> tests/ui/client/arguments_a_walk_over_overlapping_pages_sets_itself.rs:16:49
+   |
+16 |     let _ = client.entities().query_projected().overlapping_pages();
+   |                                                 ^^^^^^^^^^^^^^^^^ method not found in `EntitiesQueryProjectedBuilder<'_, '_, '_, '_, T, OutcomeOnly>`

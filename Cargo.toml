@@ -134,6 +134,10 @@ name = "query_pagination"
 required-features = ["reqwest"]
 
 [[example]]
+name = "overlapping_pages"
+required-features = ["reqwest"]
+
+[[example]]
 name = "merge_fragment"
 required-features = ["reqwest"]
 

@@ -39,7 +39,7 @@ use crate::{
 };
 use bon::bon;
 use bytes::Bytes;
-use http::Response;
+use http::{Request, Response};
 use url::Url;
 
 /// A client of one NGSI-LD broker.
@@ -154,7 +154,7 @@ impl<T: Transport, M: Answering> Client<T, M> {
 
     /// Sends an operation as [`send`](Self::send) does, on `tenant` instead of the client's when one is given: the
     /// tenant a handle's call names.
-    pub(crate) async fn send_on_tenant<O: Operation + Sync>(
+    pub(crate) async fn send_on_tenant<O: Operation + Sync + ?Sized>(
         &self,
         operation: &O,
         tenant: Option<&Tenant>,
@@ -165,20 +165,30 @@ impl<T: Transport, M: Answering> Client<T, M> {
     /// Sends an operation as [`send`](Self::send) does, on `tenant` instead of the client's when one is given, and
     /// aimed at `snapshot` when there is one; the handles of a [`SnapshotView`], which only offers operations of the
     /// Core and Temporal APIs, send through it.
-    pub(crate) async fn send_on<O: Operation + Sync>(
+    pub(crate) async fn send_on<O: Operation + Sync + ?Sized>(
         &self,
         operation: &O,
         tenant: Option<&Tenant>,
         snapshot: Option<&SnapshotId>,
     ) -> Result<M::Answer<O::Outcome>, ClientError<T::Error>> {
-        let scope = RequestScope::on_tenant(tenant.or(self.endpoint.tenant())).on_snapshot(snapshot);
-        let request = operation.scoped_request(&self.endpoint, scope).map_err(ClientError::Request)?;
+        let request = self.request_on(operation, tenant, snapshot)?;
         // Clone: every response context holds the reading context, which shares the active context it reads under.
         let context = ResponseContext::new(&request).with_reading(self.reading.clone());
         let response = self.transport.send(request).await.map_err(ClientError::Transport)?;
         let capture = M::capture(Seal::new(), &response);
         let outcome = operation.decode(&context, response).map_err(ClientError::Response)?;
         Ok(M::answer(Seal::new(), outcome, capture))
+    }
+
+    /// Builds the request [`send_on`](Self::send_on) sends.
+    pub(crate) fn request_on<O: Operation + ?Sized>(
+        &self,
+        operation: &O,
+        tenant: Option<&Tenant>,
+        snapshot: Option<&SnapshotId>,
+    ) -> Result<Request<Bytes>, ClientError<T::Error>> {
+        let scope = RequestScope::on_tenant(tenant.or(self.endpoint.tenant())).on_snapshot(snapshot);
+        operation.scoped_request(&self.endpoint, scope).map_err(ClientError::Request)
     }
 
     /// Builds the request `operation` would send on the client's tenant, for breaking on purpose (see
@@ -280,6 +290,12 @@ impl<T: Transport, M: Answering> Client<T, M> {
     /// Every page of a query, starting with `first`, the page its `send()` returned; each following page is
     /// requested from the `next` link of the one before (clause 6.3.10), on the tenant of the query.
     ///
+    /// Entities created or deleted meanwhile may move others from one page to another, past the walk. The builder of a
+    /// query of entities or of their temporal evolution also walks over [overlapping pages], which hand out every entity
+    /// even then.
+    ///
+    /// [overlapping pages]: crate::client::builders::EntitiesQueryBuilder::overlapping_pages
+    ///
     /// ```
     /// # use bytes::Bytes;
     /// # use http::{Request, Response};
@@ -307,6 +323,6 @@ impl<T: Transport, M: Answering> Client<T, M> {
     /// ```
     #[must_use]
     pub fn pages<I>(&self, first: M::Answer<Page<I>>) -> Pages<'_, T, I, M> {
-        Pages::new(self, first)
+        Pages::linked(Route::direct(self), first)
     }
 }

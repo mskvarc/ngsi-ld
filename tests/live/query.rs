@@ -1,7 +1,7 @@
 //! Query Entities through `GET /entities` (clause 6.4.3.2) and `POST /entityOperations/query` (clause 6.23.3.1):
 //! type selection, `q`, `pick`, `limit`, `count` and the `next` links of clause 6.3.10.
 
-use crate::broker::{attribute_names, client, create_fleet, remove_all};
+use crate::broker::{attribute_names, client, create_fleet, remove, remove_all};
 use ngsi_ld::{
     client::{Client, ClientError, ReqwestError, ReqwestTransport},
     http::{
@@ -101,6 +101,37 @@ async fn query_through_post_follows_the_next_links_to_every_match() {
     let pages = query_pages(&client, &vehicle_type, q::attr("speed").any_of([20, 30, 40, 50]), QueryMethod::Post).await;
     remove_all(&client, &fleet).await;
     assert_four_matches_in_two_pages(&pages.unwrap(), &ids_faster_than(&fleet, 15));
+}
+
+#[tokio::test]
+#[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
+async fn overlapping_pages_hold_every_vehicle_once_while_the_ones_read_are_deleted() {
+    let client = client();
+    let (vehicle_type, fleet) = create_fleet(&client, "overlappingPages", 12).await;
+    let mut pages = client
+        .entities()
+        .query_simplified()
+        .entity_type(vehicle_type.as_str())
+        .limit(4)
+        .overlapping_pages()
+        .unwrap();
+    let mut walked = Ok(Vec::new());
+    while let (Ok(read), Some(page)) = (&mut walked, pages.next().await) {
+        match page {
+            Ok(page) => {
+                let ids: Vec<EntityId> = page.into_items().into_iter().map(|vehicle| vehicle.id).collect();
+                for id in ids.iter().take(3) {
+                    remove(&client, id).await;
+                }
+                read.extend(ids);
+            }
+            Err(error) => walked = Err(error),
+        }
+    }
+    remove_all(&client, &fleet).await;
+    let mut found: Vec<String> = walked.unwrap().iter().map(ToString::to_string).collect();
+    found.sort_unstable();
+    assert_eq!(found, ids_faster_than(&fleet, 0));
 }
 
 #[tokio::test]

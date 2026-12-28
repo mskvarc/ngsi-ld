@@ -8,17 +8,16 @@ use crate::{
         Temporal,
         Transport,
         arguments::{SelectionBuilders, build, built, names, selectors_built},
-        temporal::instance_paging,
+        query_call::QueryCall,
+        temporal::{built_query::BuiltTemporalQuery, instance_paging},
     },
     http::{
-        Page,
         QueryParameter,
         operation::{
             Aggregated,
             EntityMapRequest,
             NormalizedTemporal,
             QueryMethod,
-            QueryTemporalEvolution,
             RepresentationSpelling,
             ResultsCount,
             SimplifiedTemporal,
@@ -43,39 +42,40 @@ use crate::{
         builders::SelectorTypeBuilder,
         geoquery::builders::GeoQueryBuilder,
         language_filter::builders::LanguageFilterBuilder,
-        ordering::{EntityOrdering, builders::EntityOrderingBuilder},
+        ordering::builders::EntityOrderingBuilder,
         projection::builders::ProjectionBuilder,
         q::builders::QueryBuilder,
         scope_query::builders::ScopeQueryBuilder,
-        temporal_query::{TemporalQuery, builders},
+        temporal_query::builders,
     },
 };
 use bon::bon;
 
 /// Generates the Query Temporal Evolution method for one representation and one completeness.
 ///
-/// `$name => $builder` names the method's builder where bon's default, `Temporal` and the method name, would
-/// collide with a builder of another namespace.
+/// `$name => $builder, $state` names the method's builder and the module of its state.
 macro_rules! query_method {
     (
         $(#[doc = $doc:literal])*
-        $name:ident $(=> $builder:ident)?, $item:ty,
-        $format:ident => $format_value:expr, [$($format_parameter:tt)*],
-        completeness => $completeness:expr
+        $name:ident => $builder:ident, $state:ident,
+        format => $format:ident, completeness => $completeness:ident
     ) => {
         #[bon]
-        impl<T: Transport, M: Answering> Temporal<'_, T, M> {
+        impl<'c, T: Transport, M: Answering> Temporal<'c, T, M> {
             $(#[doc = $doc])*
-            #[builder($(builder_type = $builder,)? derive(Debug), finish_fn(name = send, doc {
-                /// Sends the request and reads the response.
-                ///
-                /// # Errors
-                ///
-                /// Returns [`ClientError`] when an argument is invalid, the request is refused before sending, the
-                /// broker answers with an error, or the transport fails.
-            }))]
-            pub async fn $name(
-                &self,
+            #[builder(
+                builder_type(name = $builder, doc {
+                    /// The arguments of a query of the temporal evolution of entities, set in any order.
+                    ///
+                    /// `send()` asks for one page. `overlapping_pages()`, which a query of projected entities does not have,
+                    /// walks over every entity.
+                }),
+                state_mod = $state,
+                derive(Debug),
+                finish_fn(name = finish, vis = "")
+            )]
+            pub fn $name<'s, 'm, 't>(
+                &'s self,
                 #[builder(start_fn, into)] temporal_q: builders::TemporalQueryBuilder,
                 #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
                 #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
@@ -95,7 +95,7 @@ macro_rules! query_method {
                 #[builder(into)] lang: Option<LanguageFilterBuilder>,
                 #[builder(into)] ordering: Option<EntityOrderingBuilder>,
                 #[builder(default)] split_entities: EntitySplitting,
-                entity_map: Option<&EntityMapRequest>,
+                entity_map: Option<&'m EntityMapRequest>,
                 #[builder(default)] system_attributes: SystemAttributes,
                 first_n: Option<u64>,
                 offset_n: Option<u64>,
@@ -104,47 +104,31 @@ macro_rules! query_method {
                 #[builder(default)] count: ResultsCount,
                 #[builder(default)] locality: Locality,
                 #[builder(default)] method: QueryMethod,
-                $($format_parameter)*
                 #[builder(default)] spelling: RepresentationSpelling,
-                tenant: Option<&Tenant>,
-            ) -> Result<M::Answer<Page<$item>>, ClientError<T::Error>> {
-                let temporal_q: TemporalQuery = build(temporal_q)?;
-                let selection = SelectionBuilders {
-                    entity_type,
-                    q,
-                    geo_q,
-                    scope_q,
-                    csf,
-                    pick,
-                    omit,
-                    lang,
-                }
-                .build()?;
-                let attrs = names(QueryParameter::Attrs, attrs)?;
-                let expand_values = names(QueryParameter::ExpandValues, expand_values)?;
-                let json_keys = names(QueryParameter::JsonKeys, json_keys)?;
-                let ordering: Option<EntityOrdering> = built(ordering)?;
-                let selectors = selectors_built(selectors)?;
-                let $format = $format_value;
-                let query = QueryTemporalEvolution {
-                    entity_type: selection.entity_type.as_ref(),
-                    ids: &ids,
-                    id_pattern: id_pattern.as_ref(),
-                    selectors: &selectors,
-                    attrs: &attrs,
-                    q: selection.q.as_ref(),
-                    geo_q: selection.geo_q.as_ref(),
-                    scope_q: selection.scope_q.as_ref(),
-                    csf: selection.csf.as_ref(),
-                    pick: selection.pick.as_ref(),
-                    omit: selection.omit.as_ref(),
-                    expand_values: &expand_values,
-                    json_keys: &json_keys,
-                    dataset_ids: &dataset_ids,
-                    lang: selection.lang.as_ref(),
-                    temporal_q: &temporal_q,
+                tenant: Option<&'t Tenant>,
+            ) -> Result<QueryCall<'c, 't, T, M, BuiltTemporalQuery<'m, $format, $completeness>>, ClientError<T::Error>> {
+                let query = BuiltTemporalQuery {
+                    temporal_q: build(temporal_q)?,
                     instance_paging: instance_paging(first_n, offset_n)?,
-                    ordering: ordering.as_ref(),
+                    selection: SelectionBuilders {
+                        entity_type,
+                        q,
+                        geo_q,
+                        scope_q,
+                        csf,
+                        pick,
+                        omit,
+                        lang,
+                    }
+                    .build()?,
+                    ids,
+                    id_pattern,
+                    selectors: selectors_built(selectors)?,
+                    attrs: names(QueryParameter::Attrs, attrs)?,
+                    expand_values: names(QueryParameter::ExpandValues, expand_values)?,
+                    json_keys: names(QueryParameter::JsonKeys, json_keys)?,
+                    dataset_ids,
+                    ordering: built(ordering)?,
                     split_entities,
                     entity_map,
                     system_attributes,
@@ -153,11 +137,11 @@ macro_rules! query_method {
                     count,
                     locality,
                     method,
-                    format: $format,
                     spelling,
+                    format: $format,
                     completeness: $completeness,
                 };
-                self.route.send_selection(&query, tenant).await
+                Ok(QueryCall { route: self.route.again(), tenant, query })
             }
         }
     };
@@ -174,9 +158,8 @@ query_method!(
     /// the temporal query; `send()` refuses the request otherwise.
     ///
     /// [`query_projected`]: Temporal::query_projected
-    query => QueryTemporalBuilder, TemporalEntity<Output>,
-    format => NormalizedTemporal, [],
-    completeness => Complete
+    query => QueryTemporalBuilder, query_temporal_builder,
+    format => NormalizedTemporal, completeness => Complete
 );
 
 query_method!(
@@ -184,9 +167,8 @@ query_method!(
     /// representation (`format=temporalValues`, clause 4.5.9).
     ///
     /// The same checks as [`query`](Temporal::query) apply.
-    query_values, SimplifiedTemporalEntity,
-    format => SimplifiedTemporal, [],
-    completeness => Complete
+    query_values => TemporalQueryValuesBuilder, temporal_query_values_builder,
+    format => SimplifiedTemporal, completeness => Complete
 );
 
 query_method!(
@@ -196,31 +178,54 @@ query_method!(
     /// The same checks as [`query`](Temporal::query) apply, and the temporal query must name the aggregation methods,
     /// or `send()` reports
     /// [`ArgumentError::AggregationWithoutMethods`](crate::http::operation::ArgumentError::AggregationWithoutMethods).
-    query_aggregated, AggregatedTemporalEntity,
-    format => Aggregated, [],
-    completeness => Complete
+    query_aggregated => TemporalQueryAggregatedBuilder, temporal_query_aggregated_builder,
+    format => Aggregated, completeness => Complete
 );
 
 query_method!(
     /// Query Temporal Evolution of Entities (clauses 6.18.3.2 and 6.24.3.1) with a `pick` or `omit` that may
     /// remove `id` or `type` (clause 4.21), in normalized representation.
-    query_projected, TemporalEntity<Output, Projected>,
-    format => NormalizedTemporal, [],
-    completeness => Projected
+    query_projected => TemporalQueryProjectedBuilder, temporal_query_projected_builder,
+    format => NormalizedTemporal, completeness => Projected
 );
 
 query_method!(
     /// Query Temporal Evolution of Entities (clauses 6.18.3.2 and 6.24.3.1) with a `pick` or `omit` that may
     /// remove `id` or `type` (clause 4.21), in simplified temporal representation.
-    query_projected_values, SimplifiedTemporalEntity<Projected>,
-    format => SimplifiedTemporal, [],
-    completeness => Projected
+    query_projected_values => TemporalQueryProjectedValuesBuilder, temporal_query_projected_values_builder,
+    format => SimplifiedTemporal, completeness => Projected
 );
 
 query_method!(
     /// Query Temporal Evolution of Entities (clauses 6.18.3.2 and 6.24.3.1) with a `pick` or `omit` that may
     /// remove `id` or `type` (clause 4.21), in aggregated temporal representation.
-    query_projected_aggregated, AggregatedTemporalEntity<Projected>,
-    format => Aggregated, [],
-    completeness => Projected
+    query_projected_aggregated => TemporalQueryProjectedAggregatedBuilder, temporal_query_projected_aggregated_builder,
+    format => Aggregated, completeness => Projected
 );
+
+send_query!(QueryTemporalBuilder<'_, '_, '_, '_>, query_temporal_builder, TemporalEntity<Output>);
+send_query!(
+    TemporalQueryValuesBuilder<'_, '_, '_, '_>,
+    temporal_query_values_builder,
+    SimplifiedTemporalEntity
+);
+send_query!(
+    TemporalQueryAggregatedBuilder<'_, '_, '_, '_>,
+    temporal_query_aggregated_builder,
+    AggregatedTemporalEntity
+);
+send_query!(TemporalQueryProjectedBuilder<'_, '_, '_, '_>, temporal_query_projected_builder, TemporalEntity<Output, Projected>);
+send_query!(
+    TemporalQueryProjectedValuesBuilder<'_, '_, '_, '_>,
+    temporal_query_projected_values_builder,
+    SimplifiedTemporalEntity<Projected>
+);
+send_query!(
+    TemporalQueryProjectedAggregatedBuilder<'_, '_, '_, '_>,
+    temporal_query_projected_aggregated_builder,
+    AggregatedTemporalEntity<Projected>
+);
+
+overlapping_pages!(QueryTemporalBuilder<'c, '_, 'c, 'c>, query_temporal_builder, TemporalEntity<Output> => |entity| &entity.id);
+overlapping_pages!(TemporalQueryValuesBuilder<'c, '_, 'c, 'c>, temporal_query_values_builder, SimplifiedTemporalEntity => |entity| &entity.id);
+overlapping_pages!(TemporalQueryAggregatedBuilder<'c, '_, 'c, 'c>, temporal_query_aggregated_builder, AggregatedTemporalEntity => |entity| &entity.id);

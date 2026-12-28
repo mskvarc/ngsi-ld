@@ -7,11 +7,12 @@ use crate::{
         Entities,
         Transport,
         arguments::{SelectionBuilders, built, names, positive_join_level, selectors_built},
+        entities::built_query::BuiltEntityQuery,
+        query_call::QueryCall,
     },
     http::{
-        Page,
         QueryParameter,
-        operation::{EntityMapRequest, GeoJson, QueryEntities, QueryMethod, RepresentationSpelling, ResultsCount, Simplified, SystemAttributes},
+        operation::{EntityMapRequest, GeoJson, QueryMethod, RepresentationSpelling, ResultsCount, Simplified, SystemAttributes},
     },
     model::{AttributeName, AttributeNameDraft, Complete, DatasetId, Entity, EntityId, Feature, Lossless, Output, Projected, SimplifiedEntity, Tenant},
     query::{
@@ -23,7 +24,7 @@ use crate::{
         builders::SelectorTypeBuilder,
         geoquery::builders::GeoQueryBuilder,
         language_filter::builders::LanguageFilterBuilder,
-        ordering::{EntityOrdering, builders::EntityOrderingBuilder},
+        ordering::builders::EntityOrderingBuilder,
         projection::builders::ProjectionBuilder,
         q::builders::QueryBuilder,
         scope_query::builders::ScopeQueryBuilder,
@@ -32,26 +33,32 @@ use crate::{
 use bon::bon;
 
 /// Generates the Query Entities method for one representation and one completeness.
+///
+/// `$name => $builder, $state` names the method's builder and the module of its state. The format is given as its value,
+/// its type, the lifetime of its parameters if it borrows any, and those parameters.
 macro_rules! query_method {
     (
         $(#[doc = $doc:literal])*
-        $name:ident, $item:ty,
-        $format:ident => $format_value:expr, [$($format_parameter:tt)*],
-        completeness => $completeness:expr
+        $name:ident => $builder:ident, $state:ident,
+        $format:ident => $format_value:expr, $format_type:ty, [$($format_lifetime:lifetime)?], [$($format_parameter:tt)*],
+        completeness => $completeness:ident
     ) => {
         #[bon]
-        impl<T: Transport, M: Answering> Entities<'_, T, M> {
+        impl<'c, T: Transport, M: Answering> Entities<'c, T, M> {
             $(#[doc = $doc])*
-            #[builder(derive(Debug), finish_fn(name = send, doc {
-                /// Sends the request and reads the response.
-                ///
-                /// # Errors
-                ///
-                /// Returns [`ClientError`] when an argument is invalid, the request is refused before sending, the
-                /// broker answers with an error, or the transport fails.
-            }))]
-            pub async fn $name(
-                &self,
+            #[builder(
+                builder_type(name = $builder, doc {
+                    /// The arguments of a query of entities, set in any order.
+                    ///
+                    /// `send()` asks for one page. `overlapping_pages()`, which a query of projected entities does not have,
+                    /// walks over every entity.
+                }),
+                state_mod = $state,
+                derive(Debug),
+                finish_fn(name = finish, vis = "")
+            )]
+            pub fn $name<'s, 'm, $($format_lifetime,)? 't>(
+                &'s self,
                 #[builder(into)] entity_type: Option<SelectorTypeBuilder>,
                 #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] ids: Vec<EntityId>,
                 #[builder(into)] id_pattern: Option<IdPattern>,
@@ -73,7 +80,7 @@ macro_rules! query_method {
                 #[builder(default, with = |ids: impl IntoIterator<Item = EntityId>| ids.into_iter().collect())] contained_by: Vec<EntityId>,
                 #[builder(into)] ordering: Option<EntityOrderingBuilder>,
                 #[builder(default)] split_entities: EntitySplitting,
-                entity_map: Option<&EntityMapRequest>,
+                entity_map: Option<&'m EntityMapRequest>,
                 #[builder(default)] system_attributes: SystemAttributes,
                 limit: Option<u32>,
                 offset: Option<u32>,
@@ -82,8 +89,8 @@ macro_rules! query_method {
                 #[builder(default)] method: QueryMethod,
                 #[builder(default)] spelling: RepresentationSpelling,
                 $($format_parameter)*
-                tenant: Option<&Tenant>,
-            ) -> Result<M::Answer<Page<$item>>, ClientError<T::Error>> {
+                tenant: Option<&'t Tenant>,
+            ) -> Result<QueryCall<'c, 't, T, M, BuiltEntityQuery<'m, $format_type, $completeness>>, ClientError<T::Error>> {
                 let selection = SelectionBuilders {
                     entity_type,
                     q,
@@ -95,32 +102,20 @@ macro_rules! query_method {
                     lang,
                 }
                 .build()?;
-                let attrs = names(QueryParameter::Attrs, attrs)?;
-                let expand_values = names(QueryParameter::ExpandValues, expand_values)?;
-                let json_keys = names(QueryParameter::JsonKeys, json_keys)?;
-                let ordering: Option<EntityOrdering> = built(ordering)?;
-                let selectors = selectors_built(selectors)?;
                 let $format = $format_value;
-                let query = QueryEntities {
-                    entity_type: selection.entity_type.as_ref(),
-                    ids: &ids,
-                    id_pattern: id_pattern.as_ref(),
-                    selectors: &selectors,
-                    attrs: &attrs,
-                    q: selection.q.as_ref(),
-                    geo_q: selection.geo_q.as_ref(),
-                    scope_q: selection.scope_q.as_ref(),
-                    csf: selection.csf.as_ref(),
-                    pick: selection.pick.as_ref(),
-                    omit: selection.omit.as_ref(),
-                    expand_values: &expand_values,
-                    json_keys: &json_keys,
-                    dataset_ids: &dataset_ids,
-                    lang: selection.lang.as_ref(),
+                let query = BuiltEntityQuery {
+                    selection,
+                    ids,
+                    id_pattern,
+                    selectors: selectors_built(selectors)?,
+                    attrs: names(QueryParameter::Attrs, attrs)?,
+                    expand_values: names(QueryParameter::ExpandValues, expand_values)?,
+                    json_keys: names(QueryParameter::JsonKeys, json_keys)?,
+                    dataset_ids,
                     join,
                     join_level: positive_join_level(join_level)?,
-                    contained_by: &contained_by,
-                    ordering: ordering.as_ref(),
+                    contained_by,
+                    ordering: built(ordering)?,
                     split_entities,
                     entity_map,
                     system_attributes,
@@ -133,7 +128,7 @@ macro_rules! query_method {
                     format: $format,
                     completeness: $completeness,
                 };
-                self.route.send_selection(&query, tenant).await
+                Ok(QueryCall { route: self.route.again(), tenant, query })
             }
         }
     };
@@ -153,8 +148,8 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query, Entity<Output>,
-    format => form, [#[builder(default)] form: Lossless,],
+    query => EntitiesQueryBuilder, entities_query_builder,
+    format => form, Lossless, [], [#[builder(default)] form: Lossless,],
     completeness => Complete
 );
 
@@ -172,8 +167,8 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query_simplified, SimplifiedEntity,
-    format => Simplified, [],
+    query_simplified => EntitiesQuerySimplifiedBuilder, entities_query_simplified_builder,
+    format => Simplified, Simplified, [], [],
     completeness => Complete
 );
 
@@ -190,8 +185,8 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query_projected, Entity<Output, Projected>,
-    format => form, [#[builder(default)] form: Lossless,],
+    query_projected => EntitiesQueryProjectedBuilder, entities_query_projected_builder,
+    format => form, Lossless, [], [#[builder(default)] form: Lossless,],
     completeness => Projected
 );
 
@@ -208,8 +203,8 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query_projected_simplified, SimplifiedEntity<Projected>,
-    format => Simplified, [],
+    query_projected_simplified => EntitiesQueryProjectedSimplifiedBuilder, entities_query_projected_simplified_builder,
+    format => Simplified, Simplified, [], [],
     completeness => Projected
 );
 
@@ -226,8 +221,8 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query_geo_json, Feature<Entity<Output>>,
-    format => GeoJson { form, geometry_property }, [#[builder(default)] form: Lossless, geometry_property: Option<&AttributeName>,],
+    query_geo_json => EntitiesQueryGeoJsonBuilder, entities_query_geo_json_builder,
+    format => GeoJson { form, geometry_property }, GeoJson<'g, Lossless>, ['g], [#[builder(default)] form: Lossless, geometry_property: Option<&'g AttributeName>,],
     completeness => Complete
 );
 
@@ -244,7 +239,35 @@ query_method!(
     ///
     /// Returns [`ClientError`] when the request is refused before sending, an argument is invalid, or the call
     /// fails.
-    query_geo_json_simplified, Feature<SimplifiedEntity>,
-    format => GeoJson { form: Simplified, geometry_property }, [geometry_property: Option<&AttributeName>,],
+    query_geo_json_simplified => EntitiesQueryGeoJsonSimplifiedBuilder, entities_query_geo_json_simplified_builder,
+    format => GeoJson { form: Simplified, geometry_property }, GeoJson<'g, Simplified>, ['g], [geometry_property: Option<&'g AttributeName>,],
     completeness => Complete
 );
+
+send_query!(EntitiesQueryBuilder<'_, '_, '_, '_>, entities_query_builder, Entity<Output>);
+send_query!(
+    EntitiesQuerySimplifiedBuilder<'_, '_, '_, '_>,
+    entities_query_simplified_builder,
+    SimplifiedEntity
+);
+send_query!(EntitiesQueryProjectedBuilder<'_, '_, '_, '_>, entities_query_projected_builder, Entity<Output, Projected>);
+send_query!(
+    EntitiesQueryProjectedSimplifiedBuilder<'_, '_, '_, '_>,
+    entities_query_projected_simplified_builder,
+    SimplifiedEntity<Projected>
+);
+send_query!(
+    EntitiesQueryGeoJsonBuilder<'_, '_, '_, '_, '_>,
+    entities_query_geo_json_builder,
+    Feature<Entity<Output>>
+);
+send_query!(
+    EntitiesQueryGeoJsonSimplifiedBuilder<'_, '_, '_, '_, '_>,
+    entities_query_geo_json_simplified_builder,
+    Feature<SimplifiedEntity>
+);
+
+overlapping_pages!(EntitiesQueryBuilder<'c, '_, 'c, 'c>, entities_query_builder, Entity<Output> => |entity| &entity.id);
+overlapping_pages!(EntitiesQuerySimplifiedBuilder<'c, '_, 'c, 'c>, entities_query_simplified_builder, SimplifiedEntity => |entity| &entity.id);
+overlapping_pages!(EntitiesQueryGeoJsonBuilder<'c, '_, 'c, 'c, 'c>, entities_query_geo_json_builder, Feature<Entity<Output>> => |feature| &feature.entity.id);
+overlapping_pages!(EntitiesQueryGeoJsonSimplifiedBuilder<'c, '_, 'c, 'c, 'c>, entities_query_geo_json_simplified_builder, Feature<SimplifiedEntity> => |feature| &feature.entity.id);

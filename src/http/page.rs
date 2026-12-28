@@ -298,6 +298,12 @@ impl<T> Page<T> {
         &self.headers.coverage
     }
 
+    /// The page with the items `keep` accepts; its links, total and headers are those the broker answered.
+    pub(crate) fn retaining(mut self, keep: impl FnMut(&T) -> bool) -> Page<T> {
+        self.items.retain(keep);
+        self
+    }
+
     /// The entity map, version, warnings and coverage the headers carry.
     #[cfg(feature = "scripted")]
     pub(crate) const fn result_headers(&self) -> &ResultHeaders {

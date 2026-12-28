@@ -21,6 +21,13 @@ pub enum ClientError<E> {
     /// No response was received.
     #[error("the transport failed")]
     Transport(#[source] E),
+    /// The pages of a walk over overlapping ones do not lead on, so that entities may be missing from it.
+    ///
+    /// The broker says that more entities follow, but request after request brings none beside one handed out before. Its
+    /// pages do not follow the `offset`, which clause 5.5.9.2 leaves to a broker, or the ordering asked for, or hold a
+    /// single entity each.
+    #[error("the broker says that more entities follow, but its pages do not lead on to them")]
+    NoOverlap,
 }
 
 impl<E> ClientError<E> {
@@ -29,7 +36,7 @@ impl<E> ClientError<E> {
     pub const fn problem(&self) -> Option<&ProblemDetails> {
         match self {
             Self::Response(ResponseError::Problem { details, .. }) => Some(details),
-            Self::Request(_) | Self::Response(_) | Self::Transport(_) => None,
+            Self::Request(_) | Self::Response(_) | Self::Transport(_) | Self::NoOverlap => None,
         }
     }
 
@@ -39,7 +46,7 @@ impl<E> ClientError<E> {
     pub fn head(&self) -> Option<&ResponseHead> {
         match self {
             Self::Response(error) => Some(error.head()),
-            Self::Request(_) | Self::Transport(_) => None,
+            Self::Request(_) | Self::Transport(_) | Self::NoOverlap => None,
         }
     }
 

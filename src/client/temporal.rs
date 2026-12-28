@@ -33,6 +33,7 @@ use crate::{
 use bon::bon;
 use std::num::NonZeroU64;
 
+mod built_query;
 pub(super) mod querying;
 mod ranges;
 pub(super) mod retrieving;
@@ -47,6 +48,10 @@ pub(super) mod retrieving;
 /// others), so the type of the answer follows the format asked for. A broker that cannot answer at once answers 206
 /// Partial Content (clause 6.3.10): the answer's [`Coverage`](crate::http::Coverage) says so and gives the
 /// temporal query of the rest of the range.
+///
+/// A query finishes with `send()` or, for complete entities, with `overlapping_pages()`, as a query of
+/// [`Entities`](crate::client::Entities) does. Either walks over the entities: each page tells which part of the time range
+/// it covers.
 ///
 /// ```
 /// # use bytes::Bytes;

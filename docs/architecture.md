@@ -26,6 +26,14 @@ The readers read members and values as the core context names and writes them. A
 
 Validated types can't hold invalid values. Builders take plain strings and numbers, refuse to compile without required members, and report every remaining problem at once from `build()`.
 
+## Walking a Result
+
+A broker cuts a result into pages, and the result may change between two of them (clause 5.5.9.1). `Client::pages` goes through the `next` links a broker sends. When an entity is deleted meanwhile, the ones after it move up, and a walk through the links steps over one that nobody touched. That is what the specification describes, so the walk stays the plain one.
+
+`overlapping_pages()`, on the query builders, reads such a result completely with nothing but the parameters of the specification. It orders the entities by `id`, the one member that never changes, and asks for each page by its `offset`, a few entities before the end of the last one. Its one rule is that a page has to hold an entity handed out before, or start at the beginning: then no entity lies between the two pages. Otherwise it asks again from further back. It never trusts a sign that the result is over: a page may be short because a broker bounds the size of a body, a broker may link no page, and a page past the end may be empty or hold the last entity (Table 6.3.10-2). It ends at a page that holds the last entity handed out and nothing new, asked for from that entity on. When the pages do not lead on, because a broker does not page by `offset` for example, the walk ends with an error rather than a shorter result. What it cannot see is a broker that accepts the ordering and ignores it, so whether a broker applies `orderBy` has to be known.
+
+Both walks are a `client::Pages`, so code that writes a result out takes either. A failed request stops a walk without losing its place, and `resume()` lets it go on: when to try again is the caller's to decide.
+
 ## Invalid Documents on Purpose
 
 To test that a broker rejects bad input, the `http` module has a separate path that starts from a valid document or request and lets you break it. `client.send_unchecked` sends it. The strict API never accepts these values.

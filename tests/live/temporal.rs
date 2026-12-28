@@ -179,6 +179,36 @@ async fn query_selects_the_evolutions_of_a_type_within_a_time_range() {
 
 #[tokio::test]
 #[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
+async fn overlapping_pages_hold_every_evolution_once() {
+    let client = client();
+    let entity_type = unique("OverlappingVehicle");
+    let ids: Vec<EntityId> = (0..7).map(|number| entity_id(&format!("overlapping{number}"))).collect();
+    for id in &ids {
+        record(&client, &recorded(id, &entity_type, &[3, 5])).await;
+    }
+    let pages = client
+        .temporal()
+        .query(whole_day())
+        .entity_type(entity_type.as_str())
+        .limit(4)
+        .overlapping_pages()
+        .unwrap();
+    let evolutions = pages.try_collect().await;
+    for id in &ids {
+        forget(&client, id).await;
+    }
+    // Known deviation: Table 6.18.3.2-1 has `orderBy` order the entities of a temporal query, and clause 5.5.9.1 has the
+    // last page hold what is left. The broker returns the entities recorded last first, whatever `orderBy` says, and fills
+    // the last page with entities of the first ones, so the walk ends with `ClientError::NoOverlap`.
+    let mut found: Vec<String> = evolutions.unwrap().iter().map(|entity| entity.id.to_string()).collect();
+    found.sort_unstable();
+    let mut expected: Vec<String> = ids.iter().map(ToString::to_string).collect();
+    expected.sort_unstable();
+    assert_eq!(found, expected);
+}
+
+#[tokio::test]
+#[ignore = "needs a live broker: set NGSI_LD_TEST_BROKER_URL"]
 async fn an_instance_is_modified_then_deleted_by_its_instance_id() {
     let client = client();
     let id = entity_id("temporalInstance");

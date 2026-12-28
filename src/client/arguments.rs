@@ -97,6 +97,7 @@ pub(super) struct SelectionBuilders {
 }
 
 /// The query-language arguments of a call that selects entities, built.
+#[derive(Debug)]
 pub(super) struct SelectionArguments {
     /// The entity types (clause 4.17), or every type.
     pub(super) entity_type: Option<SelectorType>,

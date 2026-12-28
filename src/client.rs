@@ -50,6 +50,8 @@ pub use crate::client::{
     transport::Transport,
 };
 
+#[macro_use]
+mod query_call;
 mod answering;
 mod api_client;
 mod arguments;
