@@ -36,8 +36,8 @@ hyper-util = { version = "0.1.22", default-features = false, features = ["server
 indexmap = "2.15.0"
 iri-rs = { version = "4.1.1", features = ["static", "serde"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-jsonld = { version = "0.31.0", default-features = false, optional = true }
-jstrict = { version = "0.16.2", features = ["serde"] }
+jsonld = { version = "0.32.1", default-features = false, optional = true }
+jstrict = { version = "0.16.3", features = ["serde"] }
 mediatype = "0.23.0"
 nutype = { version = "0.8.1", features = ["serde"] }
 percent-encoding = { version = "2.3.2", optional = true }
@@ -48,15 +48,15 @@ serde = { version = "1.0.230", features = ["derive"] }
 stacker = "0.1.25"
 strum = { version = "0.28.0", features = ["derive"] }
 tempora = "0.1.0"
-thiserror = "2.0.21"
-tokio = { version = "1.54.2", default-features = false, features = ["sync"], optional = true }
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", default-features = false, features = ["sync"], optional = true }
 unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
 url = { version = "2.5.9", features = ["serde"] }
 urn-rs = { version = "1.0.0", features = ["serde"] }
 winnow = { version = "1.0.5", default-features = false, features = ["std", "parser"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = { version = "0.2.191", default-features = false, optional = true }
+libc = { version = "0.2.192", default-features = false, optional = true }
 
 [features]
 default = ["reqwest", "rustls", "reqwest-http2", "reqwest-system-proxy"]
@@ -81,9 +81,9 @@ anyhow = "1.0.105"
 insta = { version = "1.49.0", default-features = false }
 pretty_assertions = "1.4.1"
 serde_json = "1.0.157"
-tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.55.1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 trybuild = "1.0.128"
-ureq = { version = "3.6.0", default-features = false }
+ureq = { version = "3.6.1", default-features = false }
 wiremock = "0.6.5"
 
 [lints.rust]
