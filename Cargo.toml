@@ -24,7 +24,7 @@ bytes = { version = "1.12.2", optional = true }
 cefact-units = { version = "1.0.0", features = ["serde"] }
 chrono = { version = "0.4.46", default-features = false, features = ["std"], optional = true }
 derive_more = { version = "2.1.1", features = ["debug", "display", "from", "from_str", "as_ref", "into", "is_variant", "deref"] }
-endonym = { version = "0.1.0", features = ["macros"] }
+endonym = { version = "0.2.0", features = ["macros"] }
 geo-types = { version = "0.7.21", optional = true }
 geojson = { version = "1.0.0", default-features = false, optional = true }
 hashbrown = { version = "0.17.2", default-features = false }

@@ -513,40 +513,13 @@ dependencies = [
 
 [[package]]
 name = "endonym"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ccbaff682694c9992b1784d79459bb4fb1c2bec9474c734464a4f2b8412aa5b"
-dependencies = [
- "bon",
- "derive_more",
- "endonym-grammar 0.1.0",
- "endonym-macros",
- "ref-cast",
- "smol_str",
- "thiserror",
- "tinystr",
-]
-
-[[package]]
-name = "endonym"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5ec109ad87df52c0a74bfd05b6f9e27418113768af8c39e58265d061d58237bc"
 dependencies = [
- "endonym-grammar 0.2.0",
+ "endonym-grammar",
+ "endonym-macros",
  "smol_str",
-]
-
-[[package]]
-name = "endonym-grammar"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf33bd225e3af2b25939408f3836fd3b8774f841c33106871360d707db31fa99"
-dependencies = [
- "derive_more",
- "strum",
- "thiserror",
- "winnow",
 ]
 
 [[package]]
@@ -560,11 +533,11 @@ dependencies = [
 
 [[package]]
 name = "endonym-macros"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "605d95e7850a0822b6c9677307e45f3a6f91265042b84a2832a2309592a352a1"
+checksum = "2894363d6b3f356babecbcf78d201887135b5021037dd24339c56b69256efc92"
 dependencies = [
- "endonym-grammar 0.1.0",
+ "endonym-grammar",
  "proc-macro2",
  "quote",
  "syn 3.0.12",
@@ -1412,7 +1385,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f8ef7adc49adce5236ca7aa202ed4506a627e3b3fcb6e11e2a4a03708007230"
 dependencies = [
  "contextual",
- "endonym 0.2.0",
+ "endonym",
  "jsonld-context-processing",
  "jsonld-core",
  "jsonld-syntax",
@@ -1444,7 +1417,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf32e192a47c72efbfcb9932f72cecd462caa795b5e222c91a5683e814d75155"
 dependencies = [
  "contextual",
- "endonym 0.2.0",
+ "endonym",
  "hashbrown",
  "indexmap",
  "iri-rs",
@@ -1717,7 +1690,7 @@ dependencies = [
  "cefact-units",
  "chrono",
  "derive_more",
- "endonym 0.1.0",
+ "endonym",
  "geo-types",
  "geojson",
  "hashbrown",
@@ -2145,7 +2118,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf82ab6469b054b6bca4a3f7a5c60ebcfcd35dfff682872001a9138c7d47882a"
 dependencies = [
  "educe",
- "endonym 0.2.0",
+ "endonym",
  "equivalent",
  "hashbrown",
  "indexmap",
@@ -2165,26 +2138,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
 dependencies = [
  "bitflags 2.13.2",
-]
-
-[[package]]
-name = "ref-cast"
-version = "1.0.27"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e440fb4e4b4147295338efb76001ab9e4efc0e5839df2c47fc5ac2381d365c3"
-dependencies = [
- "ref-cast-impl",
-]
-
-[[package]]
-name = "ref-cast-impl"
-version = "1.0.27"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.12",
 ]
 
 [[package]]
