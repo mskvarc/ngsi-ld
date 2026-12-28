@@ -1188,7 +1188,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a15a2b4f37e4158261a375cde58ca0d0781cc483a2f055a43eeda61d3e4921a6"
 dependencies = [
  "memchr",
- "pct",
+ "pct 4.1.0",
  "serde",
  "simdutf8",
  "thiserror",
@@ -1933,6 +1933,16 @@ checksum = "bec985d6723152dd39fdc91beed3b4087881f2f7f39c77f5347e2ebbc0688e70"
 dependencies = [
  "memchr",
  "utf8-decode",
+]
+
+[[package]]
+name = "pct"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "610a2c527ac6e8630a02f0bdba0d2dc92cb9bd941b6a76fde5a463c390ec7d16"
+dependencies = [
+ "memchr",
+ "serde",
 ]
 
 [[package]]
@@ -3109,21 +3119,12 @@ checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 
 [[package]]
 name = "urn-rs"
-version = "1.0.0"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0567c4f6bc0d61751a24a164d01510a071b378fb0e0a8d91bc81d2778e68c0ac"
+checksum = "b485fd8d54f5e93c862881ed42baeedd45af0f835c43f66fb77fda92646b578f"
 dependencies = [
- "urn-rs-core",
-]
-
-[[package]]
-name = "urn-rs-core"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4f450d46c56f894b15ba9d9c0dc3d12d5551f2a491abc9684b9773325d96e48"
-dependencies = [
+ "pct 5.1.0",
  "serde",
- "thiserror",
 ]
 
 [[package]]
