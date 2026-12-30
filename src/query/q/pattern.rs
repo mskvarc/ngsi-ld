@@ -22,6 +22,16 @@ pub enum PatternError {
     },
 }
 
+impl PatternError {
+    /// The byte offset in the expression where the problem starts, which is 0 when its structure is wrong.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::Structure(_) => 0,
+            Self::Delimiter { position, .. } => *position,
+        }
+    }
+}
+
 /// Validates that `value` is a non-empty regular expression a query delimits exactly.
 fn validate_pattern(value: &str) -> Result<(), PatternError> {
     let scan = check(value, Boundary::Query)?;

@@ -25,6 +25,16 @@ pub enum MemberError {
     },
 }
 
+impl MemberError {
+    /// The byte offset in the member where the problem starts, which is 0 when the member is empty.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::Empty => 0,
+            Self::InvalidCharacter { position, .. } => *position,
+        }
+    }
+}
+
 /// Whether `c` can appear in a member name other than `*`.
 pub(crate) fn is_member_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-'

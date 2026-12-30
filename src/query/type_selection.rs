@@ -70,6 +70,16 @@ pub enum SelectableTypeError {
     },
 }
 
+impl SelectableTypeError {
+    /// The byte offset in the entity type where the problem starts, which is 0 when the type is wrong as a whole.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::Name { source } => source.position(),
+            Self::Separator { position, .. } => *position,
+        }
+    }
+}
+
 /// Whether `c` is an operator or a parenthesis of the type selection language.
 pub(crate) const fn is_separator(c: char) -> bool {
     matches!(c, ',' | ';' | '|' | '(' | ')')

@@ -71,6 +71,16 @@ pub enum TemporalError {
     SubMicrosecond,
 }
 
+impl TemporalError {
+    /// The byte offset in the value where the problem starts, which is 0 when the value is wrong as a whole.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::Unexpected { position, .. } | Self::TooManyFractionDigits { position } | Self::NotUtc { position } => *position,
+            Self::ComponentOutOfRange | Self::OutOfRange { .. } | Self::SubMicrosecond => 0,
+        }
+    }
+}
+
 /// Builds a civil date from its parsed parts.
 fn civil_date(cursor: &mut Cursor<'_>) -> Result<civil::Date, TemporalError> {
     let parts = cursor.date()?;

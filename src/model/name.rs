@@ -55,6 +55,16 @@ pub enum NameError {
     },
 }
 
+impl NameError {
+    /// The byte offset in the name where the problem starts, which is 0 when the name is wrong as a whole.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::Empty | Self::Reserved { .. } => 0,
+            Self::InvalidStart { position, .. } | Self::InvalidCharacter { position, .. } | Self::InvalidTermCharacter { position, .. } => *position,
+        }
+    }
+}
+
 /// Whether `c` belongs to the Unicode general category Letter (`\p{L}`).
 fn is_letter(c: char) -> bool {
     c.general_category_group() == GeneralCategoryGroup::Letter

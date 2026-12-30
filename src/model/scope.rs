@@ -31,6 +31,13 @@ pub enum ScopeError {
 }
 
 impl ScopeError {
+    /// The byte offset in the checked text where the problem starts.
+    pub(crate) const fn position(&self) -> usize {
+        match self {
+            Self::EmptyLevel { position } | Self::InvalidStart { position, .. } | Self::InvalidCharacter { position, .. } => *position,
+        }
+    }
+
     /// The same error in a text that holds the checked one at byte `offset`.
     #[must_use]
     pub(crate) const fn shifted(self, offset: usize) -> Self {

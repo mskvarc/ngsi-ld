@@ -101,7 +101,9 @@ pub enum Expected {
 /// The expression is a query, type selection, projection, language filter, entity ordering, geo-relationship or scope
 /// query.
 ///
-/// Every variant carries the byte offset in the input where the problem starts.
+/// Every variant carries a byte offset in the input: where the input leaves the grammar or, for a part of it that is
+/// invalid, such as a name or a scope, where that part starts. [`position`](ParseError::position) is where the problem
+/// itself starts, inside that part.
 // `TemporalError` carries no equality, so neither can the error that chains it.
 #[derive(Debug, Clone, thiserror::Error)]
 #[non_exhaustive]
@@ -214,21 +216,36 @@ pub enum ParseError {
 
 impl ParseError {
     /// Returns the byte offset in the input where the problem starts.
+    ///
+    /// In an invalid part of the input, such as a name or a scope, it is the character that makes the part invalid. It is
+    /// the start of the part when the part is invalid as a whole, like a date that is not in the calendar.
+    ///
+    /// ```
+    /// use ngsi_ld::query::{ParseError, scope_query::ScopeQuery};
+    ///
+    /// let error = "/Madrid|/Ljubljana/#/Center".parse::<ScopeQuery>().err();
+    /// assert_eq!(error.as_ref().map(ParseError::position), Some(19));
+    /// ```
     #[must_use]
     pub const fn position(&self) -> usize {
-        match self {
+        let (part, within) = match self {
             Self::Unexpected { position, .. }
             | Self::UnbalancedParenthesis { position }
-            | Self::InvalidName { position, .. }
-            | Self::InvalidEntityType { position, .. }
-            | Self::InvalidMember { position, .. }
-            | Self::InvalidPattern { position, .. }
-            | Self::InvalidTemporal { position, .. }
-            | Self::InvalidString { position, .. }
-            | Self::InvalidLanguageTag { position, .. }
             | Self::InvalidQuality { position, .. }
-            | Self::InvalidDistance { position, .. }
-            | Self::InvalidScope { position, .. } => *position,
-        }
+            | Self::InvalidDistance { position, .. } => (*position, 0),
+            Self::InvalidName { position, source } => (*position, source.position()),
+            Self::InvalidEntityType { position, source } => (*position, source.position()),
+            Self::InvalidMember { position, source } => (*position, source.position()),
+            Self::InvalidPattern { position, source } => (*position, source.position()),
+            Self::InvalidTemporal { position, source } => (*position, source.position()),
+            Self::InvalidString { position, source } => (*position, source.position()),
+            Self::InvalidLanguageTag { position, source } => (*position, source.offset()),
+            Self::InvalidScope { position, source } => (*position, source.position()),
+        };
+        // The fields are public, so a caller can build an error whose offsets do not fit together.
+        part.saturating_add(within)
     }
 }
+
+#[cfg(test)]
+mod tests;
