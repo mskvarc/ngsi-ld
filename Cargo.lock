@@ -261,7 +261,6 @@ dependencies = [
  "castaway",
  "cfg-if",
  "itoa",
- "serde",
  "static_assertions",
  "zmij",
 ]
@@ -1341,7 +1340,7 @@ dependencies = [
  "jsonld-expansion",
  "jsonld-serialization",
  "jsonld-syntax",
- "jstrict",
+ "jstrict 0.16.3",
  "rdfx",
  "thiserror",
 ]
@@ -1358,7 +1357,7 @@ dependencies = [
  "jsonld-core",
  "jsonld-expansion",
  "jsonld-syntax",
- "jstrict",
+ "jstrict 0.16.3",
  "rdfx",
  "smallvec",
  "thiserror",
@@ -1392,7 +1391,7 @@ dependencies = [
  "indexmap",
  "iri-rs",
  "jsonld-syntax",
- "jstrict",
+ "jstrict 0.16.3",
  "ld-core",
  "mediatype",
  "once_cell",
@@ -1416,7 +1415,7 @@ dependencies = [
  "jsonld-context-processing",
  "jsonld-core",
  "jsonld-syntax",
- "jstrict",
+ "jstrict 0.16.3",
  "rdfx",
  "smallvec",
  "thiserror",
@@ -1430,7 +1429,7 @@ checksum = "78aeda4c52241e0e5afdff618233f979f4479751c866f32f3096f14d89ab53e1"
 dependencies = [
  "iri-rs",
  "jsonld-core",
- "jstrict",
+ "jstrict 0.16.3",
  "ld-core",
  "rdfx",
  "thiserror",
@@ -1448,7 +1447,7 @@ dependencies = [
  "hashbrown",
  "indexmap",
  "iri-rs",
- "jstrict",
+ "jstrict 0.16.3",
  "rdfx",
  "smallvec",
  "smol_str",
@@ -1470,11 +1469,24 @@ dependencies = [
  "locspan",
  "memchr",
  "ryu-js",
- "serde",
  "simdutf8",
  "smallvec",
  "stacker",
  "utf8-decode",
+]
+
+[[package]]
+name = "jstrict"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3da3b2b66166c1003cc146d066ec71e6a46d217438369a113a4b8ee2c5abb01b"
+dependencies = [
+ "foldhash",
+ "hashbrown",
+ "itoa",
+ "serde_core",
+ "simdutf8",
+ "zmij",
 ]
 
 [[package]]
@@ -1513,7 +1525,7 @@ dependencies = [
  "derive-where",
  "derive_more",
  "iri-rs",
- "jstrict",
+ "jstrict 0.16.3",
  "ld-core-derive",
  "rdfx",
  "rpds",
@@ -1731,7 +1743,7 @@ dependencies = [
  "iri-rs",
  "jiff",
  "jsonld",
- "jstrict",
+ "jstrict 1.0.0",
  "libc",
  "mediatype",
  "nutype",
