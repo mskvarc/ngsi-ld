@@ -1744,7 +1744,7 @@ dependencies = [
  "serde_json",
  "stacker",
  "strum",
- "tempora",
+ "tempora 0.2.0",
  "thiserror",
  "tokio",
  "trybuild",
@@ -2769,6 +2769,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tempora"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc79a5a91fb8d366396ffd418aa6e286f42c0d176b9373f0a46a5cdecb7cf52a"
+dependencies = [
+ "itoa",
+]
+
+[[package]]
 name = "termcolor"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3472,7 +3481,7 @@ dependencies = [
  "once_cell",
  "ordered-float",
  "pretty_dtoa",
- "tempora",
+ "tempora 0.1.0",
  "thiserror",
 ]
 
